@@ -1,5 +1,16 @@
 # Cambios
 
+## Sin publicar
+
+- Subsistema `upstream` con manifiesto, lock, comparación de tres vías, comandos no interactivos,
+  pruebas con fixtures y workflows de monitorización/verificación.
+- CI: normalización LF con `.gitattributes` y formato del overlay Studio corregido.
+- Componentes empresariales separados por responsabilidad, con barrel de compatibilidad.
+- Localización EN/ES de shell, autenticación, preferencias, dashboard, usuarios, roles y
+  organizaciones; formato regional de fechas y números.
+- Catorce Agent Skills propias ampliadas y skill `upstream-maintenance` para el generador.
+- Prueba E2E de aislamiento de Customer por id directo.
+
 ## 0.1.0
 
 - Laravel Rust 0.1.4, Inertia 3 y Studio Admin MIT.

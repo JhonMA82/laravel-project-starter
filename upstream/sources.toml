@@ -1,0 +1,86 @@
+# Sources incorporated by Rust Admin Starter.
+#
+# Categories:
+#   A  conventional dependency, updated with cargo/npm and its lockfile
+#   B  incorporated code, compared and synchronized with three-way mappings
+#   C  evaluated reference, re-checked but never copied as code
+
+[[source]]
+id = "laravel-skeleton"
+category = "B"
+kind = "git"
+repo = "https://github.com/laravel/rust"
+track = "branch"
+ref = "0.x"
+fetch = "0.x"
+license = "MIT"
+license_path = "LICENSE.md"
+strategy = "three-way"
+tests = ["tests/upstream/test_compare.py", "tests/upstream/test_sync.py"]
+note = "Official React skeleton. Local adaptations are expected; compare before accepting."
+
+[[source]]
+id = "laravel-framework"
+category = "A"
+kind = "crate"
+package = "laravel-rust"
+version = "0.1.4"
+track = "version"
+license = "MIT"
+strategy = "cargo-lock"
+note = "Runtime framework; update with Cargo and verify every generated profile."
+
+[[source]]
+id = "inertia-react"
+category = "A"
+kind = "npm"
+package = "@inertiajs/react"
+version = "3.8.0"
+track = "version"
+license = "MIT"
+strategy = "npm-lock"
+note = "Pinned by the official skeleton lock. Adopt newer versions only with the skeleton."
+
+[[source]]
+id = "inertia-server"
+category = "A"
+kind = "crate"
+package = "inertia-laravel-rust"
+version = "0.1.1"
+track = "version"
+license = "MIT"
+strategy = "cargo-lock"
+note = "Transitive server adapter resolved by the framework lock."
+
+[[source]]
+id = "studio-admin-next"
+category = "B"
+kind = "git"
+repo = "https://github.com/arhamkhnz/next-shadcn-admin-dashboard"
+track = "branch"
+ref = "main"
+fetch = "main"
+license = "MIT"
+license_path = "LICENSE"
+strategy = "three-way"
+tests = ["tests/upstream/test_compare.py"]
+note = "Visual system. Next.js/TanStack routing is not copied; components and styles are adapted to Inertia."
+
+[[source]]
+id = "studio-admin-tanstack"
+category = "C"
+kind = "reference"
+version = "868b59e5bab6beec29c7a5841261099250cd5604"
+license = "MIT"
+strategy = "catalogue"
+note = "Comparison reference for TanStack variants; no code is synchronized."
+
+[[source]]
+id = "spatie-permission"
+category = "C"
+kind = "reference"
+version = "0.1.1"
+license = "MIT"
+compatible_with = "=0.1.0"
+strategy = "catalogue"
+note = "Published ports pin laravel-rust =0.1.0; incompatible with the starter's 0.1.4 until upstream releases a compatible version."

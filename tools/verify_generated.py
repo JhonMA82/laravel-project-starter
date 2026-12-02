@@ -35,7 +35,7 @@ def main() -> None:
         initial = parent / "initial"
         app = parent / "moved"
         run(REPOSITORY, PYTHON, "starter.py", "new", "Verify Starter", "--identifier", "verify-starter",
-            "--profile", args.profile, "--database", args.database, "--target", str(initial),
+            "--profile", args.profile, "--database", args.database, "--locale", "en", "--target", str(initial),
             "--tenancy" if tenant else "--no-tenancy",
             "--customers" if not args.no_customers else "--no-customers",
             "--examples" if args.examples else "--no-examples")

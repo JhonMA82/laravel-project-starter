@@ -52,6 +52,22 @@ if (options.customers) {
     });
 }
 
+if (options.customers && options.tenancy) {
+    test('a tenant cannot read another tenant customer by direct id', async ({ page }) => {
+        await signIn(page);
+        await openScope(page);
+        await page.goto('/customers/create');
+        await page.getByLabel(/^Name$/i).fill(`Isolation ${unique()}`);
+        await page.getByLabel(/^Email$/i).fill(`${unique()}@example.test`);
+        await page.getByLabel(/^Status$/i).selectOption('active');
+        await page.getByRole('button', { name: /^Save$/i }).click();
+        await expect(page).toHaveURL(/\/customers\/[0-9]+$/);
+        const url = new URL(page.url());
+        await createOrganization(page, `Isolated workspace ${unique()}`);
+        expect((await page.request.get(url.pathname, { maxRedirects: 0 })).status()).toBe(404);
+    });
+}
+
 if (options.profile === 'enterprise') {
     test('a queued workflow waits for a decision and asynchronous export writes a CSV', async ({ page }) => {
         await signIn(page);

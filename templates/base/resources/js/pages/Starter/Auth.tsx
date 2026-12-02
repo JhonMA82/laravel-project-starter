@@ -1,10 +1,12 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { LayoutDashboard } from 'lucide-react';
 import type { FormEvent } from 'react';
+import { useEffect } from 'react';
 import { FormField, ResourceForm } from '@/components/enterprise';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { useI18n } from '@/studio/i18n';
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset' | 'expired' | 'verify';
 type PageProps = { mode: Mode; email?: string; token?: string; registration?: boolean };
@@ -50,6 +52,10 @@ const pages = {
 
 export default function Auth({ mode, email = '', token = '', registration = false }: PageProps) {
     const { status } = usePage<{ status?: string }>().props;
+    const { locale, t } = useI18n();
+    useEffect(() => {
+        document.documentElement.lang = locale;
+    }, [locale]);
     const form = useForm({ name: '', email, token, password: '', password_confirmation: '', remember: false });
     const page = pages[mode];
 
@@ -60,7 +66,7 @@ export default function Auth({ mode, email = '', token = '', registration = fals
 
     return (
         <main className="flex min-h-screen items-center justify-center bg-muted/35 p-6">
-            <Head title={page.title} />
+            <Head title={t(page.title)} />
             <div className="grid w-full max-w-sm gap-6">
                 <Link href="/" className="mx-auto flex items-center gap-2 text-sm font-medium">
                     <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground">
@@ -70,8 +76,8 @@ export default function Auth({ mode, email = '', token = '', registration = fals
                 </Link>
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-xl">{page.title}</CardTitle>
-                        <CardDescription>{page.description}</CardDescription>
+                        <CardTitle className="text-xl">{t(page.title)}</CardTitle>
+                        <CardDescription>{t(page.description)}</CardDescription>
                     </CardHeader>
                     <CardContent className="grid gap-4">
                         {status && (
@@ -81,12 +87,12 @@ export default function Auth({ mode, email = '', token = '', registration = fals
                         )}
                         {mode === 'expired' ? (
                             <Button asChild>
-                                <Link href={page.endpoint}>{page.action}</Link>
+                                <Link href={page.endpoint}>{t(page.action)}</Link>
                             </Button>
                         ) : (
-                            <ResourceForm onSubmit={submit} processing={form.processing} submit={page.action}>
+                            <ResourceForm onSubmit={submit} processing={form.processing} submit={t(page.action)}>
                                 {mode === 'register' && (
-                                    <FormField id="name" label="Name" error={form.errors.name}>
+                                    <FormField id="name" label={t('Name')} error={form.errors.name}>
                                         <Input
                                             id="name"
                                             autoComplete="name"
@@ -99,7 +105,7 @@ export default function Auth({ mode, email = '', token = '', registration = fals
                                 {mode === 'verify' ? (
                                     <p className="break-all text-sm font-medium">{email}</p>
                                 ) : (
-                                    <FormField id="email" label="Email" error={form.errors.email}>
+                                    <FormField id="email" label={t('Email')} error={form.errors.email}>
                                         <Input
                                             id="email"
                                             autoComplete="username"
@@ -113,7 +119,7 @@ export default function Auth({ mode, email = '', token = '', registration = fals
                                 )}
                                 {mode === 'reset' && <input type="hidden" name="token" value={token} />}
                                 {(mode === 'login' || mode === 'register' || mode === 'reset') && (
-                                    <FormField id="password" label="Password" error={form.errors.password}>
+                                    <FormField id="password" label={t('Password')} error={form.errors.password}>
                                         <Input
                                             id="password"
                                             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
@@ -127,7 +133,7 @@ export default function Auth({ mode, email = '', token = '', registration = fals
                                 {(mode === 'register' || mode === 'reset') && (
                                     <FormField
                                         id="password-confirmation"
-                                        label="Confirm password"
+                                        label={t('Confirm password')}
                                         error={form.errors.password_confirmation}
                                     >
                                         <Input
@@ -147,33 +153,33 @@ export default function Auth({ mode, email = '', token = '', registration = fals
                                             checked={form.data.remember}
                                             onChange={(e) => form.setData('remember', e.target.checked)}
                                         />{' '}
-                                        Remember me
+                                        {t('Remember me')}
                                     </label>
                                 )}
                             </ResourceForm>
                         )}
                         <nav
                             className="flex flex-wrap gap-3 text-sm text-muted-foreground"
-                            aria-label="Account options"
+                            aria-label={t('Account options')}
                         >
                             {mode === 'login' ? (
                                 <>
                                     <Link className="underline" href="/forgot-password">
-                                        Forgot password?
+                                        {t('Forgot password?')}
                                     </Link>
                                     {registration && (
                                         <Link className="underline" href="/register">
-                                            Create account
+                                            {t('Create account')}
                                         </Link>
                                     )}
                                 </>
                             ) : mode === 'verify' ? (
                                 <Link className="underline" href="/logout" method="post" as="button">
-                                    Sign out
+                                    {t('Sign out')}
                                 </Link>
                             ) : (
                                 <Link className="underline" href="/login">
-                                    Back to sign in
+                                    {t('Back to sign in')}
                                 </Link>
                             )}
                         </nav>

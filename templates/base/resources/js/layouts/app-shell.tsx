@@ -6,6 +6,7 @@ import {
     ChevronsUpDown,
     Command as SearchIcon,
     FileText,
+    Globe,
     LayoutDashboard,
     LogOut,
     Moon,
@@ -65,6 +66,7 @@ import {
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useAppearance, type Appearance } from '@/studio/appearance';
 import { useStarter, type NavigationItem } from '@/studio/context';
+import { useI18n } from '@/studio/i18n';
 import { THEME_PRESET_OPTIONS } from '@/studio/theme';
 
 const icons = {
@@ -80,15 +82,17 @@ const icons = {
 type Crumb = { label: string; href?: string };
 
 function NavLink({ item, current }: { item: NavigationItem; current: string }) {
+    const { t } = useI18n();
+    const label = t(item.label);
     const Icon = icons[item.icon as keyof typeof icons] ?? PanelTop;
     const active = current === item.href || (item.href !== '/' && current.startsWith(`${item.href}/`));
     if (!item.children?.length) {
         return (
             <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
+                <SidebarMenuButton asChild isActive={active} tooltip={label}>
                     <Link href={item.href} aria-current={active ? 'page' : undefined}>
                         <Icon />
-                        <span>{item.label}</span>
+                        <span>{label}</span>
                     </Link>
                 </SidebarMenuButton>
             </SidebarMenuItem>
@@ -103,9 +107,9 @@ function NavLink({ item, current }: { item: NavigationItem; current: string }) {
         >
             <SidebarMenuItem>
                 <CollapsibleTrigger asChild>
-                    <SidebarMenuButton tooltip={item.label}>
+                    <SidebarMenuButton tooltip={label}>
                         <Icon />
-                        <span>{item.label}</span>
+                        <span>{label}</span>
                         <ChevronDown className="ml-auto" />
                     </SidebarMenuButton>
                 </CollapsibleTrigger>
@@ -115,7 +119,7 @@ function NavLink({ item, current }: { item: NavigationItem; current: string }) {
                             <SidebarMenuSubItem key={child.href}>
                                 <SidebarMenuSubButton asChild isActive={current === child.href}>
                                     <Link href={child.href} aria-current={current === child.href ? 'page' : undefined}>
-                                        {child.label}
+                                        {t(child.label)}
                                     </Link>
                                 </SidebarMenuSubButton>
                             </SidebarMenuSubItem>
@@ -128,6 +132,7 @@ function NavLink({ item, current }: { item: NavigationItem; current: string }) {
 }
 
 export function CommandPalette({ navigation }: { navigation: NavigationItem[] }) {
+    const { t } = useI18n();
     const [open, setOpen] = useState(false);
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
@@ -142,21 +147,21 @@ export function CommandPalette({ navigation }: { navigation: NavigationItem[] })
 
     return (
         <>
-            <Button onClick={() => setOpen(true)} variant="ghost" aria-label="Search pages">
+            <Button onClick={() => setOpen(true)} variant="ghost" aria-label={t('Search pages')}>
                 <SearchIcon />
-                <span className="hidden sm:inline">Search</span>
+                <span className="hidden sm:inline">{t('Search')}</span>
                 <kbd className="hidden rounded border px-1 text-xs text-muted-foreground lg:inline">Ctrl K</kbd>
             </Button>
             <CommandDialog
                 open={open}
                 onOpenChange={setOpen}
-                title="Search pages"
-                description="Find a page you can access"
+                title={t('Search pages')}
+                description={t('Find a page you can access')}
             >
-                <CommandInput placeholder="Search pages…" />
+                <CommandInput placeholder={t('Search pages…')} />
                 <CommandList>
-                    <CommandEmpty>No available page matches.</CommandEmpty>
-                    <CommandGroup heading="Navigation">
+                    <CommandEmpty>{t('No available page matches.')}</CommandEmpty>
+                    <CommandGroup heading={t('Navigation')}>
                         {navigation
                             .flatMap((item) => [item, ...(item.children ?? [])])
                             .map((item) => (
@@ -168,7 +173,7 @@ export function CommandPalette({ navigation }: { navigation: NavigationItem[] })
                                         router.visit(item.href);
                                     }}
                                 >
-                                    {item.label}
+                                    {t(item.label)}
                                 </CommandItem>
                             ))}
                     </CommandGroup>
@@ -180,18 +185,19 @@ export function CommandPalette({ navigation }: { navigation: NavigationItem[] })
 
 export function OrganizationSwitcher() {
     const { organizations, tenant } = useStarter();
+    const { t } = useI18n();
     if (!organizations?.length) return null;
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="outline" aria-label="Switch organization">
+                <Button variant="outline" aria-label={t('Switch organization')}>
                     <Building2 />
-                    <span className="hidden max-w-40 truncate sm:inline">{tenant?.name ?? 'Organization'}</span>
+                    <span className="hidden max-w-40 truncate sm:inline">{tenant?.name ?? t('Organization')}</span>
                     <ChevronsUpDown />
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Organizations</DropdownMenuLabel>
+                <DropdownMenuLabel>{t('Organizations')}</DropdownMenuLabel>
                 {organizations.map((organization) => (
                     <DropdownMenuItem
                         key={organization.id}
@@ -208,12 +214,13 @@ export function OrganizationSwitcher() {
 
 export function UserMenu() {
     const { navigation, user } = useStarter();
+    const { t } = useI18n();
     const profile = navigation?.find((item) => item.href === '/settings/account');
     if (!user) return null;
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="ghost" aria-label="Account menu">
+                <Button variant="ghost" aria-label={t('Account menu')}>
                     <span className="flex size-6 items-center justify-center rounded-md bg-muted text-xs font-semibold">
                         {user.name.trim().at(0)?.toUpperCase() || '?'}
                     </span>
@@ -230,13 +237,13 @@ export function UserMenu() {
                     <DropdownMenuItem asChild>
                         <Link href={profile.href}>
                             <Settings />
-                            Settings
+                            {t('Settings')}
                         </Link>
                     </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onSelect={() => router.post('/logout')}>
                     <LogOut />
-                    Sign out
+                    {t('Sign out')}
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
@@ -244,6 +251,7 @@ export function UserMenu() {
 }
 
 export function Breadcrumbs({ items }: { items: Crumb[] }) {
+    const { t } = useI18n();
     return (
         <Breadcrumb>
             <BreadcrumbList>
@@ -253,10 +261,10 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
                         <BreadcrumbItem>
                             {item.href ? (
                                 <BreadcrumbLink asChild>
-                                    <Link href={item.href}>{item.label}</Link>
+                                    <Link href={item.href}>{t(item.label)}</Link>
                                 </BreadcrumbLink>
                             ) : (
-                                <BreadcrumbPage>{item.label}</BreadcrumbPage>
+                                <BreadcrumbPage>{t(item.label)}</BreadcrumbPage>
                             )}
                         </BreadcrumbItem>
                     </Fragment>
@@ -273,27 +281,28 @@ function AppearanceControls({
     appearance: Appearance;
     change: <K extends keyof Appearance>(key: K, value: Appearance[K]) => void;
 }) {
+    const { t } = useI18n();
     const fields = [
-        { key: 'mode', label: 'Color mode', values: ['system', 'light', 'dark'] },
-        { key: 'variant', label: 'Sidebar', values: ['sidebar', 'inset', 'floating'] },
-        { key: 'collapse', label: 'Collapse', values: ['icon', 'offcanvas'] },
-        { key: 'width', label: 'Content width', values: ['centered', 'full-width'] },
-        { key: 'navbar', label: 'Header', values: ['sticky', 'scroll'] },
-        { key: 'font', label: 'Typeface', values: ['geist', 'geist-mono', 'geist-serif'] },
-        { key: 'density', label: 'Density', values: ['comfortable', 'compact'] },
+        { key: 'mode', label: t('Color mode'), values: ['system', 'light', 'dark'] },
+        { key: 'variant', label: t('Sidebar'), values: ['sidebar', 'inset', 'floating'] },
+        { key: 'collapse', label: t('Collapse'), values: ['icon', 'offcanvas'] },
+        { key: 'width', label: t('Content width'), values: ['centered', 'full-width'] },
+        { key: 'navbar', label: t('Header'), values: ['sticky', 'scroll'] },
+        { key: 'font', label: t('Typeface'), values: ['geist', 'geist-mono', 'geist-serif'] },
+        { key: 'density', label: t('Density'), values: ['comfortable', 'compact'] },
     ] as const;
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Appearance settings">
+                <Button variant="ghost" size="icon" aria-label={t('Appearance settings')}>
                     <Settings />
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-56">
-                <DropdownMenuLabel>Appearance</DropdownMenuLabel>
+                <DropdownMenuLabel>{t('Appearance')}</DropdownMenuLabel>
                 <div className="grid gap-2 px-2 py-1.5">
                     <label className="grid gap-1 text-xs">
-                        Theme
+                        {t('Theme')}
                         <select
                             className="rounded border bg-background p-1"
                             value={appearance.preset}
@@ -316,7 +325,7 @@ function AppearanceControls({
                             >
                                 {values.map((value) => (
                                     <option key={value} value={value}>
-                                        {value}
+                                        {t(value)}
                                     </option>
                                 ))}
                             </select>
@@ -330,6 +339,7 @@ function AppearanceControls({
 
 function NotificationShortcut({ navigation }: { navigation: NavigationItem[] }) {
     const { notifications, unread_notifications } = useStarter();
+    const { t } = useI18n();
     const href = navigation.find((item) => item.href === '/notifications')?.href;
     const count =
         (typeof notifications === 'number' ? notifications : notifications?.unread) ?? unread_notifications ?? 0;
@@ -338,7 +348,7 @@ function NotificationShortcut({ navigation }: { navigation: NavigationItem[] }) 
             <Link
                 className="relative"
                 href={href}
-                aria-label={count > 0 ? `Notifications (${count} unread)` : 'Notifications'}
+                aria-label={count > 0 ? `${t('Notifications')} (${count})` : t('Notifications')}
             >
                 <Bell />
                 {count > 0 && (
@@ -347,6 +357,43 @@ function NotificationShortcut({ navigation }: { navigation: NavigationItem[] }) 
             </Link>
         </Button>
     ) : null;
+}
+
+function LanguageSwitcher() {
+    const { appearance } = useStarter();
+    const { locale, t } = useI18n();
+    const change = (next: 'en' | 'es' | 'es-MX') => {
+        router.patch(
+            '/settings/appearance',
+            {
+                theme: appearance?.theme ?? 'system',
+                locale: next,
+                timezone: appearance?.timezone ?? 'UTC',
+            },
+            { preserveScroll: true },
+        );
+    };
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={t('Locale')}>
+                    <Globe />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuLabel>{t('Locale')}</DropdownMenuLabel>
+                <DropdownMenuItem disabled={locale === 'en'} onSelect={() => change('en')}>
+                    English
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={locale === 'es'} onSelect={() => change('es')}>
+                    Español
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={locale === 'es-MX'} onSelect={() => change('es-MX')}>
+                    Español (México)
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
 }
 
 export default function AppShell({
@@ -359,6 +406,7 @@ export default function AppShell({
     breadcrumbs?: Crumb[];
 }) {
     const { user, navigation = [], appearance: serverAppearance } = useStarter();
+    const { locale, t } = useI18n();
     const page = usePage<{ name?: string }>();
     const current = page.url.split('?')[0];
     const { appearance, change } = useAppearance(serverAppearance?.theme);
@@ -366,14 +414,18 @@ export default function AppShell({
     const home = navigation.find((item) => item.href === '/dashboard')?.href ?? '/';
     const crumbs = breadcrumbs ?? (title ? [{ label: title }] : []);
 
+    useEffect(() => {
+        document.documentElement.lang = locale;
+    }, [locale]);
+
     return (
         <TooltipProvider>
-            {title && <Head title={title} />}
+            {title && <Head title={t(title)} />}
             <a
                 className="sr-only focus:not-sr-only focus:fixed focus:z-60 focus:m-2 focus:rounded-md focus:bg-background focus:p-3"
                 href="#main-content"
             >
-                Skip to content
+                {t('Skip to content')}
             </a>
             <SidebarProvider style={{ '--sidebar-width': 'calc(var(--spacing) * 68)' } as CSSProperties}>
                 <Sidebar variant={appearance.variant} collapsible={appearance.collapse}>
@@ -417,6 +469,7 @@ export default function AppShell({
                             <CommandPalette navigation={navigation} />
                             <OrganizationSwitcher />
                             <NotificationShortcut navigation={navigation} />
+                            <LanguageSwitcher />
                             <AppearanceControls appearance={appearance} change={change} />
                             <Button
                                 onClick={() =>
@@ -427,7 +480,7 @@ export default function AppShell({
                                 }
                                 variant="ghost"
                                 size="icon"
-                                aria-label="Toggle theme"
+                                aria-label={t('Toggle theme')}
                             >
                                 <Sun className="dark:hidden" />
                                 <Moon className="hidden dark:block" />

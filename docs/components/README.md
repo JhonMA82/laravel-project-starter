@@ -14,4 +14,4 @@ Abre `/components` con sesión iniciada. `--examples` agrega `/studio`. Los arch
 | EmptyState, LoadingState, ErrorState, SkeletonPage | Estados accesibles |
 | ResourceDetail, ResourceActions, StatusBadge, PermissionGate | Presentación de un recurso y de las acciones autorizadas por el handler |
 
-Los contratos TypeScript están en `resources/js/components/enterprise.tsx` y `components/resources`.
+La implementación se agrupa por responsabilidad en `components/application`, `data-tables`, `forms`, `feedback`, `dashboards`, `authorization` y `notifications`. `components/enterprise.tsx` es un barrel de compatibilidad: los imports existentes siguen funcionando. Los contratos TypeScript compartidos están en `components/application/types.ts`.

@@ -1,0 +1,32 @@
+# Quality gates and synchronization policies.
+
+[framework]
+# The starter tracks the public crate. A newer crate is a candidate, never an automatic update.
+crate = "laravel-rust"
+version = "0.1.4"
+
+[sync]
+# Never write these local kinds, even if a mapping is misconfigured later.
+protected_kinds = ["own", "generated"]
+# A license change blocks the source and the lock.
+block_on_license_change = true
+# The lock only advances when every selected source finishes without conflict.
+advance_lock_on_partial = false
+
+[[verify]]
+name = "Upstream subsystem tests"
+group = "tests"
+command = ["python3", "-m", "unittest", "discover", "-s", "tests/upstream", "-v"]
+cwd = "."
+
+[[verify]]
+name = "Base frontend formatting and lint"
+group = "tests"
+command = ["npm", "run", "check"]
+cwd = "templates/base"
+
+[[verify]]
+name = "Generated application (admin, SQLite)"
+group = "generated"
+command = ["python3", "tools/verify_generated.py", "--profile", "admin", "--database", "sqlite", "--no-customers"]
+cwd = "."

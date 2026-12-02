@@ -1208,7 +1208,7 @@ def parser(repository: Path | None) -> argparse.ArgumentParser:
         new.add_argument("--target", type=Path, help="New output directory.")
         new.add_argument("--profile", choices=PROFILE_NAMES, default="admin")
         new.add_argument("--database", choices=("sqlite", "postgres"))
-        new.add_argument("--locale", choices=LOCALES, default="es-MX")
+        new.add_argument("--locale", choices=LOCALES, default="en")
         new.add_argument("--theme", choices=THEMES, default="system")
         new.add_argument("--storage", choices=("local", "s3"), default="local")
         new.add_argument("--tenancy", action=bool_arg)

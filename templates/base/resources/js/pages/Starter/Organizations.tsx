@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 interface Organization {
     id: number;
@@ -26,6 +27,7 @@ interface Props {
 
 export default function Organizations({ organizations, active_id, user_id, can_create }: Props) {
     const form = useForm({ name: '' });
+    const { t } = useI18n();
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -33,17 +35,17 @@ export default function Organizations({ organizations, active_id, user_id, can_c
     };
 
     return (
-        <AppShell title="Organizations">
-            <Head title="Organizations" />
+        <AppShell title={t('Organizations')}>
+            <Head title={t('Organizations')} />
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <Card>
                     <CardHeader>
-                        <CardTitle>Your organizations</CardTitle>
-                        <CardDescription>Choose a workspace to access its records and settings.</CardDescription>
+                        <CardTitle>{t('Your organizations')}</CardTitle>
+                        <CardDescription>{t('Choose a workspace to access its records and settings.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         {organizations.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">You have no memberships yet.</p>
+                            <p className="text-sm text-muted-foreground">{t('You have no memberships yet.')}</p>
                         ) : (
                             <ul className="divide-y">
                                 {organizations.map((org) => (
@@ -51,8 +53,10 @@ export default function Organizations({ organizations, active_id, user_id, can_c
                                         <div className="min-w-0">
                                             <div className="flex items-center gap-2">
                                                 <p className="font-medium">{org.name}</p>
-                                                {org.suspended && <Badge variant="destructive">Suspended</Badge>}
-                                                {org.id === active_id && <Badge variant="secondary">Active</Badge>}
+                                                {org.suspended && <Badge variant="destructive">{t('Suspended')}</Badge>}
+                                                {org.id === active_id && (
+                                                    <Badge variant="secondary">{t('Active')}</Badge>
+                                                )}
                                             </div>
                                             <p className="text-muted-foreground capitalize">{org.plan_key}</p>
                                         </div>
@@ -60,7 +64,7 @@ export default function Organizations({ organizations, active_id, user_id, can_c
                                             {org.owner_id === user_id && !org.suspended && (
                                                 <Button variant="outline" asChild>
                                                     <Link href={'/organizations/' + org.id + '/settings'}>
-                                                        Settings
+                                                        {t('Settings')}
                                                     </Link>
                                                 </Button>
                                             )}
@@ -73,7 +77,7 @@ export default function Organizations({ organizations, active_id, user_id, can_c
                                                         })
                                                     }
                                                 >
-                                                    Switch to {org.name}
+                                                    {t('Switch to {name}', { name: org.name })}
                                                 </Button>
                                             )}
                                         </div>
@@ -85,12 +89,12 @@ export default function Organizations({ organizations, active_id, user_id, can_c
                 </Card>
                 <Card>
                     <CardHeader>
-                        <CardTitle>Create an organization</CardTitle>
+                        <CardTitle>{t('Create an organization')}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         {can_create ? (
                             <form onSubmit={submit} className="grid gap-3">
-                                <Label htmlFor="organization-name">Organization name</Label>
+                                <Label htmlFor="organization-name">{t('Organization name')}</Label>
                                 <Input
                                     id="organization-name"
                                     required
@@ -105,11 +109,13 @@ export default function Organizations({ organizations, active_id, user_id, can_c
                                     </p>
                                 )}
                                 <Button type="submit" disabled={form.processing}>
-                                    Create organization
+                                    {t('Create organization')}
                                 </Button>
                             </form>
                         ) : (
-                            <p className="text-muted-foreground">Verify your email before creating an organization.</p>
+                            <p className="text-muted-foreground">
+                                {t('Verify your email before creating an organization.')}
+                            </p>
                         )}
                     </CardContent>
                 </Card>

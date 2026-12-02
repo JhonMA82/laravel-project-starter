@@ -66,6 +66,20 @@ jobs:
             - run: cargo audit --file templates/base/Cargo.lock
             - run: npm audit --prefix templates/base
             - run: npm audit --prefix profiles/examples
+    upstream:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-python@v6
+              with: { python-version: '3.12' }
+            - name: Upstream subsystem tests
+              run: python -m unittest discover -s tests/upstream -v
+            - name: Lock status and report
+              run: |
+                  python starter.py upstream status --json
+                  python starter.py upstream report --offline --output upstream/reports/upstream-report.md
+            - name: Detect published updates (informational)
+              run: python starter.py upstream check
     container:
         runs-on: ubuntu-latest
         steps:

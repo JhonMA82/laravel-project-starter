@@ -52,3 +52,6 @@ Añade `--tenant` cuando el recurso pertenezca a organizaciones. Usa `--dry-run`
 - [Verificación](docs/verification/README.md)
 - [Despliegue](docs/deployment/README.md)
 - [Procedencia y licencias](docs/research/upstream-provenance.md)
+- [Mantenimiento upstream](docs/upstream/README.md)
+- [Localización](docs/development/i18n.md)
+- [Seguridad](docs/security/README.md)

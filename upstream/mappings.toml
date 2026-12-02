@@ -1,0 +1,141 @@
+# Upstream path -> local path. `file` compares one file; `tree` compares every
+# blob under the upstream directory and maps the relative path to the local directory.
+# kind: exact | adapted | own | generated | license
+# own/generated paths are never written by a synchronization.
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = "LICENSE.md"
+local = "templates/base/LICENSE.md"
+kind = "license"
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = "src"
+local = "templates/base/src"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = "resources/views/app.html"
+local = "templates/base/resources/views/app.html"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = "resources/js/app.tsx"
+local = "templates/base/resources/js/app.tsx"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = "resources/js/pages/Error.tsx"
+local = "templates/base/resources/js/pages/Error.tsx"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = "resources/css/app.css"
+local = "templates/base/resources/css/app.css"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = "Cargo.toml"
+local = "templates/base/Cargo.toml"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = "build.rs"
+local = "templates/base/build.rs"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = "rustfmt.toml"
+local = "templates/base/rustfmt.toml"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = "tsconfig.json"
+local = "templates/base/tsconfig.json"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = "vite.config.ts"
+local = "templates/base/vite.config.ts"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = "AGENTS.md"
+local = "templates/base/AGENTS.md"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-skeleton"
+upstream = ".agents/skills"
+local = "templates/base/.agents/skills"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "studio-admin-next"
+upstream = "LICENSE"
+local = "profiles/examples/licenses/studio-admin-next-MIT.txt"
+kind = "license"
+
+[[mapping]]
+source = "studio-admin-next"
+upstream = "src/components/ui"
+local = "templates/base/resources/js/components/ui"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "studio-admin-next"
+upstream = "src/lib/utils.ts"
+local = "templates/base/resources/js/lib/utils.ts"
+kind = "adapted"
+
+[[mapping]]
+source = "studio-admin-next"
+upstream = "src/styles/presets"
+local = "templates/base/resources/css/presets"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "studio-admin-next"
+upstream = "src/styles/flag-icons"
+local = "profiles/examples/resources/js/styles/flag-icons"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "studio-admin-next"
+upstream = "src/components/app-logo.tsx"
+local = "profiles/examples/resources/js/components/app-logo.tsx"
+kind = "adapted"
+
+[[mapping]]
+source = "studio-admin-next"
+upstream = "src/components/date-range-picker.tsx"
+local = "profiles/examples/resources/js/components/date-range-picker.tsx"
+kind = "adapted"
+
+[[mapping]]
+source = "studio-admin-next"
+upstream = "src/components/simple-icon.tsx"
+local = "profiles/examples/resources/js/components/simple-icon.tsx"
+kind = "adapted"
+
+[[mapping]]
+source = "studio-admin-next"
+upstream = "src/components/calendar/event-calendar-views.tsx"
+local = "profiles/examples/resources/js/components/calendar/event-calendar-views.tsx"
+kind = "adapted"

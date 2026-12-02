@@ -40,15 +40,20 @@ Laravel Rust 0.1.4 gobierna rutas, sesiones, policies, consultas, migraciones, c
 | Auditoría | Eventos aplicados persistidos y consultados en navegador. Unitarias para redacción y CSV |
 | Documentos | Carga local, procesamiento por worker, descarga autorizada y rechazo de descarga cruzada verificados. Servicio S3 pendiente |
 | Notificaciones | Creación y marcado de lectura verificados. Entrega externa de correo y Reverb pendientes de entorno |
-| Configuración | Perfil, región y preferencias guardan datos en el servidor. Tema, teclado y tamaños verificados en navegador. Traducción completa de pantallas pendiente |
+| Configuración | Perfil, región y preferencias guardan datos en el servidor. Tema, teclado y tamaños verificados en navegador. Localización EN/ES en shell, autenticación, preferencias, dashboard, usuarios, roles y organizaciones; etiquetas dinámicas de recursos pendientes |
 | Colas, exportación y aprobación | Workflow nativo y CSV generados por un worker verificados. Pruebas exhaustivas de recuperación tras fallos pendientes |
 | API externa | Ruta versionada, credenciales emitidas y revocadas, y lectura autorizada probadas. Recepción HMAC implementada. Integraciones webhook de terceros pendientes |
 | Planes y suscripciones | Estados y límites locales en SaaS. Cobro comercial y pasarela externos fuera de esta implementación |
 | Generación | Estructura común, perfiles, esquema declarativo validado y CRUD generado. Prueba de autonomía ejecutada |
 | Módulo Customers | CRUD, filtros, auditoría, dashboard y aislamiento ejercitados. Contactos y adjuntos específicos tienen implementación. Falta cobertura E2E individual de todas sus operaciones |
-| Agent Skills | Siete oficiales conservadas y catorce añadidas. Flujo Procurement demostrado con Codex. Verificación con runtime de Oh My Pi pendiente |
-| CI, contenedores y operación | CI multiperfil, Dockerfile, Compose, workers y guía de despliegue. Ejecución de Docker, macOS y Windows pendiente |
-| Seguridad y deps | Pruebas negativas de permisos, aislamiento y credenciales. Auditorías de locks. Falta ejecutar una matriz integral de seguridad en infraestructura de destino |
+| Agent Skills | Siete oficiales conservadas; catorce skills propias ampliadas con comandos, convenciones y aceptación. Skill `upstream-maintenance` exclusiva del generador. Demostración OMP pendiente |
+| CI, contenedores y operación | CI multiperfil, Dockerfile, Compose, workers y guía de despliegue. Fallo de overlay corregido y verificado localmente; re-ejecución Windows/macOS y Docker pendientes |
+| Seguridad y deps | Pruebas negativas de permisos, aislamiento, archivos y credenciales; nueva prueba E2E de lectura cruzada por id. Auditorías de locks. Matriz integral en infraestructura de destino pendiente |
 | Documentación y licencias | Guías en español, licencias de upstream, inventario y registro de decisiones |
 
 La aceptación integral de la versión queda pendiente. Los [resultados reproducibles](results.md) indican las ejecuciones completadas. Las [capturas](captures/) provienen de la suite de navegador.
+
+## Consolidación 2026-12-02
+
+- [Informe de consolidación](consolidation-2026-12-02.md) — evidencia, matriz y límites.
+- [Informe final](final-report-2026-12-02.md) — respuesta al encargo.

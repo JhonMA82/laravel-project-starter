@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 export type Role = { id: number; name: string; permissions: string[]; protected: boolean };
 export type Member = { id: number; name: string; email: string; active: boolean };
@@ -36,11 +37,12 @@ export function RoleAssignment({
     onSaved: () => void;
 }) {
     const form = useForm({ role_ids: selected });
+    const { t } = useI18n();
     return (
         <FormSection title={label}>
             <ResourceForm
                 processing={form.processing}
-                submit="Save roles"
+                submit={t('Save roles')}
                 onSubmit={(e) => {
                     e.preventDefault();
                     form.put(endpoint, { onSuccess: onSaved });
@@ -48,7 +50,7 @@ export function RoleAssignment({
             >
                 <FormErrors errors={form.errors} />
                 <MultiSelect
-                    label="Roles"
+                    label={t('Roles')}
                     options={roles
                         .filter((role) => !role.protected)
                         .map((role) => ({ label: role.name, value: String(role.id) }))}
@@ -62,18 +64,19 @@ export function RoleAssignment({
 
 function RoleEditor({ role, endpoint, close }: { role?: Role; endpoint: string; close: () => void }) {
     const form = useForm({ name: role?.name ?? '', permissions: role?.permissions ?? [] });
+    const { t } = useI18n();
     return (
-        <FormSection title={role ? 'Edit role' : 'Create role'}>
+        <FormSection title={t(role ? 'Edit role' : 'Create role')}>
             <ResourceForm
                 processing={form.processing}
-                submit={role ? 'Save role' : 'Create role'}
+                submit={t(role ? 'Save role' : 'Create role')}
                 onSubmit={(event) => {
                     event.preventDefault();
                     if (role) form.patch(`${endpoint}/${role.id}`, { onSuccess: close });
                     else form.post(endpoint, { onSuccess: close });
                 }}
             >
-                <FormField id="role-name" label="Role name" error={form.errors.name}>
+                <FormField id="role-name" label={t('Role name')} error={form.errors.name}>
                     <Input
                         id="role-name"
                         required
@@ -82,7 +85,7 @@ function RoleEditor({ role, endpoint, close }: { role?: Role; endpoint: string; 
                         onChange={(e) => form.setData('name', e.target.value)}
                     />
                 </FormField>
-                <FormField id="role-permissions" label="Permissions" error={form.errors.permissions}>
+                <FormField id="role-permissions" label={t('Permissions')} error={form.errors.permissions}>
                     <Input
                         id="role-permissions"
                         name="permissions"
@@ -100,7 +103,7 @@ function RoleEditor({ role, endpoint, close }: { role?: Role; endpoint: string; 
                     />
                 </FormField>
                 <Button type="button" variant="outline" onClick={close}>
-                    Cancel
+                    {t('Cancel')}
                 </Button>
             </ResourceForm>
         </FormSection>
@@ -112,15 +115,16 @@ export default function Roles({ roles, endpoint, members, assigned }: Props) {
     const [deleting, setDeleting] = useState<Role>();
     const [member, setMember] = useState<Member>();
     const { status } = usePage<{ status?: string }>().props;
-    const title = endpoint.startsWith('/admin') ? 'Roles' : 'Organization roles';
+    const { t } = useI18n();
+    const title = endpoint.startsWith('/admin') ? t('Roles') : t('Organization roles');
 
     return (
         <AppShell title={title}>
             <PageContainer>
                 <PageHeader
                     title={title}
-                    description="Manage action permissions and assign roles."
-                    actions={<Button onClick={() => setEditing('new')}>Create role</Button>}
+                    description={t('Manage action permissions and assign roles.')}
+                    actions={<Button onClick={() => setEditing('new')}>{t('Create role')}</Button>}
                 />
                 {status && (
                     <p role="status" className="rounded-md border bg-muted p-3 text-sm">
@@ -138,17 +142,17 @@ export default function Roles({ roles, endpoint, members, assigned }: Props) {
                 <DataTable
                     rows={roles}
                     getId={(role) => String(role.id)}
-                    empty="No roles yet"
+                    empty={t('No roles yet')}
                     columns={[
-                        { key: 'name', name: 'Role', render: (role) => role.name },
+                        { key: 'name', name: t('Role'), render: (role) => role.name },
                         {
                             key: 'permissions',
-                            name: 'Permissions',
+                            name: t('Permissions'),
                             render: (role) => (
                                 <div className="flex flex-wrap gap-1">
                                     {role.permissions.map((permission) => (
                                         <StatusBadge key={permission}>
-                                            {permission === '*' ? 'All platform permissions' : permission}
+                                            {permission === '*' ? t('All platform permissions') : permission}
                                         </StatusBadge>
                                     ))}
                                 </div>
@@ -156,27 +160,27 @@ export default function Roles({ roles, endpoint, members, assigned }: Props) {
                         },
                         {
                             key: 'actions',
-                            name: 'Actions',
+                            name: t('Actions'),
                             render: (role) =>
                                 role.protected ? (
-                                    <StatusBadge>Protected</StatusBadge>
+                                    <StatusBadge>{t('Protected')}</StatusBadge>
                                 ) : (
                                     <div className="flex flex-wrap gap-2">
                                         <Button
                                             variant="outline"
                                             size="sm"
                                             onClick={() => setEditing(role)}
-                                            aria-label={`Edit ${role.name}`}
+                                            aria-label={`${t('Edit')} ${role.name}`}
                                         >
-                                            Edit
+                                            {t('Edit')}
                                         </Button>
                                         <Button
                                             variant="ghost"
                                             size="sm"
                                             onClick={() => setDeleting(role)}
-                                            aria-label={`Delete ${role.name}`}
+                                            aria-label={`${t('Delete')} ${role.name}`}
                                         >
-                                            Delete
+                                            {t('Delete')}
                                         </Button>
                                     </div>
                                 ),
@@ -188,8 +192,8 @@ export default function Roles({ roles, endpoint, members, assigned }: Props) {
                     setOpen={(open) => {
                         if (!open) setDeleting(undefined);
                     }}
-                    title="Delete role?"
-                    description="Assignments for this role will be removed."
+                    title={t('Delete role?')}
+                    description={t('Assignments for this role will be removed.')}
                     onConfirm={() => {
                         if (deleting)
                             router.delete(`${endpoint}/${deleting.id}`, { onSuccess: () => setDeleting(undefined) });
@@ -197,11 +201,11 @@ export default function Roles({ roles, endpoint, members, assigned }: Props) {
                 />
                 {members.length > 0 && (
                     <section className="grid gap-3">
-                        <h2 className="font-semibold">Member assignments</h2>
+                        <h2 className="font-semibold">{t('Member assignments')}</h2>
                         {member && (
                             <RoleAssignment
                                 key={member.id}
-                                label={`Assign roles to ${member.name}`}
+                                label={t('Assign roles to {name}', { name: member.name })}
                                 endpoint={`${endpoint}/members/${member.id}`}
                                 roles={roles}
                                 selected={assigned[member.id] ?? []}
@@ -212,14 +216,14 @@ export default function Roles({ roles, endpoint, members, assigned }: Props) {
                             rows={members}
                             getId={(record) => String(record.id)}
                             columns={[
-                                { key: 'name', name: 'Member', render: (record) => record.name },
-                                { key: 'email', name: 'Email', render: (record) => record.email },
+                                { key: 'name', name: t('Member'), render: (record) => record.name },
+                                { key: 'email', name: t('Email'), render: (record) => record.email },
                                 {
                                     key: 'actions',
-                                    name: 'Actions',
+                                    name: t('Actions'),
                                     render: (record) => (
                                         <Button variant="outline" size="sm" onClick={() => setMember(record)}>
-                                            Assign roles
+                                            {t('Assign roles')}
                                         </Button>
                                     ),
                                 },
