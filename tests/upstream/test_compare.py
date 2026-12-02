@@ -144,6 +144,44 @@ class ComparisonTests(unittest.TestCase):
         statuses = {item.local_path: item.status for item in result.items}
         self.assertEqual(statuses["local/extra.tsx"], "own")
 
+    def test_protected_kinds_policy_prevents_adapted_overwrite(self) -> None:
+        (self.root / "local").mkdir(parents=True, exist_ok=True)
+        (self.root / "local/item.txt").write_bytes(b"a")
+        mapping = self.mapping("adapted")
+        cache = FakeCache({"A": {"item.txt": b"a"}, "C": {"item.txt": b"b"}})
+        result = compare_source(
+            source(),
+            [mapping],
+            cache,
+            "A",
+            "C",
+            self.root,
+            protected_kinds={"adapted"},
+        )
+        self.assertEqual(result.items[0].status, "adapted")
+        self.assertNotIn("local/item.txt", result.changes)
+
+    def test_license_policy_can_require_manual_review(self) -> None:
+        mapping = Mapping("fixture", "LICENSE", "LICENSE", "license")
+        (self.root / "LICENSE").write_bytes(b"MIT")
+        cache = FakeCache({"A": {"LICENSE": b"MIT"}, "C": {"LICENSE": b"Proprietary"}})
+        result = compare_source(
+            source(),
+            [mapping],
+            cache,
+            "A",
+            "C",
+            self.root,
+            block_on_license_change=False,
+        )
+        self.assertEqual(result.items[0].status, "manual")
+
+    def test_own_items_have_their_own_plan_group(self) -> None:
+        from tools.upstream.model import Item, Plan
+
+        plan = Plan(items=[Item("fixture", "own", "up.txt", "local/up.txt", "own", "local file")])
+        self.assertEqual(plan.to_dict()["own"][0]["local"], "local/up.txt")
+
     def test_deleted_local_file_is_not_resurrected(self) -> None:
         result = self.compare(self.mapping(), b"a", b"b", None)
         self.assertEqual(result.items[0].status, "preserve")

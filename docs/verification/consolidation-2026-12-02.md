@@ -21,7 +21,7 @@ Rust 1.100.1 (el proyecto fija 1.99.0), Git 2.x, Docker 29.10.1. HEAD inicial
 
 | Área | Evidencia |
 | --- | --- |
-| Subsistema upstream | `python -m unittest discover -s tests/upstream -v` → 42 pruebas OK |
+| Subsistema upstream | `python -m unittest discover -s tests/upstream -v` → 55 pruebas OK |
 | Manifiesto/lock | `python starter.py upstream status` y `--json` parsean 7 fuentes |
 | Detección | `upstream check` → skeleton/Studio/framework sin cambios; Inertia React 3.11.0 como `update`; Spatie `incompatible` |
 | Plan | `upstream plan` → 0 conflictos, 0 bloqueos, 3 manuales, 2 referencias |
@@ -35,9 +35,10 @@ Rust 1.100.1 (el proyecto fija 1.99.0), Git 2.x, Docker 29.10.1. HEAD inicial
 | Skills | 14 skills propias ampliadas; `upstream-maintenance` exclusiva del repositorio generador |
 | Seguridad | Prueba E2E añadida para lectura cruzada de Customer por id directo |
 | Documentación | `docs/upstream/`, este informe, matriz y CHANGELOG |
+| Dependencias npm | `npm audit` en base y overlay: 0 vulnerabilidades |
 | Generación integrada | `tools/verify_generated.py --profile admin --database sqlite --no-customers` → cargo fmt/clippy/test (10 pruebas), build, `npm ci`, check, types, build; generó módulo Procurement, Supplier y dashboard |
-| E2E admin | `--browser` → 9/9 Playwright (acceso, API, cuenta, archivos, recurso generado, visual desktop/tablet/mobile) |
-| E2E SaaS + Customers | `--profile saas --database sqlite --browser` → 13/13 Playwright; incluye aislamiento de Customer por id y listas por organización |
+| E2E admin | `--browser` → 10/10 Playwright (acceso, API, cuenta, archivos, cambio de idioma sin navegar, recurso generado, visual desktop/tablet/mobile) |
+| E2E SaaS + Customers | `--profile saas --database sqlite --browser` → 14/14 Playwright; incluye cambio de idioma, aislamiento de Customer por id y listas por organización |
 
 ## Comandos reproducibles
 
@@ -58,6 +59,8 @@ python starter.py new "Smoke" --identifier smoke --profile enterprise --database
 - Re-ejecución de GitHub Actions en Windows y macOS: requiere push autorizado.
 - `cargo fmt/clippy/test` locales: ejecutados dentro de la verificación integrada de la aplicación
   generada (admin, SQLite); verdes. La plantilla base no se compiló por separado.
+- `cargo audit` local no disponible; el job `dependencies` del run inicial de CI fue verde y no se
+  modificaron dependencias Rust.
 - Suite Playwright completa y PostgreSQL descartable: no ejecutadas aquí.
 - Docker build/run: intentado; el daemon no está activo y el usuario no tiene `sudo` sin
   contraseña. No se declara verificado. S3/MinIO, Reverb, OAuth/2FA reales y demostración OMP de
@@ -69,7 +72,7 @@ python starter.py new "Smoke" --identifier smoke --profile enterprise --database
 
 | Criterio | Estado | Evidencia o límite |
 | --- | --- | --- |
-| Upstream: manifiesto, lock, check, diff, plan, sync, verify, report | verified | 42 tests + comandos reales |
+| Upstream: manifiesto, lock, check, diff, plan, sync, verify, report | verified | 55 tests + comandos reales |
 | Preservación de adaptaciones y archivos propios | verified | tests de comparación y apply |
 | Sincronización Studio Admin | partial | componentes/estilos mapeados; galería manual |
 | CI Linux/overlay | verified local | `vp check`/types/build del árbol generado; E2E admin y SaaS verdes |
@@ -78,5 +81,6 @@ python starter.py new "Smoke" --identifier smoke --profile enterprise --database
 | i18n EN/ES | partial | shell, auth, preferencias, dashboard, usuarios, roles, organizaciones; recursos dinámicos pendientes |
 | Skills propias | verified | 14 archivos ampliados + skill upstream |
 | Seguridad multi-tenant | verified en flujo Customer | E2E SaaS: lectura cruzada por id, listas y detalle por organización; matriz exhaustiva por recurso pendiente |
+| Revisión adversarial | pass tras correcciones | 3 lentes; symlink, lock corrupto, bloqueo de licencia, dry-run/apply, idempotencia, interrupciones, grupos, claves i18n y redirección de idioma corregidos con tests |
 | Docker | blocked | `docker build` intentado; daemon inactivo y `sudo` exige contraseña. No se declara verificado |
 | macOS / Windows / OMP demo | pending | re-ejecución CI y demostración no ejecutadas |

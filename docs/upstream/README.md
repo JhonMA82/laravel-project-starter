@@ -67,8 +67,9 @@ Inertia). Those remain explicit review work.
 ## Lock policy
 
 `upstream.lock` advances only when every selected source completes without conflicts or blocked
-items. `--apply` with a conflict applies the safe files, reports the conflict and keeps the lock at
-the previous revision. Re-running after resolving the conflict is idempotent.
+items. `--apply` with a conflict applies the safe files from clean sources, reports the conflict and
+keeps the lock at the previous revision. Re-running after resolving the conflict is idempotent;
+`checked_at` records the last accepted synchronization (`check` is read-only).
 
 ## Current audit (2026-12-02)
 

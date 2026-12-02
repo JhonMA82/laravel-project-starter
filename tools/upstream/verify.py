@@ -1,8 +1,10 @@
 """Run the quality gates declared by upstream/policies.toml."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import subprocess
+import sys
 from typing import Any
 
 
@@ -22,6 +24,11 @@ def run_verify(root: Path, policies: dict[str, Any], group: str | None = None, t
             results.append({"name": name, "command": command, "returncode": 1, "output": "empty command"})
             continue
         cwd = root / str(entry.get("cwd", "."))
+        if os.name == "nt":
+            if command[0] == "npm":
+                command[0] = "npm.cmd"
+            elif command[0] == "python3":
+                command[0] = sys.executable
         try:
             completed = subprocess.run(
                 command,

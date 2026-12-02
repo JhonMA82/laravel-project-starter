@@ -102,10 +102,9 @@ def load_policies(root: Path = ROOT) -> dict[str, Any]:
 
 def load_lock(root: Path = ROOT) -> Lock:
     path = root / "upstream" / "upstream.lock"
-    try:
-        data = _read_toml(path)
-    except ConfigError:
+    if not path.exists():
         return Lock()
+    data = _read_toml(path)
     lock = Lock(version=int(data.get("version", 1)))
     for source_id, raw in data.get("source", {}).items():
         if not isinstance(raw, dict):
@@ -159,9 +158,18 @@ def now_iso() -> str:
 
 
 def safe_join(root: Path, relative_path: str) -> Path:
-    candidate = (root / relative_path).resolve()
+    root = root.resolve()
+    relative = Path(relative_path)
+    if relative.is_absolute() or ".." in relative.parts:
+        raise ConfigError(f"refusing path outside the repository: {relative_path}")
+    candidate = root / relative
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ConfigError(f"refusing to traverse symlink {current.relative_to(root)}")
     try:
-        candidate.relative_to(root.resolve())
+        candidate.relative_to(root)
     except ValueError as error:
         raise ConfigError(f"refusing path outside the repository: {relative_path}") from error
     return candidate

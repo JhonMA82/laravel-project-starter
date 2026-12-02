@@ -24,7 +24,7 @@ def _state_table(states: list[SourceState]) -> str:
 def _plan_section(plan: Plan) -> str:
     groups = plan.grouped()
     lines: list[str] = []
-    for name in ("safe", "preserve", "conflict", "blocked", "manual", "reference"):
+    for name in ("safe", "preserve", "conflict", "blocked", "manual", "reference", "own", "generated"):
         lines.append(f"### {name} ({len(groups[name])})")
         lines.append("")
         if not groups[name]:

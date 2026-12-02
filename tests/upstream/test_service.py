@@ -81,6 +81,7 @@ class ServiceTests(unittest.TestCase):
         resolution = repository.plan(["fixture"], target_override=target)
         statuses = {item.local_path: item.status for item in resolution.plan.items}
         self.assertEqual(statuses["local/item.txt"], "modified")
+        self.assertIn("local/item.txt", {item.local_path for item in resolution.plan.grouped()["safe"]})
 
         result = apply_plan(resolution.plan, resolution.changes, self.root, dry_run=True)
         self.assertEqual((self.root / "local/item.txt").read_text(), "one\n")
@@ -89,12 +90,20 @@ class ServiceTests(unittest.TestCase):
         result = apply_plan(resolution.plan, resolution.changes, self.root)
         self.assertEqual((self.root / "local/item.txt").read_text(), "two\n")
         self.assertTrue(repository.advance_lock(resolution))
-        self.assertEqual(repository.lock.sources["fixture"].resolved, target)
+        entry = repository.lock.sources["fixture"]
+        self.assertEqual(entry.resolved, target)
+        self.assertEqual(entry.ref, "main")
+        self.assertEqual(len(entry.license_sha256), 64)
+        self.assertTrue(entry.recorded_at)
+        self.assertTrue(entry.checked_at)
 
+        lock_bytes = (self.root / "upstream/upstream.lock").read_bytes()
         second = UpstreamRepository(self.root)
         again = second.plan(["fixture"], target_override=target)
         self.assertFalse(any(item.writable for item in again.plan.items))
         self.assertFalse(again.changes)
+        self.assertFalse(second.advance_lock(again))
+        self.assertEqual((self.root / "upstream/upstream.lock").read_bytes(), lock_bytes)
 
     def test_conflict_preserves_local_file_and_lock(self) -> None:
         self.manifests()
@@ -136,6 +145,9 @@ class ServiceTests(unittest.TestCase):
         repository = UpstreamRepository(self.root)
         resolution = repository.plan(["fixture"], target_override=target)
         self.assertTrue(resolution.plan.blocked)
+        self.assertTrue(resolution.states["fixture"].license_changed)
+        apply_plan(resolution.plan, resolution.changes, self.root)
+        self.assertEqual((self.root / "local/item.txt").read_text(), "one\n")
         self.assertFalse(repository.advance_lock(resolution))
 
     def test_network_error_is_reported_not_raised(self) -> None:
@@ -146,6 +158,38 @@ class ServiceTests(unittest.TestCase):
         resolution = repository.plan(["fixture"])
         self.assertTrue(resolution.plan.blocked)
         self.assertIn("cannot reach", resolution.plan.blocked[0].reason)
+
+    def test_compatible_constraint_is_not_blocked(self) -> None:
+        sources = f'''
+[[source]]
+id = "fixture"
+category = "B"
+kind = "git"
+repo = "{self.repo.as_posix()}"
+track = "commit"
+ref = "{self.commit1}"
+fetch = "main"
+license = "MIT"
+compatible_with = ">=0.1.0"
+
+[[source]]
+id = "laravel-framework"
+category = "A"
+kind = "crate"
+package = "laravel-rust"
+version = "0.1.4"
+track = "version"
+license = "MIT"
+'''
+        write_manifests(
+            self.root,
+            sources,
+            MAPPINGS,
+            lock_block("fixture", self.commit1) + "\n\n" + lock_block("laravel-framework", "", "0.1.4"),
+        )
+        repository = UpstreamRepository(self.root)
+        resolution = repository.plan(["fixture"])
+        self.assertFalse(resolution.plan.blocked)
 
     def test_incompatible_dependency_is_blocked(self) -> None:
         sources = f'''
@@ -181,16 +225,35 @@ license = "MIT"
         self.assertTrue(resolution.plan.blocked)
         self.assertIn("requires Laravel Rust", resolution.plan.blocked[0].reason)
 
-    def test_report_renders_both_formats(self) -> None:
+    def test_report_renders_both_formats_and_verification(self) -> None:
         self.manifests()
         repository = UpstreamRepository(self.root)
         states = repository.status(["fixture"])
         resolution = repository.plan(["fixture"], target_override=self.commit1)
-        markdown = render_markdown(states, resolution)
-        payload = render_json(states, resolution)
+        verification = [{"name": "ok", "command": ["true"], "returncode": 0, "output": ""}]
+        markdown = render_markdown(states, resolution, verification)
+        payload = render_json(states, resolution, verification)
         self.assertIn("# Upstream report", markdown)
+        self.assertIn("## Verification", markdown)
         self.assertEqual(payload["sources"][0]["id"], "fixture")
+        self.assertEqual(payload["verification"][0]["name"], "ok")
         self.assertIn("safe", payload["plan"])
+
+    def test_symlink_local_path_is_a_conflict_and_never_written(self) -> None:
+        self.manifests()
+        outside = self.base / "outside.txt"
+        outside.write_text("outside\n", encoding="utf-8")
+        (self.root / "local/item.txt").unlink()
+        (self.root / "local/item.txt").symlink_to(outside)
+        target = commit(self.repo, {"item.txt": "two\n"}, "update")
+        repository = UpstreamRepository(self.root)
+        resolution = repository.plan(["fixture"], target_override=target)
+        self.assertEqual((self.root / "local/item.txt").is_symlink(), True)
+        self.assertEqual(outside.read_text(), "outside\n")
+        self.assertTrue(any(item.status == "conflict" for item in resolution.plan.items))
+        self.assertNotIn("local/item.txt", resolution.changes)
+        apply_plan(resolution.plan, resolution.changes, self.root)
+        self.assertEqual(outside.read_text(), "outside\n")
 
     def test_license_digest_is_recorded(self) -> None:
         self.manifests()

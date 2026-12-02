@@ -86,5 +86,5 @@ async fn update(user: Authenticated<User>, Valid(input): Valid<AppearanceInput>)
             ["theme", "locale", "timezone"],
         )
         .await?;
-    Ok(Redirect::to("/settings/appearance"))
+    Ok(Redirect::back())
 }

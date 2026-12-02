@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 
-from .config import safe_join
+from .config import ConfigError, safe_join
 from .gitrepo import GitCache
 from .model import Item, Mapping, Plan, Source
 
@@ -61,14 +61,18 @@ def _classify(
     base: bytes | None,
     target: bytes | None,
     local: bytes | None,
+    protected_kinds: set[str],
+    block_on_license_change: bool,
 ) -> tuple[str, str] | None:
-    if mapping.kind in {"own", "generated"}:
+    if mapping.kind in protected_kinds:
         return mapping.kind, "starter-owned path; never synchronized"
     if mapping.kind == "license":
         if base is None and target is None:
             return None
         if base != target:
-            return "blocked", "upstream license changed; review before accepting"
+            if block_on_license_change:
+                return "blocked", "upstream license changed; review before accepting"
+            return "manual", "upstream license changed; review before accepting"
         return None
 
     if base == target:
@@ -111,7 +115,10 @@ def compare_source(
     base_commit: str,
     target_commit: str,
     root: Path,
+    protected_kinds: set[str] | None = None,
+    block_on_license_change: bool = True,
 ) -> Comparison:
+    protected = protected_kinds or {"own", "generated"}
     base = build_snapshot(cache, base_commit, mappings) if base_commit else Snapshot("", {})
     target = build_snapshot(cache, target_commit, mappings)
     items: list[Item] = []
@@ -128,12 +135,19 @@ def compare_source(
             local_relative = _local_path(mapping, upstream_path)
             try:
                 local = _read_local(safe_join(root, local_relative))
-            except ValueError as error:
+            except (ConfigError, ValueError) as error:
                 items.append(Item(source.id, "conflict", upstream_path, local_relative, mapping.kind, str(error)))
                 continue
             base_content = base.files.get(upstream_path)
             target_content = target.files.get(upstream_path)
-            classification = _classify(mapping, base_content, target_content, local)
+            classification = _classify(
+                mapping,
+                base_content,
+                target_content,
+                local,
+                protected,
+                block_on_license_change,
+            )
             if classification is None:
                 continue
             status, reason = classification

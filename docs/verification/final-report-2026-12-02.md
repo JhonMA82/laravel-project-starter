@@ -17,7 +17,7 @@ tier 2 pendientes).
 
 | Área | Cambio |
 | --- | --- |
-| Upstream | `upstream/` (manifiesto, mappings, policies, lock), `tools/upstream/`, CLI y 42 tests |
+| Upstream | `upstream/` (manifiesto, mappings, policies, lock), `tools/upstream/`, CLI y 55 tests |
 | CI | `.gitattributes` LF, JSON del overlay formateado, job upstream y workflows de monitorización |
 | Frontend | `enterprise.tsx` → módulos por responsabilidad + barrel; i18n EN/ES; formato regional |
 | Generador | locale por defecto `en`; verificación explícita `--locale en` |
@@ -116,21 +116,23 @@ programada, no declarada.
 
 ## 16. Resultados de pruebas
 
-- Upstream: 42 tests OK.
+- Upstream: 55 tests OK.
 - Base frontend: 98 archivos formateados; 84 sin warnings/errores de lint/tipos.
 - Aplicación enterprise con galería: 360 archivos formateados; 340 sin errores; typecheck y build
   correctos (8,5 s).
 - CRLF: reproducción del fallo y conservación de LF con `.gitattributes`.
 - Generación integrada admin/SQLite: fmt, clippy, 10 pruebas Rust, build, npm check/types/build
   verdes; módulo Procurement, Supplier y dashboard generados.
-- E2E admin: 9/9 Playwright verdes (desktop, tablet, móvil).
-- E2E SaaS + Customers/SQLite: 13/13 Playwright verdes, incluida la lectura cruzada de Customer por id.
+- E2E admin: 10/10 Playwright verdes (incluye cambio de idioma sin abandonar la página).
+- E2E SaaS + Customers/SQLite: 14/14 Playwright verdes, incluidos el cambio de idioma y la lectura cruzada de Customer por id.
 - SaaS con PostgreSQL: pendiente de CI.
 
 ## 17. Resultados de seguridad
 
 Pruebas existentes de permisos, desactivación de sesión, archivos privados y credenciales
-revocadas; nueva prueba E2E de Customer cruzado ejecutada y verde en SaaS. Auditorías de dependencias: las del baseline
+revocadas; nueva prueba E2E de Customer cruzado ejecutada y verde en SaaS. `npm audit` en base y
+overlay: cero vulnerabilidades. `cargo audit` local no disponible; el job de dependencias del run
+inicial de CI fue verde y no se cambiaron dependencias Rust. Auditorías de dependencias: las del baseline
 (cero vulnerabilidades). No se relajó ninguna puerta.
 
 ## 18. Estado de GitHub Actions

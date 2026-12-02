@@ -37,6 +37,9 @@ class GeneratedAppExclusionTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 0, completed.stderr)
             self.assertFalse((target / "upstream").exists())
             self.assertFalse((target / "tools" / "upstream").exists())
+            self.assertFalse((target / "tools" / "upstream.py").exists())
+            upstream_workflows = sorted((target / ".github" / "workflows").glob("upstream-*.yml"))
+            self.assertEqual(upstream_workflows, [])
             help_result = subprocess.run(
                 [sys.executable, "tools/starter.py", "--help"],
                 cwd=target,

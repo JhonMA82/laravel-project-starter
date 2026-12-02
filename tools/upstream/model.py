@@ -136,6 +136,8 @@ class SourceState:
     detail: str = ""
     license_changed: bool = False
     compatible: bool = True
+    recorded_at: str = ""
+    checked_at: str = ""
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -151,6 +153,8 @@ class SourceState:
             "license_changed": self.license_changed,
             "compatible": self.compatible,
             "detail": self.detail,
+            "recorded_at": self.recorded_at,
+            "checked_at": self.checked_at,
         }
 
 
@@ -182,6 +186,8 @@ class Plan:
             "blocked": [],
             "manual": [],
             "reference": [],
+            "own": [],
+            "generated": [],
         }
         for item in self.items:
             if item.status in {"safe", "added", "removed", "modified"}:
@@ -196,6 +202,10 @@ class Plan:
                 groups["manual"].append(item)
             elif item.status == "reference":
                 groups["reference"].append(item)
+            elif item.status == "own":
+                groups["own"].append(item)
+            elif item.status == "generated":
+                groups["generated"].append(item)
         return groups
 
     def to_dict(self) -> dict[str, object]:

@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import os
 from pathlib import Path
+import tempfile
 
 from .config import safe_join
 from .model import ApplyResult, Item, Plan
@@ -22,9 +24,16 @@ class Change:
 
 def _atomic_write(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(f".{path.name}.upstream-tmp")
-    temp.write_bytes(data)
-    temp.replace(path)
+    descriptor, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".upstream-tmp", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(data)
+        mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
+        os.chmod(temp_name, mode)
+        os.replace(temp_name, path)
+    except BaseException:
+        Path(temp_name).unlink(missing_ok=True)
+        raise
 
 
 def _default_writer(path: Path, data: bytes | None) -> None:
@@ -48,6 +57,7 @@ def apply_plan(
         conflicts=plan.conflicts,
         blocked=plan.blocked,
     )
+    blocked_sources = {item.source for item in plan.blocked}
     ordered = [
         Item(
             source=item.source,
@@ -59,8 +69,11 @@ def apply_plan(
             resolved=item.resolved,
         )
         for item in plan.safe
-        if item.local_path in changes
+        if item.local_path in changes and item.source not in blocked_sources
     ]
+    result.skipped.extend(
+        item for item in plan.safe if item.local_path in changes and item.source in blocked_sources
+    )
     if not ordered:
         return result
 
@@ -80,6 +93,7 @@ def apply_plan(
             destination = safe_join(root, item.local_path)
             previous = destination.read_bytes() if destination.is_file() else None
             backup = backup_root / item.local_path
+            backup = safe_join(root, backup.relative_to(root).as_posix())
             if previous is not None:
                 backup.parent.mkdir(parents=True, exist_ok=True)
                 backup.write_bytes(previous)
@@ -94,7 +108,8 @@ def apply_plan(
                 result.removed.append(item.local_path)
             else:
                 result.written.append(item.local_path)
-    except Exception as error:
+    except BaseException as error:
+        rollback_errors: list[str] = []
         for destination, previous in reversed(backups):
             try:
                 if previous is None:
@@ -102,8 +117,14 @@ def apply_plan(
                         destination.unlink()
                 else:
                     _atomic_write(destination, previous)
-            except OSError:
-                continue
-        raise SyncError(f"apply failed and was rolled back: {error}") from error
+            except OSError as rollback_error:
+                rollback_errors.append(f"{destination}: {rollback_error}")
+        if rollback_errors:
+            raise SyncError(
+                "apply failed and the rollback could not restore: " + "; ".join(rollback_errors)
+            ) from error
+        if isinstance(error, Exception):
+            raise SyncError(f"apply failed and was rolled back: {error}") from error
+        raise
 
     return result

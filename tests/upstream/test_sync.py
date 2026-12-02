@@ -49,6 +49,23 @@ class ApplyTests(unittest.TestCase):
         self.assertFalse((self.root / "local/a.txt").exists())
         self.assertFalse((self.root / "local/b.txt").exists())
 
+    def test_interrupt_rolls_back_written_files(self) -> None:
+        plan, changes = self.plan()
+        calls = 0
+
+        def writer(path: Path, data: bytes | None) -> None:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise KeyboardInterrupt
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data or b"")
+
+        with self.assertRaises(KeyboardInterrupt):
+            apply_plan(plan, changes, self.root, writer=writer)
+        self.assertFalse((self.root / "local/a.txt").exists())
+        self.assertFalse((self.root / "local/b.txt").exists())
+
     def test_removed_files_are_backed_up(self) -> None:
         target = self.root / "local/old.txt"
         target.parent.mkdir(parents=True)
@@ -57,6 +74,9 @@ class ApplyTests(unittest.TestCase):
         result = apply_plan(plan, {"local/old.txt": None}, self.root)
         self.assertEqual(result.removed, ["local/old.txt"])
         self.assertFalse(target.exists())
+        backups = list((self.root / ".starter-cache/upstream/backups").rglob("local/old.txt"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_text(encoding="utf-8"), "old")
 
 
 if __name__ == "__main__":

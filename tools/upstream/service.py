@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Iterable
 
 from .compare import Comparison, compare_source
-from .config import ROOT, load_lock, load_mappings, load_policies, load_sources, now_iso, save_lock
+from .config import ConfigError, ROOT, load_lock, load_mappings, load_policies, load_sources, now_iso, save_lock
 from .gitrepo import GitCache, GitError, ls_remote
 from .model import Item, Mapping, Plan, Source, SourceState
 from .registry import RegistryError, latest_crate, latest_npm, satisfies
@@ -46,6 +46,19 @@ class UpstreamRepository:
     def mappings_for(self, source: Source) -> list[Mapping]:
         return [mapping for mapping in self.mappings if mapping.source == source.id]
 
+    @property
+    def protected_kinds(self) -> set[str]:
+        configured = self.policies.get("sync", {}).get("protected_kinds", ["own", "generated"])
+        return {str(kind) for kind in configured}
+
+    @property
+    def block_on_license_change(self) -> bool:
+        return bool(self.policies.get("sync", {}).get("block_on_license_change", True))
+
+    @property
+    def advance_lock_on_partial(self) -> bool:
+        return bool(self.policies.get("sync", {}).get("advance_lock_on_partial", False))
+
     def framework_version(self) -> str:
         for candidate in ("laravel-framework", "laravel-rust"):
             source = self.sources.get(candidate)
@@ -77,12 +90,26 @@ class UpstreamRepository:
                 detail="",
                 compatible=self._compatible(source),
             )
+            entry = self.lock.sources.get(source.id)
+            if entry:
+                state.recorded_at = entry.recorded_at
+                state.checked_at = entry.checked_at
             mappings = self.mappings_for(source)
             if mappings and locked:
                 cache = GitCache(source, self.root)
                 if cache.has_commit(locked):
                     try:
-                        comparison = compare_source(source, mappings, cache, locked, locked, self.root)
+                        comparison = compare_source(
+                            source,
+                            mappings,
+                            cache,
+                            locked,
+                            locked,
+                            self.root,
+                            self.protected_kinds,
+                            self.block_on_license_change,
+                        )
+                        state.license_changed = comparison.license_changed
                         local = [
                             item for item in comparison.items
                             if item.status in {"preserve", "adapted", "conflict", "own"}
@@ -92,14 +119,13 @@ class UpstreamRepository:
                             if local
                             else "no local differences on mapped files"
                         )
-                    except (GitError, ValueError) as error:
+                    except (ConfigError, GitError, ValueError) as error:
                         state.detail = f"cannot inspect local changes: {error}"
                 else:
                     state.detail = "cache not populated; run upstream check"
             if not state.compatible:
                 state.status = "incompatible"
                 state.detail = f"requires Laravel Rust {source.compatible_with}; lock has {self.framework_version()}"
-            entry = self.lock.sources.get(source.id)
             if entry and entry.recorded_at:
                 state.detail = f"{state.detail}; recorded {entry.recorded_at}" if state.detail else f"recorded {entry.recorded_at}"
             states.append(state)
@@ -146,6 +172,7 @@ class UpstreamRepository:
             if not compatible:
                 status = "incompatible"
                 detail = f"requires Laravel Rust {source.compatible_with}; lock has {self.framework_version()}"
+            entry = self.lock.sources.get(source.id)
             states.append(
                 SourceState(
                     source=source,
@@ -154,6 +181,8 @@ class UpstreamRepository:
                     locked=locked,
                     detail=detail,
                     compatible=compatible,
+                    recorded_at=entry.recorded_at if entry else "",
+                    checked_at=entry.checked_at if entry else "",
                 )
             )
         return states
@@ -186,12 +215,15 @@ class UpstreamRepository:
 
         for source in selected:
             mappings = self.mappings_for(source)
+            entry = self.lock.sources.get(source.id)
             state = SourceState(
                 source=source,
                 status="unchanged",
                 current=self._lock_value(source),
                 locked=self._lock_value(source),
                 compatible=self._compatible(source),
+                recorded_at=entry.recorded_at if entry else "",
+                checked_at=entry.checked_at if entry else "",
             )
             if source.kind == "reference":
                 state.status = "reference"
@@ -255,25 +287,45 @@ class UpstreamRepository:
                 # Compute the license digest even when nothing changed.
                 cache = GitCache(source, self.root)
                 try:
-                    comparison = compare_source(source, mappings, cache, locked, target, self.root)
-                except (GitError, ValueError) as error:
+                    comparison = compare_source(
+                        source,
+                        mappings,
+                        cache,
+                        locked,
+                        target,
+                        self.root,
+                        self.protected_kinds,
+                        self.block_on_license_change,
+                    )
+                except (ConfigError, GitError, ValueError) as error:
                     resolution.plan.items.append(Item(source.id, "blocked", "", "", "git", str(error)))
                 else:
                     resolution.comparisons[source.id] = comparison
+                    state.license_changed = comparison.license_changed
                     resolution.plan.items.extend(comparison.items)
                     resolution.changes.update(comparison.changes)
                 continue
 
             cache = GitCache(source, self.root)
             try:
-                comparison = compare_source(source, mappings, cache, locked, target, self.root)
-            except (GitError, ValueError) as error:
+                comparison = compare_source(
+                    source,
+                    mappings,
+                    cache,
+                    locked,
+                    target,
+                    self.root,
+                    self.protected_kinds,
+                    self.block_on_license_change,
+                )
+            except (ConfigError, GitError, ValueError) as error:
                 state.status = "error"
                 state.detail = str(error)
                 resolution.plan.items.append(Item(source.id, "blocked", "", "", "git", str(error)))
                 resolution.states[source.id] = state
                 continue
             resolution.comparisons[source.id] = comparison
+            state.license_changed = comparison.license_changed
             resolution.targets[source.id] = target
             state.current = target
             state.status = "update"
@@ -298,21 +350,32 @@ class UpstreamRepository:
         return resolution
 
     def advance_lock(self, resolution: Resolution) -> bool:
-        if resolution.plan.conflicts or resolution.plan.blocked:
+        has_dirty = bool(resolution.plan.conflicts or resolution.plan.blocked)
+        if has_dirty and not self.advance_lock_on_partial:
             return False
+        dirty_sources = {
+            item.source
+            for item in resolution.plan.items
+            if item.status in {"conflict", "blocked"}
+        }
         changed = False
         for source_id, target in resolution.targets.items():
             source = self.sources[source_id]
+            if source_id in dirty_sources:
+                continue
             if not self.mappings_for(source) or source.kind != "git":
                 continue
             comparison = resolution.comparisons.get(source_id)
             entry = self.lock.entry(source_id)
+            license_sha = comparison.license_sha256 if comparison else ""
+            if entry.ref == source.ref and entry.resolved == target and (not license_sha or entry.license_sha256 == license_sha):
+                continue
             entry.ref = source.ref
             entry.resolved = target
             entry.recorded_at = now_iso()
             entry.checked_at = now_iso()
-            if comparison and comparison.license_sha256:
-                entry.license_sha256 = comparison.license_sha256
+            if license_sha:
+                entry.license_sha256 = license_sha
             changed = True
         if changed:
             save_lock(self.lock, self.root)

@@ -15,12 +15,12 @@ Entorno Linux, Rust 1.99.0, Node 24.22.3, npm 11.19.1, Python 3.12 y Chrome Head
 | Enterprise sin tenancy con galería | TypeScript y build correctos en la aplicación generada. El overlay pasó el lint con los componentes Studio adaptados |
 | Cargo Audit 0.23.0 | 473 dependencias, cero vulnerabilidades y cero avisos informativos. Base RustSec `8b46c1ad6c00f8bf237b4b12a64652364eb3b2e8` |
 | npm audit de base y galería | Cero vulnerabilidades en ambos lockfiles |
-| Consolidación 2026-12-02 — subsistema upstream | 38 tests unitarios verdes; status/check/plan/sync dry-run/report ejecutados |
+| Consolidación 2026-12-02 — subsistema upstream | 55 tests unitarios verdes; status/check/plan/sync dry-run/report ejecutados |
 | Consolidación 2026-12-02 — CI overlay | Aplicación enterprise con galería: `vp check` 360 archivos, typecheck y build correctos |
 | Consolidación 2026-12-02 — CRLF | Clon simulado con `core.autocrlf=true` conserva LF gracias a `.gitattributes`; árbol CRLF reproduce el fallo de CI |
 | Consolidación 2026-12-02 — i18n y componentes | `vp check` base 98 archivos; shell/auth/preferencias/dashboard/usuarios/roles/organizaciones EN/ES |
 | Consolidación 2026-12-02 — generación integrada | Admin/SQLite sin Customers: fmt, clippy, 10 pruebas Rust, build, npm check/types/build y módulo/dashboard generados |
-| Consolidación 2026-12-02 — E2E | Admin/SQLite: 9/9 Playwright; SaaS + Customers/SQLite: 13/13, incluido aislamiento cruzado de Customer |
+| Consolidación 2026-12-02 — E2E | Admin/SQLite: 10/10 Playwright (incluye i18n); SaaS + Customers/SQLite: 14/14, incluidos i18n, cambio de organización y aislamiento cruzado de Customer |
 
 Los escenarios de navegador incluyeron acceso anónimo, invitación administrativa, registro de usuario, verificación de correo, recuperación de contraseña, permisos y desactivación, credenciales externas, CRUD, búsqueda, aislamiento, archivo privado, notificación persistente, exportación y aprobación durable. Las capturas cubren las tres resoluciones y ambos temas. Los resultados de los contenedores y los sistemas operativos adicionales dependen de ejecutar sus jobs configurados en CI.
 

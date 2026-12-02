@@ -35,7 +35,7 @@ def _table(states: list[SourceState]) -> str:
 
 def _print_plan(plan: Plan, verbose: bool = True) -> None:
     grouped = plan.grouped()
-    for name in ("safe", "preserve", "conflict", "blocked", "manual", "reference"):
+    for name in ("safe", "preserve", "conflict", "blocked", "manual", "reference", "own", "generated"):
         items = grouped[name]
         print(f"{name}: {len(items)}")
         if verbose:
@@ -117,7 +117,7 @@ def sync_command(args: argparse.Namespace) -> int:
     dry_run = not args.apply
     result = apply_plan(resolution.plan, resolution.changes, repo.root, dry_run=dry_run)
     advanced = False
-    if args.apply and not resolution.plan.conflicts and not resolution.plan.blocked:
+    if args.apply:
         advanced = repo.advance_lock(resolution)
     result.lock_advanced = advanced
     if args.json:
@@ -148,6 +148,9 @@ def sync_command(args: argparse.Namespace) -> int:
 def verify_command(args: argparse.Namespace) -> int:
     repo = _repository(args)
     results = run_verify(repo.root, repo.policies, group=args.group, timeout=args.timeout)
+    if args.group and not results:
+        print(f"error: no verification checks match group {args.group!r}", file=sys.stderr)
+        return 2
     if args.json:
         print(json.dumps({"verification": results}, indent=2))
     else:
@@ -214,8 +217,9 @@ def build_parser() -> argparse.ArgumentParser:
     _common(sync)
     _source_args(sync)
     sync.add_argument("--target", help="synchronize to this git commit instead of the tracked ref")
-    sync.add_argument("--dry-run", action="store_true", help="show the changes without writing (default)")
-    sync.add_argument("--apply", action="store_true", help="write the safe changes and advance the lock on success")
+    mode = sync.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="show the changes without writing (default)")
+    mode.add_argument("--apply", action="store_true", help="write the safe changes and advance the lock on success")
     sync.add_argument("--timeout", type=int, default=45)
     sync.set_defaults(func=sync_command)
 
