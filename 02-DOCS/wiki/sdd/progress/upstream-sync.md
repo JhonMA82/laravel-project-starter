@@ -90,3 +90,27 @@ status: in-progress
 - 2026-12-02: CI run `46829099376` on `480b691` **8/8 green** (Linux, macOS, Windows, SaaS,
   dependencies, upstream, container). i18n 270/270 keys and OMP Supplier demo evidence are in
   `docs/verification/`. Final product HEAD: `480b691`.
+
+- 2026-12-02: integration gaps closed. OAuth social login (Google/GitHub/Microsoft via
+  framework drivers) with verified-email linking, `social_identities`, fake-provider test; email
+  OTP 2FA (`two_factor_codes`, bcrypt hashes, 10-minute expiry, single use, 6/min limit) enforced
+  on password and social logins, with gated Playwright coverage. S3-compatible upload/download
+  worker flow verified against Moto; notifications verified over a Soketi/Pusher private channel
+  without reload. Evidence: `docs/verification/integrations-2026-12-02.md`. Template Rust suite
+  11/11; latest-template OTP E2E 1/1, access/account E2E 4/4 and social UI 1/1. Gaps that remain: real provider
+  credentials (OAuth is fake-verified only), production Reverb/MinIO deployment rather than local
+  compatible servers, and Windows/macOS CI for this uncommitted slice.
+
+- 2026-12-02: adversarial auth review found one confirmed OAuth pre-hijack path: linking a
+  verified provider email to an unverified local account left the attacker-chosen password
+  valid. Fixed by rotating that account's password hash and clearing its remember token before
+  login; regression test added. Re-review returned CONFIRMED FIXED, with session fingerprint and
+  remember-cookie invalidation traced in laravel-rust 0.1.4. Social tests 2/2.
+- 2026-12-02: committed product slice `8e6a80b` (OAuth, email OTP, integration evidence).
+  Local verification on that commit: template Rust 11/11, admin E2E 7 passed/3 gated skips,
+  SaaS+Customers E2E 11 passed/3 gated skips, npm check 102 files, upstream 55 tests. Not pushed;
+  Windows/macOS/PostgreSQL/Docker and real provider deployments remain external checks.
+- 2026-12-02: final local commits `8e6a80b` (implementation) and `9ba2623` (verification docs).
+  Product tree clean apart from harness files. Not pushed: auth/security slice is Tier 2 and the
+  decision queue requires human approval before it lands on `main`; CI on Windows/macOS therefore
+  has not run for these commits.
