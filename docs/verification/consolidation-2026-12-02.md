@@ -56,7 +56,7 @@ python starter.py new "Smoke" --identifier smoke --profile enterprise --database
 
 ## Pendiente / no verificado en esta ejecución
 
-- Re-ejecución de GitHub Actions en Windows y macOS: requiere push autorizado.
+- GitHub Actions run `46823024585` sobre `e9f7159`: **8/8 jobs verdes** (Linux admin/enterprise, macOS, Windows, SaaS, dependencias, upstream y contenedor). El fallo de Windows se aisló a SQLx `InvalidPort` al construir una URL absoluta con backslashes; la corrección usa una ruta absoluta con `/`.
 - `cargo fmt/clippy/test` locales: ejecutados dentro de la verificación integrada de la aplicación
   generada (admin, SQLite); verdes. La plantilla base no se compiló por separado.
 - `cargo audit` local no disponible; el job `dependencies` del run inicial de CI fue verde y no se
@@ -76,11 +76,11 @@ python starter.py new "Smoke" --identifier smoke --profile enterprise --database
 | Preservación de adaptaciones y archivos propios | verified | tests de comparación y apply |
 | Sincronización Studio Admin | partial | componentes/estilos mapeados; galería manual |
 | CI Linux/overlay | verified local | `vp check`/types/build del árbol generado; E2E admin y SaaS verdes |
-| CI Windows | fix preparado, pending re-run | `.gitattributes` + simulación |
+| CI Windows | verified | run `46823024585`: `.gitattributes` y DB de test absoluta con `/`; job Windows verde |
 | Componentes empresariales modulares | verified | `vp check` 98 archivos base |
 | i18n EN/ES | partial | shell, auth, preferencias, dashboard, usuarios, roles, organizaciones; recursos dinámicos pendientes |
 | Skills propias | verified | 14 archivos ampliados + skill upstream |
 | Seguridad multi-tenant | verified en flujo Customer | E2E SaaS: lectura cruzada por id, listas y detalle por organización; matriz exhaustiva por recurso pendiente |
 | Revisión adversarial | pass tras correcciones | 3 lentes; symlink, lock corrupto, bloqueo de licencia, dry-run/apply, idempotencia, interrupciones, grupos, claves i18n y redirección de idioma corregidos con tests |
-| Docker | blocked | `docker build` intentado; daemon inactivo y `sudo` exige contraseña. No se declara verificado |
+| Docker | verified en CI | job `container` verde en `46823024585`; build y health check en GitHub Actions. Local bloqueado por daemon |
 | macOS / Windows / OMP demo | pending | re-ejecución CI y demostración no ejecutadas |

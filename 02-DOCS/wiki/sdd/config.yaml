@@ -1,0 +1,61 @@
+version: 1
+project:
+  root: .
+  stacks: [laravel-rust, rust, react, typescript, tailwind, python]
+  package_managers: [cargo, npm]
+  monorepo: false
+  signals: [templates/base, profiles/examples, tools/starter.py, playwright, github-actions, docker]
+sdd:
+  artifact_store: 02-DOCS/wiki/sdd
+  execution_mode: automatic
+  registry_path: .rsc/skill-registry.json
+  review_budget:
+    line_budget: 400
+    file_budget: 12
+  delivery_strategy:
+    default: ask-on-risk
+testing:
+  strict_tdd: true
+  runners: [cargo-test, playwright, python-unittest, vp-check]
+  commands:
+    apply:
+      - "python starter.py new \"Verify Starter\" --identifier verify-starter --profile admin --database sqlite --no-customers --target /tmp/verify-starter"
+    verify:
+      - "cargo fmt --check"
+      - "cargo clippy --locked --all-targets -- -D warnings"
+      - "cargo test --locked"
+      - "npm run check"
+      - "npm run types:check"
+      - "npm run build"
+      - "python -m unittest discover -s tests/upstream -v"
+phase_rules:
+  proposal: optional-on-ambiguity
+  specify: requires intent or proposal
+  plan: requires spec
+  tasks: requires plan and spec
+  analyze: requires spec plan tasks
+  implement: requires analyze pass, strict_tdd when testing.strict_tdd is true
+  verify: requires spec tasks evidence
+  archive: requires verify record and review/ship outcome
+models:
+  enabled: false
+  provider: anthropic
+  tiers:
+    heavy: claude-opus-4-8
+    balanced: claude-sonnet-4-6
+    light: claude-haiku-4-5-20251001
+  phases:
+    constitution: heavy
+    specify: balanced
+    clarify: balanced
+    plan: heavy
+    tasks: balanced
+    analyze: heavy
+    implement: balanced
+    verify: balanced
+    review: heavy
+    ship: light
+    debug: heavy
+    worktrees: light
+    sdd-init: light
+  overrides: {}

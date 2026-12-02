@@ -137,8 +137,10 @@ inicial de CI fue verde y no se cambiaron dependencias Rust. Auditorías de depe
 
 ## 18. Estado de GitHub Actions
 
-Run inicial 46800731930: 5/7 jobs. Fallos corregidos en el árbol; la re-ejecución requiere push
-autorizado. Se añadió job upstream y workflows de monitorización/verificación.
+Run final `46823024585` sobre `e9f7159`: **8/8 jobs verdes** (Linux admin, Linux enterprise con
+galería, macOS, Windows, SaaS/PostgreSQL, dependencias, upstream y contenedor). Los fallos previos
+de Windows fueron CRLF y SQLx `InvalidPort` al construir una URL absoluta con backslashes; ambos
+corregidos. Se añadió job upstream y workflows de monitorización/verificación.
 
 ## 19. Estado de Docker
 

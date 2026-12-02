@@ -21,6 +21,7 @@ Entorno Linux, Rust 1.99.0, Node 24.22.3, npm 11.19.1, Python 3.12 y Chrome Head
 | Consolidación 2026-12-02 — i18n y componentes | `vp check` base 98 archivos; shell/auth/preferencias/dashboard/usuarios/roles/organizaciones EN/ES |
 | Consolidación 2026-12-02 — generación integrada | Admin/SQLite sin Customers: fmt, clippy, 10 pruebas Rust, build, npm check/types/build y módulo/dashboard generados |
 | Consolidación 2026-12-02 — E2E | Admin/SQLite: 10/10 Playwright (incluye i18n); SaaS + Customers/SQLite: 14/14, incluidos i18n, cambio de organización y aislamiento cruzado de Customer |
+| Consolidación 2026-12-02 — GitHub Actions | Run `46823024585` sobre `e9f7159`: 8/8 jobs verdes (Linux, macOS, Windows, SaaS, dependencias, upstream, contenedor) |
 
 Los escenarios de navegador incluyeron acceso anónimo, invitación administrativa, registro de usuario, verificación de correo, recuperación de contraseña, permisos y desactivación, credenciales externas, CRUD, búsqueda, aislamiento, archivo privado, notificación persistente, exportación y aprobación durable. Las capturas cubren las tres resoluciones y ambos temas. Los resultados de los contenedores y los sistemas operativos adicionales dependen de ejecutar sus jobs configurados en CI.
 
