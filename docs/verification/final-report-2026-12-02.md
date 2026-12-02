@@ -154,8 +154,8 @@ sin cambios específicos; falta re-ejecución.
 
 ## 21. Limitaciones verificadas
 
-- S3/MinIO, Reverb, OAuth/2FA reales y pagos no se implementaron.
-- Los mensajes generados por el servidor y los nombres de datos no se traducen; las etiquetas de recurso de las páginas genéricas sí.
+- S3-compatible, Soketi/Pusher, OAuth (fake del framework) y 2FA por correo se verificaron; los proveedores reales, MinIO/Reverb de producción y pagos no se probaron.
+- Los mensajes de estado y validación con clave se traducen en render; los datos del usuario y textos sin clave permanecen en su idioma original.
 - Conflicto semántico de Studio Admin requiere revisión humana.
 - La demostración OMP y la actualización oficial de una app con dos versiones no se ejecutaron.
 

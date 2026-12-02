@@ -63,8 +63,9 @@ python starter.py new "Smoke" --identifier smoke --profile enterprise --database
   modificaron dependencias Rust.
 - Suite Playwright completa y PostgreSQL descartable: no ejecutadas aquí.
 - Docker build/run: intentado; el daemon no está activo y el usuario no tiene `sudo` sin
-  contraseña. No se declara verificado. S3/MinIO, Reverb, OAuth/2FA reales y demostración OMP de
-  Supplier fuera del repositorio: pendientes con su comando documentado.
+  contraseña. No se declara verificado. S3-compatible local, Soketi/Pusher, OAuth con fake del framework, 2FA por correo y demo OMP de
+  Supplier quedaron verificados; los proveedores reales y despliegues Reverb/MinIO de producción
+  siguen pendientes. Evidencia: `docs/verification/integrations-2026-12-02.md`.
 - Traducción pixel-perfect de cada pantalla generada y de etiquetas de recursos dinámicos:
   cobertura parcial declarada; infraestructura y superficies principales funcionan.
 

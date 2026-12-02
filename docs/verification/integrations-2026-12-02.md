@@ -36,8 +36,8 @@ access/account Playwright regressions (4/4) and the template Rust suite (10/10).
 
 ## S3-compatible storage
 
-- Generated SaaS app with `--customers --storage local` at `/tmp/s3-app`; the app
-  was configured with `FILESYSTEM_DISK=s3` for the run.
+- Generated SaaS app with S3 storage support at `/tmp/s3-app`; the app was
+  configured with `FILESYSTEM_DISK=s3` and `AWS_ENDPOINT_URL=http://127.0.0.1:9000` for the run.
 - Local S3-compatible endpoint: Moto server (`moto_server -p 9000`, HTTP).
   MinIO's documented download endpoint returned HTTP 410, so Moto supplied the
   S3 API for this verification. The application used its real S3 SDK path.

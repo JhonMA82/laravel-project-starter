@@ -24,6 +24,11 @@ Entorno Linux, Rust 1.99.0, Node 24.22.3, npm 11.19.1, Python 3.12 y Chrome Head
 | Consolidación 2026-12-02 — GitHub Actions | Run `46823024585` sobre `e9f7159`: 8/8 jobs verdes (Linux, macOS, Windows, SaaS, dependencias, upstream, contenedor) |
 | Consolidación 2026-12-02 — i18n final | 273 claves `t()` sin faltantes; 99 archivos formateados, 85 sin errores; build verde |
 | Consolidación 2026-12-02 — OMP Supplier | `cargo test --locked` verde; Playwright supplier workspace 1/1 (organización, supplier, contacto, PDF, suspensión) |
+| Integraciones 2026-12-02 — OAuth | Fake del framework: 2/2 pruebas Rust (alta y vinculación con rotación de credenciales), callback autenticado y UI social 1/1 |
+| Integraciones 2026-12-02 — 2FA por correo | OTP de un solo uso: E2E 1/1 con código erróneo y código válido; redirección a verificación de correo respetada |
+| Integraciones 2026-12-02 — S3-compatible | Playwright 1/1: carga autenticada, worker, descarga privada con sesión y rechazo anónimo contra Moto |
+| Integraciones 2026-12-02 — broadcast | Playwright 1/1: Soketi/Pusher, canal privado y notificación sin recarga |
+| Commit `8e6a80b` — pruebas y E2E | Rust 11/11; admin 7/7 + 3 omitidas por política; SaaS+Customers 11/11 + 3 omitidas por política; `npm run check` 102 archivos |
 
 Los escenarios de navegador incluyeron acceso anónimo, invitación administrativa, registro de usuario, verificación de correo, recuperación de contraseña, permisos y desactivación, credenciales externas, CRUD, búsqueda, aislamiento, archivo privado, notificación persistente, exportación y aprobación durable. Las capturas cubren las tres resoluciones y ambos temas. Los resultados de los contenedores y los sistemas operativos adicionales dependen de ejecutar sus jobs configurados en CI.
 
