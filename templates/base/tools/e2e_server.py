@@ -66,7 +66,7 @@ def run(state: Path, sqlite: Path) -> None:
         WORKFLOW_STORE="database",
         MAIL_MAILER="test-mailbox",
         STARTER_E2E_MAIL_DIR=str(mailbox),
-        BROADCAST_CONNECTION="discard",
+        BROADCAST_CONNECTION=env.get("STARTER_E2E_BROADCAST", "discard"),
         FILESYSTEM_DISK="local",
         INERTIA_SSR="false",
         BCRYPT_ROUNDS="4",

@@ -34,12 +34,12 @@ Laravel Rust 0.1.4 gobierna rutas, sesiones, policies, consultas, migraciones, c
 | --- | --- |
 | Framework real, ORM, migraciones y sesión | Verificado contra el scaffolding oficial y la aplicación del starter. Las rutas web usan Inertia y React |
 | Studio, temas, layouts y galería | Adaptación ejecutable. Build y typecheck de la superposición y capturas del shell |
-| Autenticación, registro, recuperación, correo verificado y revocación | Verificado con requests reales y buzón de test. OAuth y 2FA pendientes |
+| Autenticación, registro, recuperación, correo verificado y revocación | Verificado con requests reales y buzón de test. OAuth verificado con fake del framework; 2FA por correo verificado en navegador |
 | Usuarios y RBAC | Invitación, creación de rol, grant, rechazo, lectura autorizada y cierre de sesión por desactivación probados |
 | Organizaciones y aislamiento | Creación, cambio de organización y rechazo a lectura y archivo de otra organización probados. Invitaciones y planes persistidos. Cobertura exhaustiva de cada regla de cuota pendiente |
 | Auditoría | Eventos aplicados persistidos y consultados en navegador. Unitarias para redacción y CSV |
-| Documentos | Carga local, procesamiento por worker, descarga autorizada y rechazo de descarga cruzada verificados. Servicio S3 pendiente |
-| Notificaciones | Creación y marcado de lectura verificados. Entrega externa de correo y Reverb pendientes de entorno |
+| Documentos | Carga local, procesamiento por worker, descarga autorizada y rechazo de descarga cruzada verificados. Flujo S3 verificado contra un endpoint S3-compatible local |
+| Notificaciones | Creación y marcado de lectura verificados. Entrega en tiempo real verificada con Soketi/Pusher y página de notificaciones sin recarga |
 | Configuración | Perfil, región y preferencias guardan datos en el servidor. Tema, teclado y tamaños verificados en navegador. Localización EN/ES en shell, autenticación, preferencias, dashboard, usuarios, roles y organizaciones; etiquetas dinámicas de recursos pendientes |
 | Colas, exportación y aprobación | Workflow nativo y CSV generados por un worker verificados. Pruebas exhaustivas de recuperación tras fallos pendientes |
 | API externa | Ruta versionada, credenciales emitidas y revocadas, y lectura autorizada probadas. Recepción HMAC implementada. Integraciones webhook de terceros pendientes |
@@ -58,3 +58,4 @@ La aceptación integral de la versión queda pendiente. Los [resultados reproduc
 - [Informe de consolidación](consolidation-2026-12-02.md) — evidencia, matriz y límites.
 - [Informe final](final-report-2026-12-02.md) — respuesta al encargo.
 - [Demo OMP Supplier](omp-supplier-demo.md) — aplicación fuera del repositorio y evidencia E2E.
+- [Integraciones OAuth, 2FA, S3 y broadcast](integrations-2026-12-02.md) — evidencia reproducible y límites.

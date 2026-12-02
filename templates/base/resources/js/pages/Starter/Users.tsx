@@ -121,7 +121,7 @@ export default function Users({
                 />
                 {status && (
                     <p role="status" className="rounded-md border bg-muted p-3 text-sm">
-                        {status}
+                        {t(status)}
                     </p>
                 )}
                 {editing && (

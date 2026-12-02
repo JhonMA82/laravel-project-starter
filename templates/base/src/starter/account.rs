@@ -1,6 +1,10 @@
-use laravel::auth::{Auth, Authenticate, EmailVerification, MustVerifyEmail, Passwords, RedirectIfAuthenticated};
+use laravel::auth::social::{self, Provider as SocialProvider};
+use laravel::auth::{
+    Auth, Authenticate, EmailVerification, MustVerifyEmail, Passwords, RedirectIfAuthenticated, RememberToken,
+};
 use laravel::config::Section;
 use laravel::console::{Console, command};
+use laravel::db::{self, col, values};
 use laravel::hash::Password;
 use laravel::http::{Next, middleware, middleware::Throttle};
 use laravel::inertia::{self, Inertia, Page, props};
@@ -8,6 +12,7 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, ValidRequest};
+use uuid::Uuid;
 
 use crate::models::User;
 use crate::starter::access;
@@ -18,11 +23,28 @@ pub struct AccountConfiguration {
     registration: bool,
     #[env("STARTER_VERIFY_EMAIL", default = true)]
     verify_email: bool,
+    #[env("STARTER_SOCIAL_LOGIN", default = false)]
+    social_login: bool,
+    #[env("STARTER_EMAIL_OTP", default = false)]
+    email_otp: bool,
+}
+
+const PENDING_TWO_FACTOR: &str = "starter.pending_two_factor";
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct PendingTwoFactor {
+    user_id: i64,
+    remember: bool,
 }
 
 pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", show_login);
+        route.get("/auth/{provider}", social_redirect);
+        route.get("/auth/{provider}/callback", social_callback);
+        route.get("/two-factor", show_two_factor);
+        route.post("/two-factor", verify_two_factor);
+        route.get("/two-factor/cancel", cancel_two_factor);
         route
             .post("/login", login)
             .middleware(Throttle::per_minute(30).bucket("login-ip"));
@@ -107,12 +129,118 @@ pub struct Login {
 
 #[laravel::auth::page(login)]
 pub async fn show_login(config: Section<AccountConfiguration>) -> Page {
-    render("login", props! { registration => config.registration })
+    render(
+        "login",
+        props! { registration => config.registration, social_login => config.social_login },
+    )
+}
+
+async fn social_redirect(Params(provider): Params<SocialProvider>) -> laravel::Result<Redirect> {
+    social::redirect(provider).map_err(|_| laravel::abort(404))
+}
+
+async fn social_callback(
+    auth: Auth<User>,
+    config: Section<AccountConfiguration>,
+    session: Session,
+    Params(provider): Params<SocialProvider>,
+) -> laravel::Result<Redirect> {
+    let profile = social::user(provider).await.map_err(|_| laravel::abort(422))?;
+    let provider_name = profile.provider.as_str().to_owned();
+    let provider_id = profile.id.clone();
+
+    if let Some(user_id) = db::table("social_identities")
+        .filter(col("provider").eq(&provider_name) & col("provider_id").eq(&provider_id))
+        .value::<i64>("user_id")
+        .await?
+    {
+        let user = User::find(user_id).await?.or_abort(422)?;
+        laravel::abort_unless(user.active, 403)?;
+        return finish_login(&auth, &config, &session, &user, false).await;
+    }
+
+    let Some(email) = profile.verified_email().map(str::to_lowercase) else {
+        return Err(laravel::abort(422));
+    };
+    let existing = User::query().filter(User::email.eq(&email)).first().await?;
+
+    let user = if let Some(mut existing) = existing {
+        laravel::abort_unless(existing.active, 403)?;
+        if existing.email_verified_at.is_none() {
+            let password = laravel::hash::make(laravel::str::random(64)).await?;
+            update!(existing {
+                email_verified_at: laravel::now(),
+                password: &password,
+                remember_token: None::<RememberToken>
+            })
+            .await?;
+        } else {
+            update!(existing {
+                email_verified_at: laravel::now()
+            })
+            .await?;
+        }
+        existing
+    } else {
+        let name = profile
+            .name
+            .clone()
+            .or_else(|| profile.nickname.clone())
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or_else(|| email.split('@').next().unwrap_or("User").to_owned());
+        let password = laravel::hash::make(laravel::str::random(64)).await?;
+        create!(User {
+            name: &name,
+            email: &email,
+            email_verified_at: laravel::now(),
+            password: &password
+        })
+        .await?
+    };
+
+    db::table("social_identities")
+        .insert(values! {
+            "user_id": user.id,
+            "provider": &provider_name,
+            "provider_id": &provider_id,
+            "created_at": laravel::now(),
+            "updated_at": laravel::now()
+        })
+        .await?;
+    finish_login(&auth, &config, &session, &user, false).await
+}
+
+async fn finish_login(
+    auth: &Auth<User>,
+    config: &Section<AccountConfiguration>,
+    session: &Session,
+    user: &User,
+    remember: bool,
+) -> laravel::Result<Redirect> {
+    if config.email_otp {
+        send_login_code(user).await?;
+        session.put(
+            PENDING_TWO_FACTOR,
+            PendingTwoFactor {
+                user_id: user.id,
+                remember,
+            },
+        );
+        return Ok(Redirect::to("/two-factor"));
+    }
+
+    auth.login(user).remember(remember).await?;
+    Ok(Redirect::to(if config.verify_email && !user.has_verified_email() {
+        "/verify-email"
+    } else {
+        "/dashboard"
+    }))
 }
 
 pub async fn login(
     auth: Auth<User>,
     config: Section<AccountConfiguration>,
+    session: Session,
     form: ValidRequest<Login>,
 ) -> laravel::Result<Redirect> {
     let limit = Limit::per_minute(5);
@@ -127,8 +255,103 @@ pub async fn login(
             .into());
     };
 
-    auth.login(&user).remember(form.remember).await?;
     rate_limit::clear(&key).await?;
+    finish_login(&auth, &config, &session, &user, form.remember).await
+}
+
+async fn send_login_code(user: &User) -> laravel::Result<()> {
+    let code = format!("{:06}", Uuid::new_v4().as_u128() % 1_000_000);
+    let hash = laravel::hash::make(&code).await?;
+    db::table("two_factor_codes")
+        .filter(col("user_id").eq(user.id))
+        .delete()
+        .await?;
+    db::table("two_factor_codes")
+        .insert(values! {
+            "user_id": user.id,
+            "code_hash": &hash,
+            "expires_at": laravel::now().plus(10.minutes()),
+            "created_at": laravel::now()
+        })
+        .await?;
+    let message = laravel::mail::Message::new()
+        .subject("Your sign-in verification code")
+        .text(format!(
+            "Your verification code is {code}. It expires in 10 minutes. If you did not try to sign in, change your password."
+        ));
+    laravel::mail::to(&user.email).send(message).await?;
+    Ok(())
+}
+
+async fn show_two_factor(session: Session) -> laravel::Result<Response> {
+    let Some(pending) = session.get::<PendingTwoFactor>(PENDING_TWO_FACTOR) else {
+        return Ok(Redirect::to("/login").into_response());
+    };
+    let Some(user) = User::find(pending.user_id).await? else {
+        session.forget(PENDING_TWO_FACTOR);
+        return Ok(Redirect::to("/login").into_response());
+    };
+    Ok(render("two-factor", props! { email => &user.email }).into_response())
+}
+
+async fn cancel_two_factor(session: Session) -> Redirect {
+    session.forget(PENDING_TWO_FACTOR);
+    Redirect::to("/login")
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct VerifyTwoFactor {
+    #[validate(required, max_length(6))]
+    code: String,
+}
+
+async fn verify_two_factor(
+    auth: Auth<User>,
+    config: Section<AccountConfiguration>,
+    session: Session,
+    form: ValidRequest<VerifyTwoFactor>,
+) -> laravel::Result<Redirect> {
+    let Some(pending) = session.get::<PendingTwoFactor>(PENDING_TWO_FACTOR) else {
+        return Ok(Redirect::to("/login"));
+    };
+    let key = format!("two-factor:{}", pending.user_id);
+    let limit = Limit::per_minute(6);
+    rate_limit::check(&key, limit).await??;
+    let Some((id, hash)) = db::table("two_factor_codes")
+        .filter(col("user_id").eq(pending.user_id))
+        .filter(col("used_at").is_null())
+        .filter(col("expires_at").gt(laravel::now()))
+        .select(["id", "code_hash"])
+        .latest("created_at")
+        .first::<(i64, String)>()
+        .await?
+    else {
+        return Err(InvalidInput::new()
+            .with("code", "The code is invalid or expired.")
+            .into());
+    };
+    if form.code.len() != 6
+        || !form.code.bytes().all(|byte| byte.is_ascii_digit())
+        || !laravel::hash::check(&form.code, &hash).await
+    {
+        rate_limit::hit(&key, limit).await?;
+        return Err(InvalidInput::new()
+            .with("code", "The code is invalid or expired.")
+            .into());
+    }
+
+    db::table("two_factor_codes")
+        .filter(col("id").eq(id))
+        .update(values! { "used_at": laravel::now() })
+        .await?;
+    let Some(user) = User::find(pending.user_id).await? else {
+        return Err(laravel::abort(401));
+    };
+    laravel::abort_unless(user.active, 403)?;
+    session.forget(PENDING_TWO_FACTOR);
+    rate_limit::clear(&key).await?;
+    auth.login(&user).remember(pending.remember).await?;
     Ok(Redirect::to(if config.verify_email && !user.has_verified_email() {
         "/verify-email"
     } else {
@@ -156,13 +379,14 @@ pub struct Register {
 
 async fn show_register(config: Section<AccountConfiguration>) -> laravel::Result<Page> {
     laravel::abort_unless(config.registration, 404)?;
-    Ok(render("register", props! {}))
+    Ok(render("register", props! { social_login => config.social_login }))
 }
 
 async fn register(
     auth: Auth<User>,
     verification: EmailVerification<User>,
     config: Section<AccountConfiguration>,
+    session: Session,
     request: Request,
 ) -> laravel::Result<Redirect> {
     laravel::abort_unless(config.registration, 404)?;
@@ -173,14 +397,11 @@ async fn register(
         password: &form.password
     })
     .await?;
-    auth.login(&user).await?;
 
     if config.verify_email {
         verification.send_link(&user).await?;
-        return Ok(Redirect::to("/verify-email"));
     }
-
-    Ok(Redirect::to("/dashboard"))
+    finish_login(&auth, &config, &session, &user, false).await
 }
 
 #[laravel::input]

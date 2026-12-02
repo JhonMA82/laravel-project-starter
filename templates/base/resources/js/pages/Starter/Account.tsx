@@ -28,7 +28,7 @@ export default function Account({ account }: { account: Account }) {
                 />
                 {status && (
                     <p role="status" className="rounded-md border bg-muted p-3 text-sm">
-                        {status}
+                        {t(status)}
                     </p>
                 )}
                 <div className="grid max-w-3xl gap-5">

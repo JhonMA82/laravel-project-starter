@@ -78,7 +78,7 @@ python starter.py new "Smoke" --identifier smoke --profile enterprise --database
 | CI Linux/overlay | verified local | `vp check`/types/build del árbol generado; E2E admin y SaaS verdes |
 | CI Windows | verified | run `46823024585`: `.gitattributes` y DB de test absoluta con `/`; job Windows verde |
 | Componentes empresariales modulares | verified | `vp check` 98 archivos base |
-| i18n EN/ES | verified en superficies estáticas | 270 claves `t()` resueltas; shell, auth, admin, tenant, empresa, auditoría, documentos, recursos; mensajes del servidor permanecen en inglés |
+| i18n EN/ES | verified en superficies estáticas | 273 claves `t()` resueltas; shell, auth, admin, tenant, empresa, auditoría, documentos, recursos; mensajes de estado y validación traducidos en render; datos del usuario sin traducir |
 | Demo OMP Supplier | verified | app SaaS/SQLite fuera del repo; workspace, contactos, documentos, acción de estado, auditoría, permisos; Rust + E2E 1/1 |
 | Skills propias | verified | 14 archivos ampliados + skill upstream |
 | Seguridad multi-tenant | verified en flujo Customer | E2E SaaS: lectura cruzada por id, listas y detalle por organización; matriz exhaustiva por recurso pendiente |

@@ -57,6 +57,7 @@ export function FormField({
     error?: string;
     children: ReactNode;
 }) {
+    const { t } = useI18n();
     return (
         <div className="grid gap-1.5">
             <label className="text-sm font-medium" htmlFor={id}>
@@ -65,7 +66,7 @@ export function FormField({
             {children}
             {error && (
                 <p id={`${id}-error`} className="text-sm text-destructive" role="alert">
-                    {error}
+                    {t(error)}
                 </p>
             )}
         </div>
@@ -92,7 +93,7 @@ export function FormErrors({ errors }: { errors: Record<string, string | undefin
             <AlertDescription>
                 <ul className="list-inside list-disc">
                     {messages.map(([name, value]) => (
-                        <li key={name}>{value}</li>
+                        <li key={name}>{t(value ?? '')}</li>
                     ))}
                 </ul>
             </AlertDescription>

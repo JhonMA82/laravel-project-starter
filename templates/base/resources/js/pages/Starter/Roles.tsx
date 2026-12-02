@@ -128,7 +128,7 @@ export default function Roles({ roles, endpoint, members, assigned }: Props) {
                 />
                 {status && (
                     <p role="status" className="rounded-md border bg-muted p-3 text-sm">
-                        {status}
+                        {t(status)}
                     </p>
                 )}
                 {editing && (

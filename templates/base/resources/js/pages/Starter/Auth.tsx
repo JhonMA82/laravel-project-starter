@@ -8,8 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/studio/i18n';
 
-type Mode = 'login' | 'register' | 'forgot' | 'reset' | 'expired' | 'verify';
-type PageProps = { mode: Mode; email?: string; token?: string; registration?: boolean };
+type Mode = 'login' | 'register' | 'forgot' | 'reset' | 'expired' | 'verify' | 'two-factor';
+type PageProps = { mode: Mode; email?: string; token?: string; registration?: boolean; social_login?: boolean };
 
 const pages = {
     login: {
@@ -48,15 +48,29 @@ const pages = {
         action: 'Resend verification email',
         endpoint: '/verify-email',
     },
+    'two-factor': {
+        title: 'Two-factor verification',
+        description: 'Enter the six-digit code sent to your email address.',
+        action: 'Verify code',
+        endpoint: '/two-factor',
+    },
 } satisfies Record<Mode, { title: string; description: string; action: string; endpoint: string }>;
 
-export default function Auth({ mode, email = '', token = '', registration = false }: PageProps) {
+export default function Auth({ mode, email = '', token = '', registration = false, social_login = false }: PageProps) {
     const { status } = usePage<{ status?: string }>().props;
     const { locale, t } = useI18n();
     useEffect(() => {
         document.documentElement.lang = locale;
     }, [locale]);
-    const form = useForm({ name: '', email, token, password: '', password_confirmation: '', remember: false });
+    const form = useForm({
+        name: '',
+        email,
+        token,
+        password: '',
+        password_confirmation: '',
+        remember: false,
+        code: '',
+    });
     const page = pages[mode];
 
     function submit(event: FormEvent) {
@@ -82,7 +96,7 @@ export default function Auth({ mode, email = '', token = '', registration = fals
                     <CardContent className="grid gap-4">
                         {status && (
                             <p role="status" className="rounded-md border border-primary/25 bg-primary/10 p-3 text-sm">
-                                {status}
+                                {t(status)}
                             </p>
                         )}
                         {mode === 'expired' ? (
@@ -102,7 +116,7 @@ export default function Auth({ mode, email = '', token = '', registration = fals
                                         />
                                     </FormField>
                                 )}
-                                {mode === 'verify' ? (
+                                {mode === 'verify' || mode === 'two-factor' ? (
                                     <p className="break-all text-sm font-medium">{email}</p>
                                 ) : (
                                     <FormField id="email" label={t('Email')} error={form.errors.email}>
@@ -118,6 +132,20 @@ export default function Auth({ mode, email = '', token = '', registration = fals
                                     </FormField>
                                 )}
                                 {mode === 'reset' && <input type="hidden" name="token" value={token} />}
+                                {mode === 'two-factor' && (
+                                    <FormField id="code" label={t('Verification code')} error={form.errors.code}>
+                                        <Input
+                                            id="code"
+                                            autoComplete="one-time-code"
+                                            inputMode="numeric"
+                                            pattern="[0-9]{6}"
+                                            maxLength={6}
+                                            required
+                                            value={form.data.code}
+                                            onChange={(e) => form.setData('code', e.target.value)}
+                                        />
+                                    </FormField>
+                                )}
                                 {(mode === 'login' || mode === 'register' || mode === 'reset') && (
                                     <FormField id="password" label={t('Password')} error={form.errors.password}>
                                         <Input
@@ -158,6 +186,20 @@ export default function Auth({ mode, email = '', token = '', registration = fals
                                 )}
                             </ResourceForm>
                         )}
+                        {(mode === 'login' || mode === 'register') && social_login && (
+                            <div className="grid gap-2 border-t pt-4">
+                                <p className="text-center text-xs text-muted-foreground">
+                                    {t('Or continue with a provider')}
+                                </p>
+                                {(['github', 'google', 'microsoft'] as const).map((provider) => (
+                                    <Button key={provider} variant="outline" asChild>
+                                        <a href={`/auth/${provider}`}>
+                                            {provider[0].toUpperCase() + provider.slice(1)}
+                                        </a>
+                                    </Button>
+                                ))}
+                            </div>
+                        )}
                         <nav
                             className="flex flex-wrap gap-3 text-sm text-muted-foreground"
                             aria-label={t('Account options')}
@@ -177,6 +219,10 @@ export default function Auth({ mode, email = '', token = '', registration = fals
                                 <Link className="underline" href="/logout" method="post" as="button">
                                     {t('Sign out')}
                                 </Link>
+                            ) : mode === 'two-factor' ? (
+                                <a className="underline" href="/two-factor/cancel">
+                                    {t('Cancel sign-in')}
+                                </a>
                             ) : (
                                 <Link className="underline" href="/login">
                                     {t('Back to sign in')}
