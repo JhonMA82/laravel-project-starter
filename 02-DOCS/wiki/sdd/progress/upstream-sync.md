@@ -125,3 +125,8 @@ status: in-progress
 - 2026-12-02: fixed the workflow's YAML flow mapping so `clippy` is passed inside `components`,
   committed `3222cc1` and pushed. GitHub Actions run `46929315143` completed **8/8 green** with
   zero code annotations; the only remaining annotation is macOS-arm64 runner capacity notice.
+- 2026-12-02: added `tools/check_no_php.sh` and the `language-guard` CI job. It rejects
+  `*.php`, `*.phtml`, `composer.json`, `composer.lock`, `artisan` and `vendor` outside
+  `node_modules`, `target` and `.git`. Committed `afbd530`, pushed; GitHub Actions run
+  `46932540931` completed **9/9 green** including the guard. Only annotation: macOS arm64 runner
+  capacity notice, not a code warning.
