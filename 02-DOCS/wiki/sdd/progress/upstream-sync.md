@@ -122,3 +122,6 @@ status: in-progress
   upstream, container). One non-blocking annotation remains: the workflow passes an unsupported
   `clippy` input to the Rust toolchain action; clippy still passed because the verification script
   runs it directly.
+- 2026-12-02: fixed the workflow's YAML flow mapping so `clippy` is passed inside `components`,
+  committed `3222cc1` and pushed. GitHub Actions run `46929315143` completed **8/8 green** with
+  zero code annotations; the only remaining annotation is macOS-arm64 runner capacity notice.
