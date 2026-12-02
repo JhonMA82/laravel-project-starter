@@ -1,0 +1,13 @@
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules/
+**/target/
+**/public/build/
+**/__pycache__/
+**/.starter-cache/
+**/playwright-report/
+**/test-results/
+!**/.env.compose.example
+**/storage/app/private/
+**/storage/logs/*.log

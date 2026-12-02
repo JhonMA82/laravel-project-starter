@@ -1,0 +1,85 @@
+name: Verify generated applications
+on: [push, pull_request]
+permissions:
+    contents: read
+
+jobs:
+    portable:
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - { os: ubuntu-latest, profile: admin, options: '--no-customers' }
+                    - { os: ubuntu-latest, profile: enterprise, options: '--no-tenancy --examples' }
+                    - { os: windows-latest, profile: admin, options: '--no-customers' }
+                    - { os: macos-latest, profile: admin, options: '--no-customers' }
+        runs-on: ${{ matrix.os }}
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-python@v6
+              with: { python-version: '3.12' }
+            - uses: actions/setup-node@v7
+              with: { node-version: 24 }
+            - uses: dtolnay/rust-toolchain@1.99.0
+              with: { components: rustfmt, clippy }
+            - name: Install browser
+              if: runner.os == 'Linux'
+              run: npx --yes playwright@1.65.2 install chromium --only-shell --with-deps
+            - name: Generate and verify
+              shell: bash
+              run: |
+                  browser=()
+                  if [ "$RUNNER_OS" = "Linux" ]; then browser=(--browser); fi
+                  python tools/verify_generated.py --profile ${{ matrix.profile }} --database sqlite ${{ matrix.options }} "${browser[@]}"
+    saas:
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:18-alpine
+                env:
+                    POSTGRES_USER: starter
+                    POSTGRES_PASSWORD: ci-ephemeral
+                    POSTGRES_DB: starter
+                ports: ['5432:5432']
+                options: --health-cmd "pg_isready -U starter" --health-interval 5s --health-timeout 5s --health-retries 10
+        env:
+            STARTER_E2E_DATABASE_URL: postgres://starter:ci-ephemeral@127.0.0.1:5432/starter
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-python@v6
+              with: { python-version: '3.12' }
+            - uses: actions/setup-node@v7
+              with: { node-version: 24 }
+            - uses: dtolnay/rust-toolchain@1.99.0
+              with: { components: rustfmt, clippy }
+            - run: npx --yes playwright@1.65.2 install chromium --only-shell --with-deps
+            - run: python tools/verify_generated.py --profile saas --database postgres --browser
+    dependencies:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with: { node-version: 24 }
+            - uses: dtolnay/rust-toolchain@1.99.0
+            - uses: taiki-e/install-action@v2
+              with: { tool: cargo-audit }
+            - run: cargo audit --file templates/base/Cargo.lock
+            - run: npm audit --prefix templates/base
+            - run: npm audit --prefix profiles/examples
+    container:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-python@v6
+              with: { python-version: '3.12' }
+            - name: Build image and start generated app
+              working-directory: templates/base
+              run: |
+                  docker build -t rust-admin-starter:ci .
+                  export APP_KEY="$(docker run --rm rust-admin-starter:ci key:generate --show)"
+                  docker volume create ra-ci-storage
+                  opts=(--env APP_KEY --env DB_CONNECTION=sqlite --env DATABASE_URL=sqlite:///srv/app/storage/app/db.sqlite?mode=rwc --mount source=ra-ci-storage,target=/srv/app/storage)
+                  docker run --rm "${opts[@]}" rust-admin-starter:ci migrate --force
+                  docker run --rm --detach --name ra-ci -p 127.0.0.1:8000:8000 "${opts[@]}" rust-admin-starter:ci
+                  trap 'docker stop ra-ci' EXIT
+                  curl --retry 12 --retry-delay 1 --retry-connrefused --fail http://127.0.0.1:8000/up

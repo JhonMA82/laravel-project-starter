@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+!.env.example
+.cargo/config.local.toml
+.vite
+node_modules
+target
+public/build
+public/hot
+bootstrap/ssr
+storage
+playwright-report
+test-results
