@@ -77,3 +77,16 @@ status: in-progress
 - 2026-12-02: CI run `46823024585` on `e9f7159` **8/8 green**. Evidence commits followed:
   `507a3c9` (docs) and `d7a8e9b` (remove local ASDD artifacts from the product tree; files remain on
   disk). Docs-only CI run `46824176271` in progress; duplicate `507a3c9` run cancelled.
+- 2026-12-02: OMP Supplier demo verified outside the repo (`/tmp/omp-supplier-demo`): generated
+  SaaS app + Procurement/Supplier/SupplierContact/dashboard; custom workspace with contacts,
+  documents and suspend/reactivate; permissions, tenant scope and audit; `cargo test --locked`
+  green; Playwright 1/1. Evidence copied to `docs/verification/omp-supplier-demo.md` and
+  `docs/verification/omp-supplier-demo/`.
+- 2026-12-02: remaining i18n completed. 270 `t()` keys, zero missing; all static pages/components
+  use `useI18n`; `vp check`, typecheck and build green. Product tree changes pending final commit.
+- 2026-12-02: i18n and demo committed as `480b691` (`✨ Complete EN/ES UI and document OMP Supplier
+  demo`). 270 `t()` keys, zero missing; admin E2E 10/10 and SaaS E2E 14/14 after the translation;
+  demo app E2E 1/1. CI run `46829099376` in progress.
+- 2026-12-02: CI run `46829099376` on `480b691` **8/8 green** (Linux, macOS, Windows, SaaS,
+  dependencies, upstream, container). i18n 270/270 keys and OMP Supplier demo evidence are in
+  `docs/verification/`. Final product HEAD: `480b691`.
