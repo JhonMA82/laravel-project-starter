@@ -59,3 +59,21 @@ status: in-progress
   dry-run/apply exclusivity, no-op lock idempotency, interrupt rollback, live policy knobs,
   unmatched verify group, Windows command resolution, plan groups, i18n keys and Redirect::back.
   Product tree clean except harness files. Not pushed.
+- 2026-12-02: human authorized push with "si". Pushed `a3e7f67..ee19729` to
+  `origin/main`. Triggered GitHub Actions run `46818543621` (Verify generated applications).
+  Monitoring the matrix; results will be appended.
+- 2026-12-02: CI run `46818543621` on `ee19729`: 7/8 jobs green. Windows failed exposing a
+  framework/SQLx `InvalidPort` for in-memory SQLite. Replaced the test DB with a per-process
+  `database/testing-<pid>.sqlite` file and ignored it; local `cargo test` green. Pushed
+  `e4270a3`, CI run `46819926109` in progress.
+- 2026-12-02: CI run `46819926109` on `e4270a3`: 7/8, Windows still failed because the relative
+  path produced a backslash in SQLx's generated URL. Bare filename fix `2ecc309`; run
+  `46821529968` in progress.
+- 2026-12-02: CI run `46821529968` on `2ecc309`: Windows still failed. Root cause found in
+  `laravel-rust-database` backend: relative SQLite paths are joined to an absolute Windows path
+  before SQLx builds its URL, producing backslashes. Fix `e9f7159` passes an absolute path with
+  forward slashes via `CARGO_MANIFEST_DIR`. Local `cargo test` green. Run `46823024585` finished
+  **8/8 jobs green** (Linux, macOS, Windows, SaaS, dependencies, upstream, container).
+- 2026-12-02: CI run `46823024585` on `e9f7159` **8/8 green**. Evidence commits followed:
+  `507a3c9` (docs) and `d7a8e9b` (remove local ASDD artifacts from the product tree; files remain on
+  disk). Docs-only CI run `46824176271` in progress; duplicate `507a3c9` run cancelled.

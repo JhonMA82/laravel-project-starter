@@ -22,13 +22,14 @@ commit: c35cae6104e6209ce8f4359a188eeec7173e16c7
 | Integrated admin | `verify_generated --profile admin --database sqlite --no-customers` | fmt, clippy, 10 Rust tests, build, npm checks pass |
 | E2E admin | same + `--browser` | 9/9 Playwright |
 | E2E SaaS | `--profile saas --database sqlite --browser` | 14/14 Playwright incl. i18n and cross-tenant Customer |
+| GitHub Actions | run `46823024585` on `e9f7159` | 8/8 jobs green: Linux, macOS, Windows, SaaS, dependencies, upstream, container |
 | Spec gate | `rsc spec gate` | 2/2 specs pass |
 | CRLF | simulated clone with `core.autocrlf=true` | LF preserved; CRLF tree reproduces CI failure |
 
 ## Limits
 
-- Windows/macOS CI not re-run (push not authorized).
-- Docker blocked: daemon inactive, sudo password required.
+- Windows/macOS CI verified green in run `46823024585`.
+- Docker verified in CI (container job); local daemon inactive.
 - PostgreSQL E2E not run in this session.
 - S3/MinIO, Reverb, real OAuth/2FA, commercial payments, OMP Supplier demo not executed.
 - Page-by-page translation and dynamic resource labels partial.
