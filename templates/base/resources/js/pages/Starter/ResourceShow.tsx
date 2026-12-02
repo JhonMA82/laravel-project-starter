@@ -4,29 +4,31 @@ import { ConfirmDialog, PageContainer, PageHeader, ResourceDetail } from '@/comp
 import { display, type Resource, type Row } from '@/components/resources/types';
 import { Button } from '@/components/ui/button';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 export default function ResourceShow({ resource, record }: { resource: Resource; record: Row }) {
+    const { t } = useI18n();
     const [confirming, setConfirming] = useState(false);
     const path = `${resource.path}/${record.id}`;
     return (
-        <AppShell title={resource.label}>
+        <AppShell title={t(resource.label)}>
             <PageContainer>
                 <PageHeader
                     title={display(record[resource.fields[0]?.name ?? 'id'])}
-                    description={`Record #${record.id}`}
+                    description={t('Record #{id}', { id: record.id })}
                     actions={
                         <>
                             <Button asChild variant="outline">
-                                <Link href={resource.path}>Back to list</Link>
+                                <Link href={resource.path}>{t('Back to list')}</Link>
                             </Button>
                             {resource.can_update && (
                                 <Button asChild>
-                                    <Link href={`${path}/edit`}>Edit</Link>
+                                    <Link href={`${path}/edit`}>{t('Edit')}</Link>
                                 </Button>
                             )}
                             {resource.can_delete && (
                                 <Button variant="destructive" onClick={() => setConfirming(true)}>
-                                    Delete
+                                    {t('Delete')}
                                 </Button>
                             )}
                         </>
@@ -34,14 +36,14 @@ export default function ResourceShow({ resource, record }: { resource: Resource;
                 />
                 <ResourceDetail
                     values={resource.fields.map((field) => ({
-                        label: field.label,
+                        label: t(field.label),
                         value: display(record[field.name]),
                     }))}
                 />
                 <ConfirmDialog
                     open={confirming}
                     setOpen={setConfirming}
-                    title="Delete this record?"
+                    title={t('Delete this record?')}
                     onConfirm={() => router.delete(path)}
                 />
             </PageContainer>

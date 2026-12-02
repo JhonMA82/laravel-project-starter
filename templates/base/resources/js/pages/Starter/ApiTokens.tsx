@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 type Token = { id: string; label: string; purpose: string; expires_at: string; revoked_at: string | null };
 
@@ -22,6 +23,7 @@ function xsrf() {
 }
 
 export default function ApiTokens({ tokens, webhooks_enabled }: { tokens: Token[]; webhooks_enabled: boolean }) {
+    const { t, formatDate } = useI18n();
     const [label, setLabel] = useState('');
     const [purpose, setPurpose] = useState('documents.read');
     const [credential, setCredential] = useState('');
@@ -60,17 +62,17 @@ export default function ApiTokens({ tokens, webhooks_enabled }: { tokens: Token[
     return (
         <AppShell title="API tokens">
             <PageContainer>
-                <PageHeader title="API tokens" />
-                <FormSection title="Issue a credential">
+                <PageHeader title={t('API tokens')} />
+                <FormSection title={t('Issue a credential')}>
                     <ResourceForm
                         processing={processing}
-                        submit="Issue credential"
+                        submit={t('Issue credential')}
                         onSubmit={(event) => {
                             event.preventDefault();
                             void issue();
                         }}
                     >
-                        <FormField id="api-label" label="Label">
+                        <FormField id="api-label" label={t('Label')}>
                             <Input
                                 id="api-label"
                                 required
@@ -79,30 +81,30 @@ export default function ApiTokens({ tokens, webhooks_enabled }: { tokens: Token[
                                 onChange={(event) => setLabel(event.target.value)}
                             />
                         </FormField>
-                        <FormField id="api-purpose" label="Purpose">
+                        <FormField id="api-purpose" label={t('Purpose')}>
                             <select
                                 id="api-purpose"
                                 className="rounded-md border bg-background p-2"
                                 value={purpose}
                                 onChange={(event) => setPurpose(event.target.value)}
                             >
-                                <option value="documents.read">Read documents</option>
-                                {webhooks_enabled && <option value="webhook">Receive signed webhooks</option>}
+                                <option value="documents.read">{t('Read documents')}</option>
+                                {webhooks_enabled && <option value="webhook">{t('Receive signed webhooks')}</option>}
                             </select>
                         </FormField>
                         {failed && (
                             <p role="alert" className="text-sm text-destructive">
-                                The credential could not be issued.
+                                {t('The credential could not be issued.')}
                             </p>
                         )}
                         {credential && (
                             <div role="status" className="rounded-md border p-3">
-                                <p className="text-sm">Copy this credential now. It is shown once.</p>
+                                <p className="text-sm">{t('Copy this credential now. It is shown once.')}</p>
                                 <pre className="my-2 overflow-auto whitespace-pre-wrap break-all text-sm">
                                     {credential}
                                 </pre>
                                 <Button type="button" variant="outline" onClick={() => setCredential('')}>
-                                    Dismiss
+                                    {t('Dismiss')}
                                 </Button>
                             </div>
                         )}
@@ -112,26 +114,26 @@ export default function ApiTokens({ tokens, webhooks_enabled }: { tokens: Token[
                     rows={tokens}
                     getId={(row) => row.id}
                     columns={[
-                        { key: 'label', name: 'Label', render: (row) => row.label },
-                        { key: 'purpose', name: 'Purpose', render: (row) => row.purpose },
+                        { key: 'label', name: t('Label'), render: (row) => row.label },
+                        { key: 'purpose', name: t('Purpose'), render: (row) => row.purpose },
                         {
                             key: 'lifecycle',
-                            name: 'Status',
+                            name: t('Status'),
                             render: (row) => (
                                 <StatusBadge>
                                     {row.revoked_at
-                                        ? 'Revoked'
-                                        : `Expires ${new Date(row.expires_at).toLocaleDateString()}`}
+                                        ? t('Revoked')
+                                        : t('Expires {date}', { date: formatDate(row.expires_at) })}
                                 </StatusBadge>
                             ),
                         },
                         {
                             key: 'revoke',
-                            name: 'Actions',
+                            name: t('Actions'),
                             render: (row) =>
                                 !row.revoked_at && (
                                     <Button variant="destructive" size="sm" onClick={() => setRevoke(row.id)}>
-                                        Revoke
+                                        {t('Revoke')}
                                     </Button>
                                 ),
                         },
@@ -142,7 +144,7 @@ export default function ApiTokens({ tokens, webhooks_enabled }: { tokens: Token[
                     setOpen={(open) => {
                         if (!open) setRevoke(undefined);
                     }}
-                    title="Revoke this credential?"
+                    title={t('Revoke this credential?')}
                     onConfirm={() => {
                         if (revoke) router.delete(`/settings/api-tokens/${revoke}`);
                     }}

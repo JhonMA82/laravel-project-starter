@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { EmptyState, FormSection, PageContainer, PageHeader, ResourceForm } from '@/components/enterprise';
 import { Button } from '@/components/ui/button';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 type Notice = { id: string; title: string; body: string; read_at: string | null; created_at: string };
 
@@ -17,6 +18,7 @@ export default function Notifications({
     email_enabled: boolean;
     notification_channel: string;
 }) {
+    const { t, formatDate } = useI18n();
     const form = useForm({ email_enabled });
     useEffect(() => {
         const key = import.meta.env.VITE_REVERB_APP_KEY;
@@ -44,17 +46,17 @@ export default function Notifications({
         <AppShell title="Notifications">
             <PageContainer>
                 <PageHeader
-                    title="Notifications"
+                    title={t('Notifications')}
                     actions={
                         notifications.some((notice) => !notice.read_at) && (
                             <Button variant="outline" onClick={() => router.post('/notifications/read-all')}>
-                                Mark all as read
+                                {t('Mark all as read')}
                             </Button>
                         )
                     }
                 />
                 {notifications.length === 0 ? (
-                    <EmptyState title="No notifications" />
+                    <EmptyState title={t('No notifications')} />
                 ) : (
                     <ul className="divide-y rounded-lg border">
                         {notifications.map((notice) => (
@@ -63,7 +65,10 @@ export default function Notifications({
                                     <h2 className={notice.read_at ? 'font-medium' : 'font-semibold'}>{notice.title}</h2>
                                     <p className="text-sm text-muted-foreground">{notice.body}</p>
                                     <time className="text-xs text-muted-foreground" dateTime={notice.created_at}>
-                                        {new Date(notice.created_at).toLocaleString()}
+                                        {formatDate(notice.created_at, {
+                                            dateStyle: 'medium',
+                                            timeStyle: 'short',
+                                        })}
                                     </time>
                                 </div>
                                 {!notice.read_at && (
@@ -72,14 +77,14 @@ export default function Notifications({
                                         variant="outline"
                                         onClick={() => router.post(`/notifications/${notice.id}/read`)}
                                     >
-                                        Mark as read
+                                        {t('Mark as read')}
                                     </Button>
                                 )}
                             </li>
                         ))}
                     </ul>
                 )}
-                <FormSection title="Preferences">
+                <FormSection title={t('Preferences')}>
                     <ResourceForm
                         processing={form.processing}
                         onSubmit={(event) => {
@@ -93,7 +98,7 @@ export default function Notifications({
                                 checked={form.data.email_enabled}
                                 onChange={(event) => form.setData('email_enabled', event.target.checked)}
                             />{' '}
-                            Send copies by email
+                            {t('Send copies by email')}
                         </label>
                     </ResourceForm>
                 </FormSection>

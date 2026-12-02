@@ -109,10 +109,10 @@ y están mapeadas para sincronización.
 
 ## 15. Evidencia de la demostración con OMP
 
-Pendiente. El flujo equivalente se ejecutó con `tools/verify_generated.py` (generación, módulo
-Procurement, recurso Supplier, dashboard, compilación y pruebas) en ejecuciones anteriores
-registradas. La demostración Supplier con contactos/documentos/acción de dominio y OMP queda
-programada, no declarada.
+Verificada en `/tmp/omp-supplier-demo` (SaaS, SQLite, tenancy): módulo Procurement, Supplier,
+SupplierContact, dashboard y workspace propio con contactos, documentos, acción suspender/reactivar,
+permisos, auditoría y scope. Rust `cargo test --locked` verde y Playwright 1/1. Evidencia y copias
+en `docs/verification/omp-supplier-demo.md`.
 
 ## 16. Resultados de pruebas
 
@@ -155,7 +155,7 @@ sin cambios específicos; falta re-ejecución.
 ## 21. Limitaciones verificadas
 
 - S3/MinIO, Reverb, OAuth/2FA reales y pagos no se implementaron.
-- Traducción completa de etiquetas dinámicas de recursos pendiente.
+- Los mensajes generados por el servidor y los nombres de datos no se traducen; las etiquetas de recurso de las páginas genéricas sí.
 - Conflicto semántico de Studio Admin requiere revisión humana.
 - La demostración OMP y la actualización oficial de una app con dos versiones no se ejecutaron.
 

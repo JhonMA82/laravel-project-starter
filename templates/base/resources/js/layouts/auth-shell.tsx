@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { LayoutDashboard } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Separator } from '@/components/ui/separator';
+import { useI18n } from '@/studio/i18n';
 
 interface AuthShellProps {
     title: string;
@@ -11,10 +12,11 @@ interface AuthShellProps {
 }
 
 export default function AuthShell({ title, description, variant = 'panel', children }: AuthShellProps) {
+    const { t } = useI18n();
     const split = variant === 'split';
     return (
         <main className={split ? 'flex min-h-svh' : 'grid min-h-svh gap-2 p-2 lg:grid-cols-2'}>
-            <Head title={title} />
+            <Head title={t(title)} />
             <aside
                 className={
                     split
@@ -25,12 +27,12 @@ export default function AuthShell({ title, description, variant = 'panel', child
                 <div className="space-y-3">
                     <LayoutDashboard className={split ? 'mx-auto size-12' : 'size-10'} aria-hidden="true" />
                     <p className={split ? 'text-4xl font-light' : 'text-2xl font-medium'}>Rust Admin Starter</p>
-                    {split && <p className="text-sm opacity-80">From domain to production.</p>}
+                    {split && <p className="text-sm opacity-80">{t('From domain to production.')}</p>}
                 </div>
                 {!split && (
                     <div className="space-y-3">
                         <Separator className="bg-primary-foreground/25" />
-                        <p className="text-sm opacity-80">From domain to production.</p>
+                        <p className="text-sm opacity-80">{t('From domain to production.')}</p>
                     </div>
                 )}
             </aside>
@@ -47,8 +49,8 @@ export default function AuthShell({ title, description, variant = 'panel', child
                         Rust Admin Starter
                     </Link>
                     <header className="space-y-1">
-                        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-                        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+                        <h1 className="text-2xl font-semibold tracking-tight">{t(title)}</h1>
+                        {description && <p className="text-sm text-muted-foreground">{t(description)}</p>}
                     </header>
                     {children}
                 </div>

@@ -2,10 +2,12 @@ import { useForm, usePage } from '@inertiajs/react';
 import { FormField, FormSection, PageContainer, PageHeader, ResourceForm } from '@/components/enterprise';
 import { Input } from '@/components/ui/input';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 type Account = { name: string; email: string; locale: string; timezone: string };
 
 export default function Account({ account }: { account: Account }) {
+    const { t } = useI18n();
     const { status } = usePage<{ status?: string }>().props;
     const profile = useForm({
         name: account.name,
@@ -21,8 +23,8 @@ export default function Account({ account }: { account: Account }) {
         <AppShell title="Account">
             <PageContainer>
                 <PageHeader
-                    title="Account"
-                    description="Manage your contact details, preferences, password and sign-in sessions."
+                    title={t('Account')}
+                    description={t('Manage your contact details, preferences, password and sign-in sessions.')}
                 />
                 {status && (
                     <p role="status" className="rounded-md border bg-muted p-3 text-sm">
@@ -30,7 +32,7 @@ export default function Account({ account }: { account: Account }) {
                     </p>
                 )}
                 <div className="grid max-w-3xl gap-5">
-                    <FormSection title="Profile">
+                    <FormSection title={t('Profile')}>
                         <ResourceForm
                             processing={profile.processing}
                             onSubmit={(e) => {
@@ -40,7 +42,7 @@ export default function Account({ account }: { account: Account }) {
                                 });
                             }}
                         >
-                            <FormField id="profile-name" label="Name" error={profile.errors.name}>
+                            <FormField id="profile-name" label={t('Name')} error={profile.errors.name}>
                                 <Input
                                     id="profile-name"
                                     required
@@ -48,7 +50,7 @@ export default function Account({ account }: { account: Account }) {
                                     onChange={(e) => profile.setData('name', e.target.value)}
                                 />
                             </FormField>
-                            <FormField id="profile-email" label="Email" error={profile.errors.email}>
+                            <FormField id="profile-email" label={t('Email')} error={profile.errors.email}>
                                 <Input
                                     id="profile-email"
                                     required
@@ -57,7 +59,7 @@ export default function Account({ account }: { account: Account }) {
                                     onChange={(e) => profile.setData('email', e.target.value)}
                                 />
                             </FormField>
-                            <FormField id="profile-locale" label="Locale" error={profile.errors.locale}>
+                            <FormField id="profile-locale" label={t('Locale')} error={profile.errors.locale}>
                                 <Input
                                     id="profile-locale"
                                     required
@@ -66,7 +68,7 @@ export default function Account({ account }: { account: Account }) {
                                     onChange={(e) => profile.setData('locale', e.target.value)}
                                 />
                             </FormField>
-                            <FormField id="profile-timezone" label="Time zone" error={profile.errors.timezone}>
+                            <FormField id="profile-timezone" label={t('Time zone')} error={profile.errors.timezone}>
                                 <Input
                                     id="profile-timezone"
                                     required
@@ -77,7 +79,7 @@ export default function Account({ account }: { account: Account }) {
                             </FormField>
                             <FormField
                                 id="profile-password"
-                                label="Current password"
+                                label={t('Current password')}
                                 error={profile.errors.current_password}
                             >
                                 <Input
@@ -91,10 +93,10 @@ export default function Account({ account }: { account: Account }) {
                             </FormField>
                         </ResourceForm>
                     </FormSection>
-                    <FormSection title="Change password">
+                    <FormSection title={t('Change password')}>
                         <ResourceForm
                             processing={password.processing}
-                            submit="Update password"
+                            submit={t('Update password')}
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 password.put('/settings/password', { onFinish: () => password.reset() });
@@ -102,7 +104,7 @@ export default function Account({ account }: { account: Account }) {
                         >
                             <FormField
                                 id="password-current"
-                                label="Current password"
+                                label={t('Current password')}
                                 error={password.errors.current_password}
                             >
                                 <Input
@@ -114,7 +116,7 @@ export default function Account({ account }: { account: Account }) {
                                     onChange={(e) => password.setData('current_password', e.target.value)}
                                 />
                             </FormField>
-                            <FormField id="password-new" label="New password" error={password.errors.password}>
+                            <FormField id="password-new" label={t('New password')} error={password.errors.password}>
                                 <Input
                                     id="password-new"
                                     autoComplete="new-password"
@@ -126,7 +128,7 @@ export default function Account({ account }: { account: Account }) {
                             </FormField>
                             <FormField
                                 id="password-new-confirm"
-                                label="Confirm new password"
+                                label={t('Confirm new password')}
                                 error={password.errors.password_confirmation}
                             >
                                 <Input
@@ -141,18 +143,22 @@ export default function Account({ account }: { account: Account }) {
                         </ResourceForm>
                     </FormSection>
                     <FormSection
-                        title="Other sessions"
-                        description="Sign out your other devices and browsers while staying signed in here."
+                        title={t('Other sessions')}
+                        description={t('Sign out your other devices and browsers while staying signed in here.')}
                     >
                         <ResourceForm
                             processing={sessions.processing}
-                            submit="Sign out other sessions"
+                            submit={t('Sign out other sessions')}
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 sessions.delete('/settings/sessions', { onFinish: () => sessions.reset() });
                             }}
                         >
-                            <FormField id="session-password" label="Current password" error={sessions.errors.password}>
+                            <FormField
+                                id="session-password"
+                                label={t('Current password')}
+                                error={sessions.errors.password}
+                            >
                                 <Input
                                     id="session-password"
                                     autoComplete="current-password"

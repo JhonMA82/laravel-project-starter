@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { DataTablePagination, FormSection, PageContainer, PageHeader } from '@/components/enterprise';
 import { DocumentTable, UploadDocument, type DocumentRecord } from '@/components/resources/documents';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 export default function Documents({
     documents,
@@ -12,12 +13,13 @@ export default function Documents({
     can_upload: boolean;
     can_delete: boolean;
 }) {
+    const { t } = useI18n();
     return (
         <AppShell title="Documents">
             <PageContainer>
-                <PageHeader title="Documents" />
+                <PageHeader title={t('Documents')} />
                 {can_upload && (
-                    <FormSection title="Upload a document" description="PDF, PNG, JPEG or WebP up to 8 MB.">
+                    <FormSection title={t('Upload a document')} description={t('PDF, PNG, JPEG or WebP up to 8 MB.')}>
                         <UploadDocument path="/documents" />
                     </FormSection>
                 )}

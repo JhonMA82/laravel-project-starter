@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 function initial(field: Field, value: Row[string] | undefined) {
     if (field.kind === 'datetime' && typeof value === 'string') return value.slice(0, 16);
@@ -20,23 +21,24 @@ function initial(field: Field, value: Row[string] | undefined) {
 }
 
 export default function ResourceForm({ resource, record }: { resource: Resource; record?: Row | null }) {
+    const { t } = useI18n();
     const form = useForm<Record<string, string>>(
         Object.fromEntries(resource.fields.map((field) => [field.name, initial(field, record?.[field.name])])),
     );
-    const title = record ? 'Edit record' : 'Create record';
+    const title = t(record ? 'Edit record' : 'Create record');
     return (
-        <AppShell title={title} breadcrumbs={[{ label: resource.label, href: resource.path }, { label: title }]}>
+        <AppShell title={title} breadcrumbs={[{ label: t(resource.label), href: resource.path }, { label: title }]}>
             <PageContainer>
                 <PageHeader
                     title={title}
                     description={resource.label}
                     actions={
                         <Button asChild variant="outline">
-                            <Link href={resource.path}>Back to list</Link>
+                            <Link href={resource.path}>{t('Back to list')}</Link>
                         </Button>
                     }
                 />
-                <FormSection title="Record details">
+                <FormSection title={t('Record details')}>
                     <Form
                         processing={form.processing}
                         onSubmit={(event) => {
@@ -73,7 +75,11 @@ export default function ResourceForm({ resource, record }: { resource: Resource;
                                 <FormField
                                     key={field.name}
                                     id={id}
-                                    label={field.kind === 'datetime' ? `${field.label} (UTC)` : field.label}
+                                    label={
+                                        field.kind === 'datetime'
+                                            ? t('{label} (UTC)', { label: t(field.label) })
+                                            : t(field.label)
+                                    }
                                     error={form.errors[field.name]}
                                 >
                                     {field.kind === 'enum' || field.kind === 'boolean' ? (
@@ -84,14 +90,14 @@ export default function ResourceForm({ resource, record }: { resource: Resource;
                                             value={value}
                                             onChange={onChange}
                                         >
-                                            <option value="">Select…</option>
+                                            <option value="">{t('Select…')}</option>
                                             {options.map((option) => (
                                                 <option value={option} key={option}>
                                                     {option === 'true'
-                                                        ? 'Yes'
+                                                        ? t('Yes')
                                                         : option === 'false'
-                                                          ? 'No'
-                                                          : optionLabel(option)}
+                                                          ? t('No')
+                                                          : t(optionLabel(option))}
                                                 </option>
                                             ))}
                                         </select>

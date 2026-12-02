@@ -10,6 +10,8 @@
   organizaciones; formato regional de fechas y números.
 - Catorce Agent Skills propias ampliadas y skill `upstream-maintenance` para el generador.
 - Prueba E2E de aislamiento de Customer por id directo.
+- Localización EN/ES de las superficies estáticas restantes y de las páginas de recurso generadas.
+- Demo OMP Supplier fuera del repositorio con workspace, contactos, documentos y acción de estado.
 
 ## 0.1.0
 

@@ -57,3 +57,4 @@ La aceptación integral de la versión queda pendiente. Los [resultados reproduc
 
 - [Informe de consolidación](consolidation-2026-12-02.md) — evidencia, matriz y límites.
 - [Informe final](final-report-2026-12-02.md) — respuesta al encargo.
+- [Demo OMP Supplier](omp-supplier-demo.md) — aplicación fuera del repositorio y evidencia E2E.

@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 interface Props {
     organization: {
@@ -44,11 +45,15 @@ const meterLabels: Record<string, string> = {
     document_bytes: 'Document storage',
 };
 
-function describeUsage(meter: string, value: number) {
+function describeUsage(
+    meter: string,
+    value: number,
+    formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string,
+) {
     if (meter === 'document_bytes') {
-        return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value / 1024 / 1024) + ' MiB';
+        return formatNumber(value / 1024 / 1024, { maximumFractionDigits: 2 }) + ' MiB';
     }
-    return new Intl.NumberFormat().format(value);
+    return formatNumber(value);
 }
 
 export default function OrganizationSettings({
@@ -59,6 +64,7 @@ export default function OrganizationSettings({
     invitation_link,
     invitation_notice,
 }: Props) {
+    const { t, formatDate, formatNumber } = useI18n();
     const details = useForm({ name: organization.name, timezone: organization.timezone, locale: organization.locale });
     const invitation = useForm({ email: '' });
     const [pending, setPending] = useState<PendingAction | null>(null);
@@ -99,19 +105,19 @@ export default function OrganizationSettings({
     return (
         <AppShell
             title={organization.name}
-            breadcrumbs={[{ label: 'Organizations', href: '/organizations' }, { label: organization.name }]}
+            breadcrumbs={[{ label: t('Organizations'), href: '/organizations' }, { label: organization.name }]}
         >
-            <Head title={organization.name + ' settings'} />
+            <Head title={t('{name} settings', { name: organization.name })} />
             <div className="grid gap-4">
                 <div className="grid gap-4 xl:grid-cols-2">
                     <Card>
                         <CardHeader>
-                            <CardTitle>Organization settings</CardTitle>
-                            <CardDescription>Name, language and time zone for this workspace.</CardDescription>
+                            <CardTitle>{t('Organization settings')}</CardTitle>
+                            <CardDescription>{t('Name, language and time zone for this workspace.')}</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <form onSubmit={update} className="grid gap-3">
-                                <Label htmlFor="settings-name">Organization name</Label>
+                                <Label htmlFor="settings-name">{t('Organization name')}</Label>
                                 <Input
                                     id="settings-name"
                                     value={details.data.name}
@@ -124,7 +130,7 @@ export default function OrganizationSettings({
                                         {details.errors.name}
                                     </p>
                                 )}
-                                <Label htmlFor="settings-timezone">Time zone</Label>
+                                <Label htmlFor="settings-timezone">{t('Time zone')}</Label>
                                 <Input
                                     id="settings-timezone"
                                     value={details.data.timezone}
@@ -138,15 +144,15 @@ export default function OrganizationSettings({
                                         {details.errors.timezone}
                                     </p>
                                 )}
-                                <Label htmlFor="settings-locale">Language</Label>
+                                <Label htmlFor="settings-locale">{t('Language')}</Label>
                                 <select
                                     id="settings-locale"
                                     className="h-8 rounded-lg border bg-background px-2"
                                     value={details.data.locale}
                                     onChange={(event) => details.setData('locale', event.target.value)}
                                 >
-                                    <option value="en">English</option>
-                                    <option value="es-MX">Spanish (Mexico)</option>
+                                    <option value="en">{t('English')}</option>
+                                    <option value="es-MX">{t('Spanish (Mexico)')}</option>
                                 </select>
                                 {details.errors.locale && (
                                     <p role="alert" className="text-destructive">
@@ -154,11 +160,11 @@ export default function OrganizationSettings({
                                     </p>
                                 )}
                                 <Button className="justify-self-start" type="submit" disabled={details.processing}>
-                                    Save settings
+                                    {t('Save settings')}
                                 </Button>
                                 {details.recentlySuccessful && (
                                     <p role="status" className="text-muted-foreground">
-                                        Settings saved.
+                                        {t('Settings saved.')}
                                     </p>
                                 )}
                             </form>
@@ -166,24 +172,22 @@ export default function OrganizationSettings({
                     </Card>
                     <Card>
                         <CardHeader>
-                            <CardTitle>Plan and usage</CardTitle>
+                            <CardTitle>{t('Plan and usage')}</CardTitle>
                             <CardDescription className="capitalize">
                                 {organization.plan_key} · {organization.subscription_state}
-                                {organization.period_ends_at
-                                    ? ' · ' + new Date(organization.period_ends_at).toLocaleDateString()
-                                    : ''}
+                                {organization.period_ends_at ? ' · ' + formatDate(organization.period_ends_at) : ''}
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="grid gap-4">
                             {usage.map((entry) => {
-                                const label = meterLabels[entry.meter] ?? entry.meter;
+                                const label = t(meterLabels[entry.meter] ?? entry.meter);
                                 return (
                                     <div key={entry.meter} className="grid gap-1">
                                         <div className="flex justify-between gap-2">
                                             <span>{label}</span>
                                             <span className="text-muted-foreground">
-                                                {describeUsage(entry.meter, entry.used)} /{' '}
-                                                {describeUsage(entry.meter, entry.capacity)}
+                                                {describeUsage(entry.meter, entry.used, formatNumber)} /{' '}
+                                                {describeUsage(entry.meter, entry.capacity, formatNumber)}
                                             </span>
                                         </div>
                                         <Progress
@@ -201,14 +205,14 @@ export default function OrganizationSettings({
                 </div>
                 <Card>
                     <CardHeader>
-                        <CardTitle>Members</CardTitle>
+                        <CardTitle>{t('Members')}</CardTitle>
                         <CardDescription>
-                            Remove members, transfer ownership, or manage workspace permissions.
+                            {t('Remove members, transfer ownership, or manage workspace permissions.')}
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="grid gap-3">
                         <Button asChild variant="outline" className="justify-self-start">
-                            <Link href="/settings/roles">Manage roles in active organization</Link>
+                            <Link href="/settings/roles">{t('Manage roles in active organization')}</Link>
                         </Button>
                         <ul className="divide-y">
                             {members.map((member) => (
@@ -218,7 +222,7 @@ export default function OrganizationSettings({
                                         <p className="text-muted-foreground">{member.email}</p>
                                     </div>
                                     {member.id === organization.owner_id ? (
-                                        <Badge variant="secondary">Owner</Badge>
+                                        <Badge variant="secondary">{t('Owner')}</Badge>
                                     ) : (
                                         <div className="flex flex-wrap gap-2">
                                             <Button
@@ -228,7 +232,7 @@ export default function OrganizationSettings({
                                                     setPending({ kind: 'transfer', id: member.id, label: member.name })
                                                 }
                                             >
-                                                Transfer ownership
+                                                {t('Transfer ownership')}
                                             </Button>
                                             <Button
                                                 type="button"
@@ -237,7 +241,7 @@ export default function OrganizationSettings({
                                                     setPending({ kind: 'remove', id: member.id, label: member.name })
                                                 }
                                             >
-                                                Remove
+                                                {t('Remove')}
                                             </Button>
                                         </div>
                                     )}
@@ -248,12 +252,12 @@ export default function OrganizationSettings({
                 </Card>
                 <Card>
                     <CardHeader>
-                        <CardTitle>Invitations</CardTitle>
+                        <CardTitle>{t('Invitations')}</CardTitle>
                     </CardHeader>
                     <CardContent className="grid gap-4">
                         <form onSubmit={invite} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                             <div className="grid gap-2">
-                                <Label htmlFor="invite-email">Invite email</Label>
+                                <Label htmlFor="invite-email">{t('Invite email')}</Label>
                                 <Input
                                     id="invite-email"
                                     type="email"
@@ -270,13 +274,13 @@ export default function OrganizationSettings({
                                 )}
                             </div>
                             <Button type="submit" disabled={invitation.processing}>
-                                Create invitation
+                                {t('Create invitation')}
                             </Button>
                         </form>
                         {invitation_notice && <p role="status">{invitation_notice}</p>}
                         {invitation_link && (
                             <div className="grid gap-2 rounded-lg bg-muted p-3">
-                                <Label htmlFor="invitation-link">Share invitation link</Label>
+                                <Label htmlFor="invitation-link">{t('Share invitation link')}</Label>
                                 <Input
                                     id="invitation-link"
                                     readOnly
@@ -286,7 +290,7 @@ export default function OrganizationSettings({
                             </div>
                         )}
                         {invitations.length === 0 ? (
-                            <p className="text-muted-foreground">No pending invitations.</p>
+                            <p className="text-muted-foreground">{t('No pending invitations.')}</p>
                         ) : (
                             <ul className="divide-y">
                                 {invitations.map((entry) => (
@@ -297,7 +301,7 @@ export default function OrganizationSettings({
                                         <div className="min-w-0 break-all">
                                             <p>{entry.email}</p>
                                             <p className="text-muted-foreground">
-                                                Expires {new Date(entry.expires_at).toLocaleDateString()}
+                                                {t('Expires {date}', { date: formatDate(entry.expires_at) })}
                                             </p>
                                         </div>
                                         <Button
@@ -307,7 +311,7 @@ export default function OrganizationSettings({
                                                 setPending({ kind: 'revoke', id: entry.id, label: entry.email })
                                             }
                                         >
-                                            Revoke
+                                            {t('Revoke')}
                                         </Button>
                                     </li>
                                 ))}
@@ -326,24 +330,24 @@ export default function OrganizationSettings({
                     <DialogHeader>
                         <DialogTitle>
                             {pending?.kind === 'transfer'
-                                ? 'Transfer ownership'
+                                ? t('Transfer ownership')
                                 : pending?.kind === 'remove'
-                                  ? 'Remove member'
-                                  : 'Revoke invitation'}
+                                  ? t('Remove member')
+                                  : t('Revoke invitation')}
                         </DialogTitle>
                         <DialogDescription>
                             {pending?.kind === 'transfer'
-                                ? 'The new owner takes control of organization settings and membership.'
-                                : 'This action revokes workspace access.'}{' '}
+                                ? t('The new owner takes control of organization settings and membership.')
+                                : t('This action revokes workspace access.')}{' '}
                             {pending?.label}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button type="button" variant="outline" disabled={processing} onClick={() => setPending(null)}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button type="button" variant="destructive" disabled={processing} onClick={confirm}>
-                            Confirm
+                            {t('Confirm')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

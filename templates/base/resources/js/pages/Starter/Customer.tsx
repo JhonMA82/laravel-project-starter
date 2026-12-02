@@ -17,15 +17,17 @@ import { optionLabel } from '@/components/resources/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 type Contact = { id: number; name: string; email: string };
 
 function ContactEditor({ path, contact, finish }: { path: string; contact?: Contact; finish: () => void }) {
+    const { t } = useI18n();
     const form = useForm({ name: contact?.name ?? '', email: contact?.email ?? '' });
     return (
         <ResourceForm
             processing={form.processing}
-            submit={contact ? 'Save contact' : 'Add contact'}
+            submit={contact ? t('Save contact') : t('Add contact')}
             onSubmit={(event) => {
                 event.preventDefault();
                 const options = {
@@ -39,7 +41,7 @@ function ContactEditor({ path, contact, finish }: { path: string; contact?: Cont
                 else form.post(path, options);
             }}
         >
-            <FormField id="contact-name" label="Contact name" error={form.errors.name}>
+            <FormField id="contact-name" label={t('Contact name')} error={form.errors.name}>
                 <Input
                     id="contact-name"
                     value={form.data.name}
@@ -47,7 +49,7 @@ function ContactEditor({ path, contact, finish }: { path: string; contact?: Cont
                     onChange={(event) => form.setData('name', event.target.value)}
                 />
             </FormField>
-            <FormField id="contact-email" label="Contact email" error={form.errors.email}>
+            <FormField id="contact-email" label={t('Contact email')} error={form.errors.email}>
                 <Input
                     id="contact-email"
                     type="email"
@@ -58,7 +60,7 @@ function ContactEditor({ path, contact, finish }: { path: string; contact?: Cont
             </FormField>
             {contact && (
                 <Button type="button" variant="outline" onClick={finish}>
-                    Cancel
+                    {t('Cancel')}
                 </Button>
             )}
         </ResourceForm>
@@ -84,13 +86,14 @@ export default function Customer({
     can_remove_file: boolean;
     can_delete: boolean;
 }) {
+    const { t } = useI18n();
     const [editing, setEditing] = useState<Contact>();
     const [deleting, setDeleting] = useState<string>();
     const path = `/customers/${customer.id}`;
     return (
         <AppShell
             title={customer.name}
-            breadcrumbs={[{ label: 'Customers', href: '/customers' }, { label: customer.name }]}
+            breadcrumbs={[{ label: t('Customers'), href: '/customers' }, { label: customer.name }]}
         >
             <PageContainer>
                 <PageHeader
@@ -98,16 +101,16 @@ export default function Customer({
                     actions={
                         <>
                             <Button asChild variant="outline">
-                                <Link href="/customers">Back to list</Link>
+                                <Link href="/customers">{t('Back to list')}</Link>
                             </Button>
                             {can_update && (
                                 <Button asChild>
-                                    <Link href={`${path}/edit`}>Edit</Link>
+                                    <Link href={`${path}/edit`}>{t('Edit')}</Link>
                                 </Button>
                             )}
                             {can_delete && (
                                 <Button variant="destructive" onClick={() => setDeleting(path)}>
-                                    Delete
+                                    {t('Delete')}
                                 </Button>
                             )}
                         </>
@@ -115,34 +118,34 @@ export default function Customer({
                 />
                 <ResourceDetail
                     values={[
-                        { label: 'Email', value: customer.email },
-                        { label: 'Status', value: optionLabel(customer.status) },
+                        { label: t('Email'), value: customer.email },
+                        { label: t('Status'), value: optionLabel(customer.status) },
                     ]}
                 />
-                <FormSection title="Contacts">
+                <FormSection title={t('Contacts')}>
                     <DataTable
                         rows={contacts}
                         getId={(row) => String(row.id)}
-                        empty="No contacts"
+                        empty={t('No contacts')}
                         columns={[
-                            { key: 'name', name: 'Name', render: (row) => row.name },
-                            { key: 'email', name: 'Email', render: (row) => row.email },
+                            { key: 'name', name: t('Name'), render: (row) => row.name },
+                            { key: 'email', name: t('Email'), render: (row) => row.email },
                             ...(can_update
                                 ? [
                                       {
                                           key: 'actions',
-                                          name: 'Actions',
+                                          name: t('Actions'),
                                           render: (row: Contact) => (
                                               <div className="flex flex-wrap gap-2">
                                                   <Button size="sm" variant="outline" onClick={() => setEditing(row)}>
-                                                      Edit contact
+                                                      {t('Edit contact')}
                                                   </Button>
                                                   <Button
                                                       size="sm"
                                                       variant="ghost"
                                                       onClick={() => setDeleting(`${path}/contacts/${row.id}`)}
                                                   >
-                                                      Remove contact
+                                                      {t('Remove contact')}
                                                   </Button>
                                               </div>
                                           ),
@@ -161,12 +164,12 @@ export default function Customer({
                     )}
                 </FormSection>
                 {(files.length > 0 || can_attach) && (
-                    <FormSection title="Documents">
+                    <FormSection title={t('Documents')}>
                         <DocumentTable rows={files} path={`${path}/documents`} editable={can_remove_file} />
                         {can_attach && <UploadDocument path={`${path}/documents`} />}
                     </FormSection>
                 )}
-                <SectionHeader title="Activity" />
+                <SectionHeader title={t('Activity')} />
                 <ActivityTimeline
                     items={history.map(({ action, occurred_at }) => ({
                         action,
@@ -179,7 +182,7 @@ export default function Customer({
                     setOpen={(open) => {
                         if (!open) setDeleting(undefined);
                     }}
-                    title="Delete this record?"
+                    title={t('Delete this record?')}
                     onConfirm={() => {
                         if (deleting) router.delete(deleting, { preserveScroll: true });
                     }}

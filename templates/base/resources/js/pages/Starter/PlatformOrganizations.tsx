@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 interface Organization {
     id: number;
@@ -27,6 +28,7 @@ interface Props {
 }
 
 function OrganizationSubscription({ organization }: { organization: Organization }) {
+    const { t } = useI18n();
     const form = useForm({
         plan_key: organization.plan_key,
         subscription_state: organization.subscription_state,
@@ -44,22 +46,22 @@ function OrganizationSubscription({ organization }: { organization: Organization
             <CardHeader>
                 <CardTitle className="flex flex-wrap items-center gap-2">
                     {organization.name}
-                    {organization.suspended && <Badge variant="destructive">Suspended</Badge>}
+                    {organization.suspended && <Badge variant="destructive">{t('Suspended')}</Badge>}
                 </CardTitle>
                 <CardDescription>{organization.slug}</CardDescription>
             </CardHeader>
             <CardContent>
                 <form onSubmit={save} className="grid gap-3 md:grid-cols-2">
                     <label className="grid gap-2 font-medium">
-                        Plan
+                        {t('Plan')}
                         <select
                             className="h-8 rounded-lg border bg-background px-2 font-normal"
                             value={form.data.plan_key}
                             onChange={(event) => form.setData('plan_key', event.target.value)}
                         >
-                            <option value="starter">Starter</option>
-                            <option value="growth">Growth</option>
-                            <option value="enterprise">Enterprise</option>
+                            <option value="starter">{t('Starter')}</option>
+                            <option value="growth">{t('Growth')}</option>
+                            <option value="enterprise">{t('Enterprise')}</option>
                         </select>
                         {form.errors.plan_key && (
                             <span role="alert" className="text-destructive">
@@ -68,15 +70,15 @@ function OrganizationSubscription({ organization }: { organization: Organization
                         )}
                     </label>
                     <label className="grid gap-2 font-medium">
-                        Subscription state
+                        {t('Subscription state')}
                         <select
                             className="h-8 rounded-lg border bg-background px-2 font-normal"
                             value={form.data.subscription_state}
                             onChange={(event) => form.setData('subscription_state', event.target.value)}
                         >
-                            <option value="active">Active</option>
-                            <option value="trial">Trial</option>
-                            <option value="paused">Paused</option>
+                            <option value="active">{t('Active')}</option>
+                            <option value="trial">{t('Trial')}</option>
+                            <option value="paused">{t('Paused')}</option>
                         </select>
                         {form.errors.subscription_state && (
                             <span role="alert" className="text-destructive">
@@ -85,7 +87,7 @@ function OrganizationSubscription({ organization }: { organization: Organization
                         )}
                     </label>
                     <label className="grid gap-2 font-medium">
-                        End of subscription period
+                        {t('End of subscription period')}
                         <Input
                             value={form.data.period_ends_at}
                             placeholder="2027-01-01T00:00:00Z"
@@ -104,13 +106,13 @@ function OrganizationSubscription({ organization }: { organization: Organization
                             checked={form.data.suspended}
                             onChange={(event) => form.setData('suspended', event.target.checked)}
                         />
-                        Suspend access
+                        {t('Suspend access')}
                     </label>
                     <div className="flex items-center gap-2">
                         <Button type="submit" disabled={form.processing}>
-                            Save subscription
+                            {t('Save subscription')}
                         </Button>
-                        {form.recentlySuccessful && <p role="status">Saved.</p>}
+                        {form.recentlySuccessful && <p role="status">{t('Saved.')}</p>}
                     </div>
                 </form>
             </CardContent>
@@ -119,6 +121,7 @@ function OrganizationSubscription({ organization }: { organization: Organization
 }
 
 export default function PlatformOrganizations({ organizations, total, page, per_page, q }: Props) {
+    const { t } = useI18n();
     const [search, setSearch] = useState(q ?? '');
     const lastPage = Math.max(1, Math.ceil(total / per_page));
 
@@ -133,12 +136,12 @@ export default function PlatformOrganizations({ organizations, total, page, per_
     }
 
     return (
-        <AppShell title="Platform organizations">
-            <Head title="Platform organizations" />
+        <AppShell title={t('Platform organizations')}>
+            <Head title={t('Platform organizations')} />
             <div className="grid gap-4">
                 <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
                     <div className="grid flex-1 gap-1">
-                        <Label htmlFor="platform-organization-search">Search organizations</Label>
+                        <Label htmlFor="platform-organization-search">{t('Search organizations')}</Label>
                         <Input
                             id="platform-organization-search"
                             type="search"
@@ -148,25 +151,25 @@ export default function PlatformOrganizations({ organizations, total, page, per_
                         />
                     </div>
                     <Button type="submit" variant="outline">
-                        Search
+                        {t('Search')}
                     </Button>
                 </form>
-                {organizations.length === 0 && <p className="text-muted-foreground">No organizations found.</p>}
+                {organizations.length === 0 && <p className="text-muted-foreground">{t('No organizations found.')}</p>}
                 {organizations.map((organization) => (
                     <OrganizationSubscription key={organization.id} organization={organization} />
                 ))}
-                <nav aria-label="Organizations pagination" className="flex items-center justify-end gap-2">
+                <nav aria-label={t('Organizations pagination')} className="flex items-center justify-end gap-2">
                     <span className="text-muted-foreground text-sm">
-                        Page {page} of {lastPage}
+                        {t('Page {page} of {lastPage}', { page, lastPage })}
                     </span>
                     {page > 1 && (
                         <Button asChild variant="outline">
-                            <Link href={pageUrl(page - 1)}>Previous</Link>
+                            <Link href={pageUrl(page - 1)}>{t('Previous')}</Link>
                         </Button>
                     )}
                     {page < lastPage && (
                         <Button asChild variant="outline">
-                            <Link href={pageUrl(page + 1)}>Next</Link>
+                            <Link href={pageUrl(page + 1)}>{t('Next')}</Link>
                         </Button>
                     )}
                 </nav>

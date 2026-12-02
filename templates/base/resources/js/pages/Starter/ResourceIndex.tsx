@@ -18,6 +18,7 @@ import { display, optionLabel, type PageInfo, type Resource, type Row } from '@/
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 export default function ResourceIndex({
     resource,
@@ -30,6 +31,7 @@ export default function ResourceIndex({
     filters: Record<string, string>;
     pagination: PageInfo;
 }) {
+    const { t, formatNumber } = useI18n();
     const [search, setSearch] = useState(filters.q ?? '');
     const [selection, setSelection] = useState<string[]>([]);
     const [hidden, setHidden] = useState<string[]>([]);
@@ -47,7 +49,7 @@ export default function ResourceIndex({
         .filter((field) => !hidden.includes(field.name))
         .map((field) => ({
             key: field.name,
-            name: field.label,
+            name: t(field.label),
             sortable: field.sortable,
             render: (row: Row) => {
                 const text = display(row[field.name]);
@@ -62,7 +64,9 @@ export default function ResourceIndex({
                     );
                 if (field.kind === 'enum' && row[field.name] != null) {
                     return (
-                        <StatusBadge tone={text === 'active' ? 'success' : 'neutral'}>{optionLabel(text)}</StatusBadge>
+                        <StatusBadge tone={text === 'active' ? 'success' : 'neutral'}>
+                            {t(optionLabel(text))}
+                        </StatusBadge>
                     );
                 }
                 return (
@@ -74,15 +78,15 @@ export default function ResourceIndex({
         }));
     const query = new URLSearchParams(Object.entries(filters).filter(([key]) => key !== 'page')).toString();
     return (
-        <AppShell title={resource.label}>
+        <AppShell title={t(resource.label)}>
             <PageContainer>
                 <PageHeader
-                    title={resource.label}
-                    description={`${pagination.total} records`}
+                    title={t(resource.label)}
+                    description={t('{count} records', { count: formatNumber(pagination.total) })}
                     actions={
                         resource.can_create && (
                             <Button asChild>
-                                <Link href={`${resource.path}/create`}>Create record</Link>
+                                <Link href={`${resource.path}/create`}>{t('Create record')}</Link>
                             </Button>
                         )
                     }
@@ -102,7 +106,7 @@ export default function ResourceIndex({
                         }}
                     >
                         <SearchInput
-                            label={`Search ${resource.label.toLowerCase()}`}
+                            label={t('Search {label}', { label: t(resource.label) })}
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                         />
@@ -111,26 +115,26 @@ export default function ResourceIndex({
                             return (
                                 <Input
                                     key={key}
-                                    aria-label={`Filter by ${field.label}`}
-                                    placeholder={field.label}
+                                    aria-label={t('Filter by {label}', { label: t(field.label) })}
+                                    placeholder={t(field.label)}
                                     value={formFilters[key] ?? ''}
                                     onChange={(event) => setFormFilters({ ...formFilters, [key]: event.target.value })}
                                 />
                             );
                         })}
                         <Button type="submit" variant="outline">
-                            Search
+                            {t('Search')}
                         </Button>
                     </form>
                     <DataTableFilters
                         filters={structuredFilters.map((field) => ({
                             key: `filter_${field.name}`,
-                            label: field.label,
+                            label: t(field.label),
                             options:
                                 field.kind === 'boolean'
                                     ? [
-                                          { label: 'Yes', value: 'true' },
-                                          { label: 'No', value: 'false' },
+                                          { label: t('Yes'), value: 'true' },
+                                          { label: t('No'), value: 'false' },
                                       ]
                                     : field.options.map((value) => ({ label: optionLabel(value), value })),
                         }))}
@@ -138,7 +142,7 @@ export default function ResourceIndex({
                         onChange={(key, value) => update({ [key]: value })}
                     />
                     <DataTableColumnVisibility
-                        columns={resource.fields.map((field) => ({ label: field.label, value: field.name }))}
+                        columns={resource.fields.map((field) => ({ label: t(field.label), value: field.name }))}
                         hidden={hidden}
                         onChange={setHidden}
                     />
@@ -146,7 +150,7 @@ export default function ResourceIndex({
                 </DataTableToolbar>
                 <DataTableBulkActions count={selection.length}>
                     <Button variant="destructive" onClick={() => setConfirming(true)}>
-                        Delete selected
+                        {t('Delete selected')}
                     </Button>
                 </DataTableBulkActions>
                 <DataTable
@@ -155,11 +159,11 @@ export default function ResourceIndex({
                         ...columns,
                         {
                             key: 'details',
-                            name: 'Actions',
+                            name: t('Actions'),
                             sortable: false,
                             render: (row) => (
                                 <Button asChild size="sm" variant="ghost">
-                                    <Link href={`${resource.path}/${row.id}`}>View</Link>
+                                    <Link href={`${resource.path}/${row.id}`}>{t('View')}</Link>
                                 </Button>
                             ),
                         },
@@ -182,8 +186,8 @@ export default function ResourceIndex({
                 <ConfirmDialog
                     open={confirming}
                     setOpen={setConfirming}
-                    title="Delete selected records?"
-                    description="The selected records will be deleted together."
+                    title={t('Delete selected records?')}
+                    description={t('The selected records will be deleted together.')}
                     onConfirm={() => {
                         router.post(
                             `${resource.path}/bulk-delete`,

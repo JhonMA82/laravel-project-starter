@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 type Approval = { id: string; title: string; status: string };
 type Report = { id: string; resource: string; status: string; row_count: number | null; truncated: boolean };
@@ -29,21 +30,22 @@ export default function Enterprise({
     can_approve: boolean;
     can_export: boolean;
 }) {
+    const { t, formatDate, formatNumber } = useI18n();
     const form = useForm({ title: '' });
     return (
         <AppShell title="Enterprise">
             <PageContainer>
-                <PageHeader title="Enterprise" />
-                <FormSection title="Report approvals">
+                <PageHeader title={t('Enterprise')} />
+                <FormSection title={t('Report approvals')}>
                     <ResourceForm
                         processing={form.processing}
-                        submit="Request approval"
+                        submit={t('Request approval')}
                         onSubmit={(event) => {
                             event.preventDefault();
                             form.post('/enterprise/approvals', { preserveScroll: true, onSuccess: () => form.reset() });
                         }}
                     >
-                        <FormField id="approval-title" label="Approval title" error={form.errors.title}>
+                        <FormField id="approval-title" label={t('Approval title')} error={form.errors.title}>
                             <Input
                                 id="approval-title"
                                 value={form.data.title}
@@ -55,13 +57,17 @@ export default function Enterprise({
                     <DataTable
                         rows={approvals}
                         getId={(row) => row.id}
-                        empty="No approvals"
+                        empty={t('No approvals')}
                         columns={[
-                            { key: 'title', name: 'Request', render: (row) => row.title },
-                            { key: 'status', name: 'Status', render: (row) => <StatusBadge>{row.status}</StatusBadge> },
+                            { key: 'title', name: t('Request'), render: (row) => row.title },
+                            {
+                                key: 'status',
+                                name: t('Status'),
+                                render: (row) => <StatusBadge>{row.status}</StatusBadge>,
+                            },
                             {
                                 key: 'actions',
-                                name: 'Actions',
+                                name: t('Actions'),
                                 render: (row) =>
                                     can_approve &&
                                     row.status === 'waiting' && (
@@ -74,7 +80,7 @@ export default function Enterprise({
                                                     })
                                                 }
                                             >
-                                                Approve
+                                                {t('Approve')}
                                             </Button>
                                             <Button
                                                 size="sm"
@@ -85,7 +91,7 @@ export default function Enterprise({
                                                     })
                                                 }
                                             >
-                                                Reject
+                                                {t('Reject')}
                                             </Button>
                                         </div>
                                     ),
@@ -93,50 +99,55 @@ export default function Enterprise({
                         ]}
                     />
                 </FormSection>
-                <FormSection title="Asynchronous exports">
+                <FormSection title={t('Asynchronous exports')}>
                     {can_export && (
                         <Button variant="outline" onClick={() => router.post('/enterprise/exports')}>
-                            Export documents
+                            {t('Export documents')}
                         </Button>
                     )}
                     <DataTable
                         rows={reports}
                         getId={(row) => row.id}
                         columns={[
-                            { key: 'resource', name: 'Resource', render: (row) => row.resource },
-                            { key: 'status', name: 'Status', render: (row) => <StatusBadge>{row.status}</StatusBadge> },
+                            { key: 'resource', name: t('Resource'), render: (row) => row.resource },
+                            {
+                                key: 'status',
+                                name: t('Status'),
+                                render: (row) => <StatusBadge>{row.status}</StatusBadge>,
+                            },
                             {
                                 key: 'rows',
-                                name: 'Rows',
+                                name: t('Rows'),
                                 render: (row) =>
                                     row.row_count == null
                                         ? '—'
-                                        : `${row.row_count}${row.truncated ? ' (limit reached)' : ''}`,
+                                        : `${formatNumber(row.row_count)}${row.truncated ? ` ${t('(limit reached)')}` : ''}`,
                             },
                             {
                                 key: 'download',
-                                name: 'Download',
+                                name: t('Download'),
                                 render: (row) =>
                                     row.status === 'ready' && (
                                         <Button asChild size="sm" variant="outline">
-                                            <a href={`/enterprise/exports/${row.id}/download`}>Download CSV</a>
+                                            <a href={`/enterprise/exports/${row.id}/download`}>{t('Download CSV')}</a>
                                         </Button>
                                     ),
                             },
                         ]}
                     />
                 </FormSection>
-                <FormSection title="Received webhooks">
+                <FormSection title={t('Received webhooks')}>
                     <DataTable
                         rows={webhooks}
                         getId={(row) => `${row.token_id}/${row.event_id}`}
                         columns={[
-                            { key: 'topic', name: 'Topic', render: (row) => row.topic },
-                            { key: 'event', name: 'Event ID', render: (row) => row.event_id },
+                            { key: 'topic', name: t('Topic'), render: (row) => row.topic },
+                            { key: 'event', name: t('Event ID'), render: (row) => row.event_id },
                             {
                                 key: 'received',
-                                name: 'Received',
-                                render: (row) => new Date(row.received_at).toLocaleString(),
+                                name: t('Received'),
+                                render: (row) =>
+                                    formatDate(row.received_at, { dateStyle: 'medium', timeStyle: 'short' }),
                             },
                         ]}
                     />

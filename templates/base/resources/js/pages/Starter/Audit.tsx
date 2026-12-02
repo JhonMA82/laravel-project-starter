@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppShell from '@/layouts/app-shell';
+import { useI18n } from '@/studio/i18n';
 
 interface Entry {
     id: number;
@@ -45,6 +46,7 @@ function params(filters: Filters) {
 }
 
 export default function Audit({ entries, filters, total, page, per_page, can_export }: Props) {
+    const { t, formatDate, formatNumber } = useI18n();
     const [search, setSearch] = useState(filters.q ?? '');
     const [action, setAction] = useState(filters.action ?? '');
     const [resource, setResource] = useState(filters.resource ?? '');
@@ -65,16 +67,16 @@ export default function Audit({ entries, filters, total, page, per_page, can_exp
 
     return (
         <AppShell title="Audit log">
-            <Head title="Audit log" />
+            <Head title={t('Audit log')} />
             <Card>
                 <CardHeader>
-                    <CardTitle>Activity</CardTitle>
-                    <CardDescription>{new Intl.NumberFormat().format(total)} matching events</CardDescription>
+                    <CardTitle>{t('Activity')}</CardTitle>
+                    <CardDescription>{t('{count} matching events', { count: formatNumber(total) })}</CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-4">
                     <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
                         <div className="grid gap-2">
-                            <Label htmlFor="audit-search">Search events</Label>
+                            <Label htmlFor="audit-search">{t('Search events')}</Label>
                             <Input
                                 id="audit-search"
                                 type="search"
@@ -84,7 +86,7 @@ export default function Audit({ entries, filters, total, page, per_page, can_exp
                             />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="audit-action">Action</Label>
+                            <Label htmlFor="audit-action">{t('Action')}</Label>
                             <Input
                                 id="audit-action"
                                 maxLength={64}
@@ -94,7 +96,7 @@ export default function Audit({ entries, filters, total, page, per_page, can_exp
                             />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="audit-resource">Resource</Label>
+                            <Label htmlFor="audit-resource">{t('Resource')}</Label>
                             <Input
                                 id="audit-resource"
                                 maxLength={64}
@@ -103,7 +105,7 @@ export default function Audit({ entries, filters, total, page, per_page, can_exp
                             />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="audit-actor">Actor ID</Label>
+                            <Label htmlFor="audit-actor">{t('Actor ID')}</Label>
                             <Input
                                 id="audit-actor"
                                 type="number"
@@ -113,48 +115,53 @@ export default function Audit({ entries, filters, total, page, per_page, can_exp
                             />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="audit-result">Result</Label>
+                            <Label htmlFor="audit-result">{t('Result')}</Label>
                             <select
                                 id="audit-result"
                                 className="h-8 rounded-lg border bg-background px-2"
                                 value={outcome}
                                 onChange={(event) => setOutcome(event.target.value)}
                             >
-                                <option value="">All results</option>
-                                <option value="applied">Applied</option>
-                                <option value="denied">Denied</option>
-                                <option value="failed">Failed</option>
+                                <option value="">{t('All results')}</option>
+                                <option value="applied">{t('Applied')}</option>
+                                <option value="denied">{t('Denied')}</option>
+                                <option value="failed">{t('Failed')}</option>
                             </select>
                         </div>
                         <div className="flex flex-wrap gap-2 sm:col-span-1 xl:col-span-3 xl:justify-end">
-                            <Button type="submit">Apply filters</Button>
+                            <Button type="submit">{t('Apply filters')}</Button>
                             {can_export && (
                                 <Button asChild variant="outline">
-                                    <a href={'/audit/export?' + params(filters).toString()}>Export CSV</a>
+                                    <a href={'/audit/export?' + params(filters).toString()}>{t('Export CSV')}</a>
                                 </Button>
                             )}
                         </div>
                     </form>
                     {entries.length === 0 ? (
                         <p className="rounded-lg border border-dashed px-4 py-8 text-center text-muted-foreground">
-                            No events match your filters.
+                            {t('No events match your filters.')}
                         </p>
                     ) : (
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Actor</TableHead>
-                                    <TableHead>Action</TableHead>
-                                    <TableHead>Resource</TableHead>
-                                    <TableHead>Result</TableHead>
-                                    <TableHead>Details</TableHead>
+                                    <TableHead>{t('Date')}</TableHead>
+                                    <TableHead>{t('Actor')}</TableHead>
+                                    <TableHead>{t('Action')}</TableHead>
+                                    <TableHead>{t('Resource')}</TableHead>
+                                    <TableHead>{t('Result')}</TableHead>
+                                    <TableHead>{t('Details')}</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {entries.map((entry) => (
                                     <TableRow key={entry.id}>
-                                        <TableCell>{new Date(entry.occurred_at).toLocaleString()}</TableCell>
+                                        <TableCell>
+                                            {formatDate(entry.occurred_at, {
+                                                dateStyle: 'medium',
+                                                timeStyle: 'short',
+                                            })}
+                                        </TableCell>
                                         <TableCell>#{entry.actor_id}</TableCell>
                                         <TableCell>{entry.action}</TableCell>
                                         <TableCell>
@@ -165,7 +172,7 @@ export default function Audit({ entries, filters, total, page, per_page, can_exp
                                         </TableCell>
                                         <TableCell>
                                             <details className="min-w-40">
-                                                <summary className="cursor-pointer">View event</summary>
+                                                <summary className="cursor-pointer">{t('View event')}</summary>
                                                 <p className="my-2 break-all font-mono text-xs">
                                                     {entry.correlation_id}
                                                 </p>
@@ -179,18 +186,21 @@ export default function Audit({ entries, filters, total, page, per_page, can_exp
                             </TableBody>
                         </Table>
                     )}
-                    <nav aria-label="Audit pagination" className="flex items-center justify-end gap-2">
+                    <nav aria-label={t('Audit pagination')} className="flex items-center justify-end gap-2">
                         <span className="text-muted-foreground">
-                            Page {page} of {lastPage}
+                            {t('Page {page} of {count}', {
+                                page: formatNumber(page),
+                                count: formatNumber(lastPage),
+                            })}
                         </span>
                         {page > 1 && (
                             <Button asChild variant="outline">
-                                <Link href={pageUrl(page - 1)}>Previous</Link>
+                                <Link href={pageUrl(page - 1)}>{t('Previous')}</Link>
                             </Button>
                         )}
                         {page < lastPage && (
                             <Button asChild variant="outline">
-                                <Link href={pageUrl(page + 1)}>Next</Link>
+                                <Link href={pageUrl(page + 1)}>{t('Next')}</Link>
                             </Button>
                         )}
                     </nav>
