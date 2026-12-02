@@ -68,6 +68,12 @@ jobs:
             - run: cargo audit --file templates/base/Cargo.lock
             - run: npm audit --prefix templates/base
             - run: npm audit --prefix profiles/examples
+    language-guard:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - name: Reject Laravel PHP artifacts
+              run: bash tools/check_no_php.sh
     upstream:
         runs-on: ubuntu-latest
         steps:
