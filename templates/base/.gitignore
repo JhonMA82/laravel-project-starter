@@ -21,4 +21,4 @@
 /playwright-report/
 
 # Test and local SQLite databases
-/database/*.sqlite*
+/testing-*.sqlite*
