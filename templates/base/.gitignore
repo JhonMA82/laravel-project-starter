@@ -19,3 +19,6 @@
 .env.testing
 /test-results/
 /playwright-report/
+
+# Test and local SQLite databases
+/database/*.sqlite*

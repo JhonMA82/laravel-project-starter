@@ -7,7 +7,10 @@ pub fn create() -> Application {
 }
 
 pub fn configure() -> ApplicationBuilder {
-    let testing_db = std::env::var("STARTER_TEST_DATABASE_URL").unwrap_or_else(|_| "sqlite::memory:".to_owned());
+    // SQLx 0.9 cannot build an in-memory SQLite URL on Windows (`InvalidPort`).
+    // A per-process database file is portable and keeps test runs isolated.
+    let testing_db = std::env::var("STARTER_TEST_DATABASE_URL")
+        .unwrap_or_else(|_| format!("sqlite://database/testing-{}.sqlite?mode=rwc", std::process::id()));
     let driver = if testing_db.starts_with("sqlite:") {
         "sqlite"
     } else {
