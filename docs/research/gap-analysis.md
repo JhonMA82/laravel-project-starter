@@ -28,7 +28,7 @@ La clasificación describe el origen de cada capacidad. El cierre de una brecha 
 | Clean | esqueleto oficial 0.2.0 | esqueleto oficial 0.1.4 | Implementado |
 | Studio Admin Admin | cuenta, usuarios, roles, auditoría, documentos, notificaciones, preferencias, tokens | completo | Go verificado; Rust verificado |
 | Studio Admin SaaS | organizaciones/membresías/invitaciones + scoping | completo | Go verificado en SQLite con pruebas negativas |
-| Studio Admin Enterprise | sin aprobaciones/exports/webhooks | completo | Go pendiente; la CLI lo rechaza |
+| Studio Admin Enterprise | aprobaciones, export CSV por job, webhooks entrantes y salientes firmados | completo | Go verificado en SQLite; reintentos vía cola |
 | Generadores nativos | no implementados | generador Python existente | Go pendiente; Rust conserva su herramienta |
 | Spatie Permission | paquete v0.1.3 compatible con Go 0.2.0 | paquete v0.1.3 con rango compatible | No adoptado en este release; ver auditoría |
 | Spatie Activitylog/Media Library/Query Builder | paquetes declaran Go 0.1.0 | rangos compatibles | No adoptado; requiere prueba de compilación |

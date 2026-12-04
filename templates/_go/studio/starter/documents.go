@@ -109,12 +109,14 @@ func StoreDocument(r *web.Request) *web.Response {
 	if TenancyEnabled() && TenantID(r) == 0 {
 		return web.Abort(403)
 	}
-	if err := db.Table("starter_documents").Insert(r, db.Values{
+	documentID, err := db.Table("starter_documents").InsertGetID(r, db.Values{
 		"user_id": user.ID, "organization_id": TenantID(r), "name": name, "path": path,
 		"mime": mime, "size": form.File.Size, "created_at": time.Now().UTC(),
-	}); err != nil {
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
+	_ = DispatchWebhook(r, TenantID(r), "document.uploaded", map[string]any{"document_id": documentID, "name": name})
 	_ = Audit(r, user.ID, "document.upload", "document", 0, "success", `{"name":"`+name+`"}`)
 	Flash(r, "Document uploaded.")
 	return web.Back()

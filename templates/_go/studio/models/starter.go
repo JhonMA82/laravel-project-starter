@@ -65,14 +65,16 @@ type Document struct {
 
 // APIToken is a hashed personal access token or webhook signing key.
 type APIToken struct {
-	ID        string     `json:"id"`
-	UserID    int64      `json:"user_id"`
-	Label     string     `json:"label"`
-	Purpose   string     `json:"purpose"`
-	TokenHash string     `json:"-"`
-	ExpiresAt time.Time  `json:"expires_at"`
-	RevokedAt *time.Time `json:"revoked_at"`
-	CreatedAt time.Time  `json:"created_at"`
+	ID             string     `json:"id"`
+	UserID         int64      `json:"user_id"`
+	OrganizationID int64      `json:"organization_id"`
+	Label          string     `json:"label"`
+	Purpose        string     `json:"purpose"`
+	TokenHash      string     `json:"-"`
+	SigningSecret  string     `json:"-"`
+	ExpiresAt      time.Time  `json:"expires_at"`
+	RevokedAt      *time.Time `json:"revoked_at"`
+	CreatedAt      time.Time  `json:"created_at"`
 }
 
 // Preference stores per-user appearance and email settings.

@@ -22,7 +22,7 @@ var AllowedPermissions = []string{
 	"users.read", "users.manage", "roles.manage", "audit.read",
 	"documents.read", "documents.manage", "notifications.read",
 	"api-tokens.manage", "platform.organizations.manage",
-	"enterprise.read", "enterprise.manage",
+	"enterprise.read", "enterprise.approve", "enterprise.export", "enterprise.manage",
 }
 
 func validPermission(value string) bool {

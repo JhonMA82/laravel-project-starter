@@ -154,9 +154,15 @@ func EffectivePermissions(ctx context.Context, userID int64) ([]string, error) {
 		return permissions, nil
 	}
 	extra := []string{"organizations.read", "documents.read", "notifications.read", "organization.member"}
+	if Capabilities()["approvals"] {
+		extra = append(extra, "enterprise.read")
+	}
 	switch role {
 	case "owner", "admin":
-		extra = append(extra, "organization.manage", "documents.manage", "audit.read", "roles.manage")
+		extra = append(extra, "organization.manage", "documents.manage", "audit.read", "roles.manage", "api-tokens.manage")
+		if Capabilities()["approvals"] {
+			extra = append(extra, "enterprise.approve", "enterprise.export", "enterprise.manage")
+		}
 	}
 	seen := map[string]bool{}
 	out := make([]string, 0, len(permissions)+len(extra))

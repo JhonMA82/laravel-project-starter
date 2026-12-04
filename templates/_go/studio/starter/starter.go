@@ -162,6 +162,9 @@ func navigation(permissions []string) []map[string]string {
 	if has("api-tokens.manage") {
 		items = append(items, map[string]string{"label": "API tokens", "href": "/settings/api-tokens", "icon": "settings"})
 	}
+	if has("enterprise.read") {
+		items = append(items, map[string]string{"label": "Enterprise", "href": "/enterprise", "icon": "settings"})
+	}
 	items = append(items,
 		map[string]string{"label": "Notifications", "href": "/notifications", "icon": "notifications"},
 		map[string]string{"label": "Account", "href": "/settings/account", "icon": "settings"},

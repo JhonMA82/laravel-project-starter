@@ -81,7 +81,7 @@ func TestNewDryRunJSON(t *testing.T) {
 }
 
 func TestNewRefusesUnsupportedCombination(t *testing.T) {
-	_, err := run(t, "new", "Demo", "--backend", "go", "--template", "studio-admin", "--profile", "enterprise", "--database", "sqlite", "--yes", "--json")
+	_, err := run(t, "new", "Demo", "--backend", "go", "--template", "clean", "--profile", "admin", "--database", "sqlite", "--yes", "--json")
 	if err == nil {
 		t.Fatal("expected the in-progress combination to fail")
 	}

@@ -50,6 +50,7 @@ Read the relevant skill before changing an area:
 - `studio-admin-data` — lists, forms, pagination, authorization, audit.
 - `studio-admin-testing` — tests and verification.
 - `studio-admin-tenancy` — active tenant, organization scoping, invitations.
+- `studio-admin-enterprise` — approvals, exports and signed inbound webhooks.
 - `writing-laravel-go-apps`, `testing-laravel-go-apps`, `validation-and-input`, `database-and-models`, `inertia-frontend`, `queues-and-workflows` — official Laravel Go patterns.
 
 ## Do not

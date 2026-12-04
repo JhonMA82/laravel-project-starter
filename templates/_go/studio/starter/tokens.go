@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -59,14 +60,24 @@ func IssueToken(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	credential := base64.RawURLEncoding.EncodeToString(raw)
+	secret := ""
+	if form.Purpose == "webhook" {
+		encrypted, err := crypt.EncryptString(r, credential)
+		if err != nil {
+			return web.Fail(err)
+		}
+		secret = encrypted
+	}
 	token := models.APIToken{
-		ID: newID(), UserID: user.ID, Label: form.Label, Purpose: form.Purpose,
-		TokenHash: hashToken(credential), ExpiresAt: time.Now().UTC().AddDate(0, 6, 0),
+		ID: newID(), UserID: user.ID, OrganizationID: TenantID(r), Label: form.Label,
+		Purpose: form.Purpose, TokenHash: hashToken(credential), SigningSecret: secret,
+		ExpiresAt: time.Now().UTC().AddDate(0, 6, 0),
 	}
 	if err := db.Table("starter_api_tokens").Insert(r, db.Values{
-		"id": token.ID, "user_id": token.UserID, "label": token.Label,
-		"purpose": token.Purpose, "token_hash": token.TokenHash,
-		"expires_at": token.ExpiresAt, "created_at": time.Now().UTC(),
+		"id": token.ID, "user_id": token.UserID, "organization_id": token.OrganizationID,
+		"label": token.Label, "purpose": token.Purpose, "token_hash": token.TokenHash,
+		"signing_secret": token.SigningSecret, "expires_at": token.ExpiresAt,
+		"created_at": time.Now().UTC(),
 	}); err != nil {
 		return web.Fail(err)
 	}

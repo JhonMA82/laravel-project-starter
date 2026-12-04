@@ -67,6 +67,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/documents/{document}/download", starter.DownloadDocument)
 		route.Delete("/documents/{document}", starter.DeleteDocument)
 
+		route.Get("/enterprise", starter.ShowEnterprise)
+		route.Post("/enterprise/approvals", starter.RequestApproval)
+		route.Post("/enterprise/approvals/{approval}/decision", starter.DecideApproval)
+		route.Post("/enterprise/exports", starter.RequestDocumentsExport)
+		route.Get("/enterprise/exports/{export}/download", starter.DownloadExport)
+		route.Post("/enterprise/webhooks", starter.RegisterWebhook)
+		route.Delete("/enterprise/webhooks/{endpoint}", starter.DeleteWebhook)
+
 		route.Get("/settings/api-tokens", starter.ShowTokens)
 		route.Post("/settings/api-tokens", starter.IssueToken)
 		route.Delete("/settings/api-tokens/{token}", starter.RevokeToken)

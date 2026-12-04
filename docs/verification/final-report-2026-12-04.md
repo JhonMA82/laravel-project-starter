@@ -101,6 +101,21 @@ Result: passed. Additional evidence:
 - `/platform/organizations` 200 for a platform administrator; a non-member cannot open another organization's settings (404).
 - The Admin profile keeps the organization routes at 404 and skips the tenancy tests.
 
+### Go Studio Enterprise
+
+```sh
+lps new demo --backend go --template studio-admin --profile enterprise --database sqlite --yes
+lps setup --target .
+lps verify --target .
+```
+
+Result: passed. Additional evidence:
+
+- `go test ./tests/...` covers approval request/decision, member denial, queued CSV export, valid/replayed/bad inbound webhook signatures, outgoing webhook signing/tenant scoping and endpoint registration.
+- HTTP/API: `/enterprise` 200; `POST /enterprise/approvals`; decision by an approver; `POST /enterprise/exports` produces a `ready` CSV; `GET /enterprise/exports/{id}/download` returns `documents-<id>.csv`; `POST /api/v1/webhooks/{token}` returns 202 once, 409 on replay and 401 on a bad signature.
+- The export runs through `jobs.ExportDocuments`; in tests the sync queue completes it, in production the worker does.
+- The Admin and SaaS profiles return 404 for `/enterprise` and hide its navigation item.
+
 ### Rust clean
 
 ```sh
@@ -146,7 +161,7 @@ A generated application was created outside the starter repository, dependencies
 
 ## Not supported in this release
 
-- **Go Enterprise**: the Go template implements Admin and SaaS, not enterprise approvals/exports/webhooks. The catalog refuses `go + studio-admin + enterprise` (or requires `--allow-unverified`) and the README says so. This is a scope gap, not a silent mock.
+- **Outgoing webhook retry timing**: the job retries with queue backoff; the test suite proves signing and delivery with a local receiver, not a multi-hour retry schedule.
 - **Go resource/module/dashboard generators**: not implemented. The Rust template keeps its Python generator; the brief's native-generator requirement is only partially met.
 - **Spatie package adoption**: audited, not adopted. Permission Go/Rust are compatible and are the first candidates; the existing RBAC/audit/documents are the verified path. See `docs/research/spatie-package-audit.md`.
 - **Database-per-tenant, billing, SSO, RAG, MCP**: out of scope.
@@ -155,7 +170,7 @@ A generated application was created outside the starter repository, dependencies
 
 1. **Laravel Go beta API drift.** The code uses the installed v0.2.0 module; a future 0.3 can break it. Mitigation: pinned version, compatibility matrix, `lps update` only reports.
 2. **Rust 0.1.4 vs 0.2.0.** The official skeleton is newer. Mitigation: pinned lock, `cargo test` evidence, explicit limitation and upgrade skill.
-3. **Go Enterprise gap.** A user expecting the full profile matrix on Go will hit a refusal. Mitigation: catalog and README state it; the next work item is enterprise capabilities.
+3. **Outgoing webhook retry schedule.** The code uses `queue.Release` with exponential backoff and a five-attempt cap; only the first attempt is exercised in the sync test queue.
 4. **Spatie gap.** The brief prioritizes Spatie; the release keeps verified custom modules. Mitigation: audit and adoption plan; do not claim Spatie integration.
 5. **Visual verification.** No browser run in this final pass; the shell may still have visual regressions. Mitigation: run Playwright/Chromium before a release.
 6. **Cross-platform.** Linux amd64 is the only executed environment. CI is configured, but a green CI run is future evidence.
@@ -172,13 +187,12 @@ A generated application was created outside the starter repository, dependencies
 
 ## Next steps (in order)
 
-1. Implement Go enterprise capabilities (approvals, exports, signed webhooks) or explicitly keep them Rust-only in the catalog and docs.
-3. Adopt Spatie Permission on the backend(s) that pass a dedicated migration and negative tests; remove the duplicate custom RBAC only then.
-4. Add native Go resource/module/dashboard generators; keep the Rust generator or port it.
-5. Run PostgreSQL/MySQL on a CI service and record the rows.
-6. Run Playwright/Chromium for light/dark desktop/mobile screenshots and commit the captures.
-7. Run the CI matrix on Linux, macOS and Windows before claiming platform support.
+1. Adopt Spatie Permission on the backend(s) that pass a dedicated migration and negative tests; remove the duplicate custom RBAC only then.
+3. Add native Go resource/module/dashboard generators; keep the Rust generator or port it.
+4. Run PostgreSQL/MySQL on a CI service and record the rows.
+5. Run Playwright/Chromium for light/dark desktop/mobile screenshots and commit the captures.
+6. Run the CI matrix on Linux, macOS and Windows before claiming platform support.
 
 ## Final state
 
-The repository is a working v0.1 universal creator with verified Go Studio Admin and Go SaaS (including negative tenant isolation), verified Rust Studio Admin/SaaS/Enterprise, clean skeletons for both backends, honest compatibility rules and evidence. It is not a complete implementation of every item in the original commission; the gaps above are the difference, and none of them is presented as done.
+The repository is a working v0.1 universal creator with verified Go Studio Admin, Go SaaS (negative tenant isolation) and Go Enterprise (approvals, exports, signed inbound/outgoing webhooks), verified Rust Studio Admin/SaaS/Enterprise, clean skeletons for both backends, honest compatibility rules and evidence. It is not a complete implementation of every item in the original commission; the gaps above are the difference, and none of them is presented as done.

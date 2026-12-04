@@ -25,6 +25,9 @@ func EnsureAdmin(ctx context.Context, name, email, password string) error {
 		return err
 	}
 	adminPermissions := []string{"users.read", "users.manage", "roles.manage", "audit.read", "documents.read", "documents.manage", "notifications.read", "api-tokens.manage"}
+	if Capabilities()["approvals"] {
+		adminPermissions = append(adminPermissions, "enterprise.read", "enterprise.approve", "enterprise.export")
+	}
 	adminRole, err := ensureRole(ctx, "admin", false, adminPermissions)
 	if err != nil {
 		return err

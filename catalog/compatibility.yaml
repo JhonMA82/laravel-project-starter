@@ -75,6 +75,12 @@ combinations:
   - backend: laravel-go
     template: studio-admin
     profiles: [enterprise]
-    databases: [sqlite, postgres]
-    status: in-progress
-    evidence: Go enterprise approvals/exports/webhooks are not implemented; the CLI refuses the combination.
+    databases: [sqlite]
+    status: verified
+    evidence: Approvals, queued CSV export and signed webhooks with reuse protection; negative tenant tests; HTTP page and API.
+  - backend: laravel-go
+    template: studio-admin
+    profiles: [enterprise]
+    databases: [postgres]
+    status: unverified
+    evidence: The same code path uses the PostgreSQL driver; no server was reachable.

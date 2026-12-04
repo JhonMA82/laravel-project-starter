@@ -56,18 +56,19 @@ capabilities:
   - id: approvals
     name: Approvals
     description: Request, approve and reject long-running operations.
-    backends: [laravel-rust]
+    backends: [laravel-go, laravel-rust]
     status: verified
   - id: exports
     name: Asynchronous exports
     description: Queued exports with progress and download.
-    backends: [laravel-rust]
+    backends: [laravel-go, laravel-rust]
     status: verified
   - id: webhooks
     name: Signed webhooks
     description: Outgoing signed webhooks with retries, and incoming replay protection.
-    backends: [laravel-rust]
+    backends: [laravel-go, laravel-rust]
     status: verified
+    note: Both backends implement signed inbound and outgoing webhooks; Go retries with queue backoff.
   - id: operations
     name: Operations
     description: Health, readiness, structured logs and operational diagnostics.

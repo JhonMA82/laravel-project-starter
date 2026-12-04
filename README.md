@@ -70,7 +70,7 @@ Exit codes: `0` success, `1` failure, `2` usage, `3` unsupported combination, `4
 | Laravel Go 0.2.0 | Clean | clean | verified | unverified | unverified |
 | Laravel Go 0.2.0 | Studio Admin | admin | **verified** | unverified | unsupported |
 | Laravel Go 0.2.0 | Studio Admin | saas | **verified** | unverified | unsupported |
-| Laravel Go 0.2.0 | Studio Admin | enterprise | not implemented | not implemented | unsupported |
+| Laravel Go 0.2.0 | Studio Admin | enterprise | **verified** | unverified | unsupported |
 | Laravel Rust 0.1.4 | Clean | clean | verified | unverified | unverified |
 | Laravel Rust 0.1.4 | Studio Admin | admin, saas, enterprise | **verified** | unverified | unverified |
 
@@ -80,6 +80,7 @@ The matrix is enforced by `catalog/compatibility.yaml`. A combination marked `un
 
 - Session login/logout, account profile, password change, other-session revocation.
 - Organizations, memberships, invitations and shared-database tenancy (SaaS profile).
+- Approvals, queued CSV exports and signed inbound webhooks with replay protection (Enterprise profile).
 - Users: search, status filter, create, edit, suspend.
 - Roles and permissions with server-side enforcement.
 - Audit log with filters, resource history and CSV export.
@@ -89,7 +90,7 @@ The matrix is enforced by `catalog/compatibility.yaml`. A combination marked `un
 - API credentials with hashed storage and revocation.
 - Light/dark themes, command palette, responsive navigation, empty/loading/error states.
 
-The Rust Studio Admin additionally ships approvals, exports, signed webhooks and its native resource generator. The Go template ships organizations, memberships, invitations and tenant-scoped documents/audit for the SaaS profile.
+The Rust Studio Admin additionally ships outgoing webhook retries and its native resource generator. The Go template ships approvals, exports and signed inbound webhooks for the Enterprise profile.
 
 ## Architecture
 
@@ -164,7 +165,7 @@ The generated-app checks run in a directory outside this repository. See `docs/v
 
 These are verified gaps, not promises:
 
-- **Go Enterprise** is not implemented. The Go template supports Admin and SaaS; the catalog refuses `enterprise` (or requires an explicit `--allow-unverified`).
+- **Outgoing webhook retries** are implemented through the queue; the Go test suite covers signing and tenant scoping, while a long-running retry schedule is a production-queue behavior.
 - **MySQL** is implemented in Laravel but no MySQL server was available for the homologation run; it is `unverified`.
 - **macOS and Windows** binaries are not claimed as verified by this environment. The CI matrix is the place to prove them.
 - **Rust** remains on 0.1.4 while the official skeleton is 0.2.0. The next upgrade needs a separate migration and rerun.
