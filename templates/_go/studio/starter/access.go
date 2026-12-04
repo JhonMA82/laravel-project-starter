@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/spatie/laravel-permission-go"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
@@ -15,6 +16,11 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+)
+
+const (
+	permissionGuard = "web"
+	userMorphType   = "users"
 )
 
 // AllowedPermissions is the permission catalog the admin UI may assign.
@@ -51,31 +57,47 @@ type roleView struct {
 	Protected   bool     `json:"protected"`
 }
 
+type assignmentRow struct {
+	ModelID string `db:"model_id"`
+	RoleID  int64  `db:"role_id"`
+}
+
 func loadRoles(ctx context.Context) ([]roleView, error) {
-	roles, err := db.Table("access_roles").OrderBy("name").Get[models.Role](ctx)
+	roles, err := db.Table("roles").Where("guard_name", "=", permissionGuard).OrderBy("name").Get[permission.Role](ctx)
 	if err != nil {
 		return nil, err
 	}
+	registrar := permission.From(ctx)
 	out := make([]roleView, 0, len(roles))
 	for _, role := range roles {
-		permissions, err := db.Table("access_permissions").Where("role_id", "=", role.ID).OrderBy("permission").Pluck[string](ctx, "permission")
+		granted, err := registrar.RolePermissions(ctx, permission.ID(role.ID), permissionGuard)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, roleView{ID: role.ID, Name: role.Name, Permissions: permissions, Protected: role.Protected})
+		names := make([]string, 0, len(granted))
+		for _, grant := range granted {
+			names = append(names, grant.Name)
+		}
+		out = append(out, roleView{
+			ID: role.ID, Name: role.Name, Permissions: names,
+			Protected: role.Name == "super-admin",
+		})
 	}
 	return out, nil
 }
 
 func loadAssignments(ctx context.Context) (map[string][]int64, error) {
-	assignments, err := db.Table("access_assignments").Get[models.RoleAssignment](ctx)
+	rows, err := db.Table("model_has_roles").
+		Where("model_type", "=", userMorphType).
+		Where("guard_name", "=", permissionGuard).
+		Where("team_id", "=", "").
+		Get[assignmentRow](ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string][]int64{}
-	for _, assignment := range assignments {
-		key := strconv.FormatInt(assignment.UserID, 10)
-		out[key] = append(out[key], assignment.RoleID)
+	for _, row := range rows {
+		out[row.ModelID] = append(out[row.ModelID], row.RoleID)
 	}
 	return out, nil
 }
@@ -156,17 +178,28 @@ func ShowUsers(r *web.Request) *web.Response {
 	})
 }
 
-func protectedUsers(r *web.Request) ([]int64, error) {
-	var role models.Role
-	if err := db.Table("access_roles").Where("protected", "=", true).FirstInto(r, &role); err != nil {
-		if db.IsNotFound(err) {
+func protectedUsers(ctx context.Context) ([]int64, error) {
+	role, err := permission.From(ctx).FindRole(ctx, permission.Name("super-admin"), permissionGuard)
+	if err != nil {
+		if err == permission.ErrNotFound {
 			return []int64{}, nil
 		}
 		return nil, err
 	}
-	ids, err := db.Table("access_assignments").Where("role_id", "=", role.ID).Pluck[int64](r, "user_id")
+	rows, err := db.Table("model_has_roles").
+		Where("role_id", "=", role.ID).
+		Where("model_type", "=", userMorphType).
+		Where("guard_name", "=", permissionGuard).
+		Pluck[string](ctx, "model_id")
 	if err != nil {
 		return nil, err
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, value := range rows {
+		id, err := strconv.ParseInt(value, 10, 64)
+		if err == nil {
+			ids = append(ids, id)
+		}
 	}
 	return ids, nil
 }
@@ -265,28 +298,23 @@ func UpdateUserRoles(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	var user models.User
+	if err := db.Table("users").FindInto(r, &user, id); err != nil {
+		return web.Fail(err)
+	}
 	form, err := r.Bind[rolesForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := db.Transaction(r, func(ctx context.Context) error {
-		if _, err := db.Table("access_assignments").Where("user_id", "=", id).Delete(ctx); err != nil {
-			return err
-		}
-		for _, roleID := range form.RoleIDs {
-			exists, err := db.Table("access_roles").Where("id", "=", roleID).Exists(ctx)
-			if err != nil {
-				return err
-			}
-			if !exists {
-				continue
-			}
-			if err := db.Table("access_assignments").Insert(ctx, db.Values{"role_id": roleID, "user_id": id}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}); err != nil {
+	refs := make([]permission.Ref, 0, len(form.RoleIDs))
+	for _, roleID := range form.RoleIDs {
+		refs = append(refs, permission.ID(roleID))
+	}
+	grants, err := permission.For(r, &user, permissionGuard)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := grants.SyncRoles(r, refs...); err != nil {
 		return web.Fail(err)
 	}
 	_ = Audit(r, actor.ID, "user.roles", "user", id, "success", `{}`)
@@ -326,29 +354,28 @@ func CreateRole(r *web.Request) *web.Response {
 	if invalid != nil {
 		return invalid
 	}
-	role := models.Role{Name: strings.TrimSpace(form.Name), Protected: false}
-	if role.Name == "" || len(role.Name) > 80 {
+	name := strings.TrimSpace(form.Name)
+	if name == "" || len(name) > 80 {
 		return web.Invalid("name", "The role name is required.")
 	}
-	exists, err := db.Table("access_roles").Where("name", "=", role.Name).Exists(r)
+	registrar := permission.From(r)
+	role, err := registrar.CreateRole(r, name, permissionGuard)
 	if err != nil {
-		return web.Fail(err)
-	}
-	if exists {
 		return web.Invalid("name", "A role with that name already exists.")
 	}
-	if err := db.Transaction(r, func(ctx context.Context) error {
-		if err := model.Create(ctx, &role); err != nil {
-			return err
+	for _, grant := range permissions {
+		if _, err := registrar.FindOrCreatePermission(r, grant, permissionGuard); err != nil {
+			return web.Fail(err)
 		}
-		for _, permission := range permissions {
-			if err := db.Table("access_permissions").Insert(ctx, db.Values{"role_id": role.ID, "permission": permission}); err != nil {
-				return err
-			}
+	}
+	if len(permissions) > 0 {
+		refs := make([]permission.Ref, 0, len(permissions))
+		for _, grant := range permissions {
+			refs = append(refs, permission.Name(grant))
 		}
-		return nil
-	}); err != nil {
-		return web.Fail(err)
+		if err := registrar.SyncRolePermissions(r, permission.ID(role.ID), permissionGuard, refs...); err != nil {
+			return web.Fail(err)
+		}
 	}
 	_ = Audit(r, actor.ID, "role.create", "role", role.ID, "success", `{}`)
 	Flash(r, "Role created.")
@@ -364,11 +391,11 @@ func UpdateRole(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	role, err := db.Table("access_roles").Find[models.Role](r, id)
+	role, err := permission.From(r).FindRole(r, permission.ID(id), permissionGuard)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if role.Protected {
+	if role.Name == "super-admin" {
 		return web.Abort(403)
 	}
 	form, err := r.Bind[roleForm]()
@@ -382,20 +409,20 @@ func UpdateRole(r *web.Request) *web.Response {
 	if strings.TrimSpace(form.Name) == "" || len(form.Name) > 80 {
 		return web.Invalid("name", "The role name is required.")
 	}
-	if err := db.Transaction(r, func(ctx context.Context) error {
-		if _, err := db.Table("access_roles").Where("id", "=", id).Update(ctx, db.Values{"name": form.Name, "updated_at": nowUTC()}); err != nil {
-			return err
+	registrar := permission.From(r)
+	for _, grant := range permissions {
+		if _, err := registrar.FindOrCreatePermission(r, grant, permissionGuard); err != nil {
+			return web.Fail(err)
 		}
-		if _, err := db.Table("access_permissions").Where("role_id", "=", id).Delete(ctx); err != nil {
-			return err
-		}
-		for _, permission := range permissions {
-			if err := db.Table("access_permissions").Insert(ctx, db.Values{"role_id": id, "permission": permission}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}); err != nil {
+	}
+	if _, err := db.Table("roles").Where("id", "=", id).Update(r, db.Values{"name": strings.TrimSpace(form.Name)}); err != nil {
+		return web.Fail(err)
+	}
+	refs := make([]permission.Ref, 0, len(permissions))
+	for _, grant := range permissions {
+		refs = append(refs, permission.Name(grant))
+	}
+	if err := registrar.SyncRolePermissions(r, permission.ID(id), permissionGuard, refs...); err != nil {
 		return web.Fail(err)
 	}
 	_ = Audit(r, actor.ID, "role.update", "role", id, "success", `{}`)
@@ -412,14 +439,14 @@ func DeleteRole(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	role, err := db.Table("access_roles").Find[models.Role](r, id)
+	role, err := permission.From(r).FindRole(r, permission.ID(id), permissionGuard)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if role.Protected {
+	if role.Name == "super-admin" {
 		return web.Abort(403)
 	}
-	if _, err := db.Table("access_roles").Where("id", "=", id).Delete(r); err != nil {
+	if err := permission.From(r).DeleteRole(r, permission.ID(id), permissionGuard); err != nil {
 		return web.Fail(err)
 	}
 	_ = Audit(r, actor.ID, "role.delete", "role", id, "success", `{}`)

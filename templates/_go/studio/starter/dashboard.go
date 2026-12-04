@@ -29,7 +29,7 @@ func Dashboard(r *web.Request) *web.Response {
 		}
 	}
 	if has("roles.manage") {
-		if count, err := db.Table("access_roles").Count(r); err == nil {
+		if count, err := db.Table("roles").Count(r); err == nil {
 			metrics = append(metrics, map[string]any{"label": "Roles", "value": count, "href": "/admin/roles"})
 		}
 	}

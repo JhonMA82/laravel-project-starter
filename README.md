@@ -169,9 +169,9 @@ These are verified gaps, not promises:
 - **MySQL** is implemented in Laravel but no MySQL server was available for the homologation run; it is `unverified`.
 - **macOS and Windows** binaries are not claimed as verified by this environment. The CI matrix is the place to prove them.
 - **Rust** remains on 0.1.4 while the official skeleton is 0.2.0. The next upgrade needs a separate migration and rerun.
-- **Spatie packages** are published for both backends but are not adopted yet; the starter's RBAC, audit and document implementations are the verified path. See `docs/research/spatie-package-audit.md`.
+- **Spatie Permission Go** is adopted for the Go RBAC. Rust still uses its verified custom RBAC; Activitylog/Media Library and the rest remain audited but not adopted. See `docs/research/spatie-package-audit.md`.
 - **Studio visual screenshots** are only recorded when a real browser runs; otherwise the report says they did not run.
-- **Go resource/module generators** are not implemented; the Rust template keeps its native generator.
+- **Go native generators**: `starter:make-page` is implemented; resource/module/dashboard generators remain. The Rust template keeps its Python generator.
 - **Organization role editing** in the Go SaaS UI is not exposed; membership roles are owner/admin/member and are enforced server-side. The Rust template keeps its full tenant role editor.
 
 ## License

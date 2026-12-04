@@ -12,8 +12,10 @@ import (
 // StarterAdmin creates or updates the initial administrator.
 type StarterAdmin struct{}
 
-func (*StarterAdmin) Name() string        { return "starter:admin" }
-func (*StarterAdmin) Description() string { return "Create the first administrator from STARTER_ADMIN_* variables" }
+func (*StarterAdmin) Name() string { return "starter:admin" }
+func (*StarterAdmin) Description() string {
+	return "Create the first administrator from STARTER_ADMIN_* variables"
+}
 
 func (*StarterAdmin) Run(ctx context.Context, c *console.Console) error {
 	name := os.Getenv("STARTER_ADMIN_NAME")

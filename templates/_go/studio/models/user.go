@@ -24,3 +24,5 @@ type User struct {
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
 }
+
+func (User) MorphName() string { return "users" }

@@ -2,28 +2,6 @@ package models
 
 import "time"
 
-// Role is a named set of permissions.
-type Role struct {
-	ID          int64     `json:"id"`
-	Name        string    `json:"name"`
-	Protected   bool      `json:"protected"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	Permissions []string  `json:"permissions" db:"-"`
-}
-
-// RolePermission links a role to one permission.
-type RolePermission struct {
-	RoleID     int64  `json:"role_id"`
-	Permission string `json:"permission"`
-}
-
-// RoleAssignment links a user to a role.
-type RoleAssignment struct {
-	RoleID int64 `json:"role_id"`
-	UserID int64 `json:"user_id"`
-}
-
 // AuditEvent is one functional audit record.
 type AuditEvent struct {
 	ID             int64     `json:"id"`
@@ -87,11 +65,8 @@ type Preference struct {
 	UpdatedAt          time.Time `json:"updated_at"`
 }
 
-func (Role) TableName() string           { return "access_roles" }
-func (RolePermission) TableName() string { return "access_permissions" }
-func (RoleAssignment) TableName() string { return "access_assignments" }
-func (AuditEvent) TableName() string     { return "audit_events" }
-func (Notification) TableName() string   { return "starter_notifications" }
-func (Document) TableName() string       { return "starter_documents" }
-func (APIToken) TableName() string       { return "starter_api_tokens" }
-func (Preference) TableName() string     { return "starter_preferences" }
+func (AuditEvent) TableName() string   { return "audit_events" }
+func (Notification) TableName() string { return "starter_notifications" }
+func (Document) TableName() string     { return "starter_documents" }
+func (APIToken) TableName() string     { return "starter_api_tokens" }
+func (Preference) TableName() string   { return "starter_preferences" }

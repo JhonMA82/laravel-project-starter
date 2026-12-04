@@ -30,7 +30,7 @@ La clasificación describe el origen de cada capacidad. El cierre de una brecha 
 | Studio Admin SaaS | organizaciones/membresías/invitaciones + scoping | completo | Go verificado en SQLite con pruebas negativas |
 | Studio Admin Enterprise | aprobaciones, export CSV por job, webhooks entrantes y salientes firmados | completo | Go verificado en SQLite; reintentos vía cola |
 | Generadores nativos | no implementados | generador Python existente | Go pendiente; Rust conserva su herramienta |
-| Spatie Permission | paquete v0.1.3 compatible con Go 0.2.0 | paquete v0.1.3 con rango compatible | No adoptado en este release; ver auditoría |
+| Spatie Permission | paquete v0.1.3 adoptado | paquete v0.1.3 con rango compatible | Go verificado con tests; Rust pendiente |
 | Spatie Activitylog/Media Library/Query Builder | paquetes declaran Go 0.1.0 | rangos compatibles | No adoptado; requiere prueba de compilación |
 | Multi-plataforma | Linux amd64 verificado | Linux amd64 verificado | Windows/macOS pendientes de CI |
 | MySQL | driver y migraciones sin servidor | idem | No verificado |

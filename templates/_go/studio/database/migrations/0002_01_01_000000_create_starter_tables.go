@@ -15,32 +15,6 @@ func createStarterTables(ctx context.Context) error {
 		return err
 	}
 
-	if err := schema.Create(ctx, "access_roles", func(table *schema.Blueprint) {
-		table.ID()
-		table.String("name").Length(80).Unique()
-		table.Boolean("protected").Default(false)
-		table.Timestamps()
-	}); err != nil {
-		return err
-	}
-
-	if err := schema.Create(ctx, "access_permissions", func(table *schema.Blueprint) {
-		table.ForeignID("role_id").References("access_roles", "id").CascadeOnDelete()
-		table.String("permission").Length(96)
-		table.Primary("role_id", "permission")
-	}); err != nil {
-		return err
-	}
-
-	if err := schema.Create(ctx, "access_assignments", func(table *schema.Blueprint) {
-		table.ForeignID("role_id").References("access_roles", "id").CascadeOnDelete()
-		table.ForeignID("user_id").References("users", "id").CascadeOnDelete()
-		table.Primary("role_id", "user_id")
-		table.Index("user_id")
-	}); err != nil {
-		return err
-	}
-
 	if err := schema.Create(ctx, "audit_events", func(table *schema.Blueprint) {
 		table.ID()
 		table.BigInteger("actor_id").Default(int64(0))

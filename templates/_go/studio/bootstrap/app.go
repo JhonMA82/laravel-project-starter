@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -41,6 +42,8 @@ func Options() laravel.Options {
 			})
 		},
 		Views: resources.Views,
+
+		Packages: []laravel.Package{permission.New()},
 
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,

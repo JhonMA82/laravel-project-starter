@@ -53,6 +53,15 @@ npm run dev
 - API credentials with hashed storage and revocation.
 - Studio Admin shell: light/dark themes, command palette, responsive navigation, empty/error states.
 
+## Generate a page
+
+```sh
+go run . starter:make-page Reports
+npm run build
+```
+
+The command creates `starter/reports.go`, `resources/js/pages/Starter/Reports.tsx`, a route and a navigation entry. Use `--dry-run` to inspect and `--force` to overwrite.
+
 ## Verify
 
 ```sh

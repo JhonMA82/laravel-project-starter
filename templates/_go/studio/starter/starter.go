@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/spatie/laravel-permission-go"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -165,6 +166,7 @@ func navigation(permissions []string) []map[string]string {
 	if has("enterprise.read") {
 		items = append(items, map[string]string{"label": "Enterprise", "href": "/enterprise", "icon": "settings"})
 	}
+	// starter:pages
 	items = append(items,
 		map[string]string{"label": "Notifications", "href": "/notifications", "icon": "notifications"},
 		map[string]string{"label": "Account", "href": "/settings/account", "icon": "settings"},
@@ -174,15 +176,23 @@ func navigation(permissions []string) []map[string]string {
 	return items
 }
 
-// Permissions returns the effective permission list for one user.
+// Permissions returns the Spatie Permission grants for one user.
 func Permissions(ctx context.Context, userID int64) ([]string, error) {
-	permissions, err := db.Table("access_permissions").
-		Join("access_assignments", "access_assignments.role_id", "=", "access_permissions.role_id").
-		Where("access_assignments.user_id", "=", userID).
-		Distinct().
-		Pluck[string](ctx, "access_permissions.permission")
+	user, err := db.Table("users").Find[models.User](ctx, userID)
 	if err != nil {
 		return nil, err
+	}
+	grants, err := permission.For(ctx, &user, permissionGuard)
+	if err != nil {
+		return nil, err
+	}
+	granted, err := grants.AllPermissions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	permissions := make([]string, 0, len(granted))
+	for _, grant := range granted {
+		permissions = append(permissions, grant.Name)
 	}
 	return permissions, nil
 }

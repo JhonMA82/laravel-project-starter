@@ -116,6 +116,24 @@ Result: passed. Additional evidence:
 - The export runs through `jobs.ExportDocuments`; in tests the sync queue completes it, in production the worker does.
 - The Admin and SaaS profiles return 404 for `/enterprise` and hide its navigation item.
 
+### Spatie Permission Go
+
+```sh
+go build ./...
+go test ./...
+```
+
+Result: passed. The Go Studio app registers `permission.New()`, uses Spatie tables (`roles`, `permissions`, `model_has_roles`, `role_has_permissions`), and the seed creates `super-admin` (`*`) and `admin`. Tests cover role creation, role assignment, permission-driven access and negative authorization. The custom `access_*` tables were removed from the migration.
+
+### Native page generator
+
+```sh
+go run . starter:make-page Reports
+npm run build
+```
+
+Result: created `starter/reports.go` and `Starter/Reports.tsx`, patched the route and navigation; `go build`, `go test`, `npm run types:check` and `npm run build` passed; `/reports` returned `Starter/Reports` after login. `--dry-run` and `--force` are implemented.
+
 ### Rust clean
 
 ```sh
@@ -163,7 +181,7 @@ A generated application was created outside the starter repository, dependencies
 
 - **Outgoing webhook retry timing**: the job retries with queue backoff; the test suite proves signing and delivery with a local receiver, not a multi-hour retry schedule.
 - **Go resource/module/dashboard generators**: not implemented. The Rust template keeps its Python generator; the brief's native-generator requirement is only partially met.
-- **Spatie package adoption**: audited, not adopted. Permission Go/Rust are compatible and are the first candidates; the existing RBAC/audit/documents are the verified path. See `docs/research/spatie-package-audit.md`.
+- **Spatie adoption scope**: Permission Go is adopted and verified. Permission Rust and the other Spatie packages remain audited, not adopted; see `docs/research/spatie-package-audit.md`.
 - **Database-per-tenant, billing, SSO, RAG, MCP**: out of scope.
 
 ## Residual risks
@@ -188,7 +206,7 @@ A generated application was created outside the starter repository, dependencies
 ## Next steps (in order)
 
 1. Adopt Spatie Permission on the backend(s) that pass a dedicated migration and negative tests; remove the duplicate custom RBAC only then.
-3. Add native Go resource/module/dashboard generators; keep the Rust generator or port it.
+3. Add native Go resource/module/dashboard generators; `starter:make-page` is the first slice.
 4. Run PostgreSQL/MySQL on a CI service and record the rows.
 5. Run Playwright/Chromium for light/dark desktop/mobile screenshots and commit the captures.
 6. Run the CI matrix on Linux, macOS and Windows before claiming platform support.

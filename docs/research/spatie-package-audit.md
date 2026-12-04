@@ -6,7 +6,7 @@ Corte: 2026-12-04. Fuentes: GitHub API de `spatie/*`, `README.md`, `go.mod` y `C
 
 | Paquete | Go | Rust | Compatibilidad declarada | Adoptado |
 | --- | --- | --- | --- | --- |
-| Permission | `v0.1.3` | `v0.1.3` | Go exige `go.laravel.com v0.2.0`; Rust `>=0.1.0,<1.0` | No |
+| Permission | `v0.1.3` | `v0.1.3` | Go exige `go.laravel.com v0.2.0`; Rust `>=0.1.0,<1.0` | **Go adoptado**; Rust no |
 | Activitylog | `v0.1.2` | `v0.2.2` | Go exige `go.laravel.com v0.1.0`; Rust `>=0.1.0,<1.0` | No |
 | Media Library | `v0.1.1` | `v0.1.6` | Go exige `go.laravel.com v0.1.0`; Rust `>=0.1.0,<1.0` | No |
 | Query Builder | `v0.1.0` | `v0.1.1` | Go exige `go.laravel.com v0.1.0`; Rust `>=0.1.0,<1.0` | No |
@@ -29,9 +29,9 @@ Estrellas observadas: Permission Go/Rust 4/6, Activitylog 2/3, Media Library 2/4
 ## Decisión de este release
 
 1. Los paquetes existen y son MIT; no se inventó ningún nombre.
-2. El starter conserva su RBAC, auditoría y documentos propios porque ya tienen migraciones, UI, autorización y pruebas verdes en este release.
-3. Adoptar un paquete exige un cambio de esquema, migración de datos, adaptación de handlers y una prueba negativa de aislamiento. No se hace a la vez que la transformación universal.
-4. Los primeros candidatos son **Permission Go** y **Health Go** (declaran `go.laravel.com v0.2.0`) y **Permission Rust** (rango compatible). Activitylog, Media Library y Query Builder Go declaran `go.laravel.com v0.1.0`, anterior al esqueleto actual; requieren una prueba de compilación antes de prometerlos.
+2. **Spatie Permission Go v0.1.3 está adoptado**: registra sus tablas, el seed crea `super-admin` (`*`) y `admin`, los handlers de usuarios/roles/permisos usan el registrar y las pruebas cubren CRUD de rol y asignación.
+3. Rust conserva su RBAC propio verificado porque el cambio de esquema/UI es una migración separada; Permission Rust sigue siendo el primer candidato.
+4. Activitylog, Media Library y Query Builder Go declaran `go.laravel.com v0.1.0`, anterior al esqueleto actual; requieren una prueba de compilación antes de prometerlos.
 5. Webhooks, backup, PDF y Stripe quedan fuera hasta que una aplicación real necesite esa capacidad y se verifiquen firmas, reintentos e idempotencia.
 
 ## Evidencia reproducible
