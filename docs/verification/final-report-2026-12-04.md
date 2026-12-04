@@ -13,6 +13,7 @@
 - Added the embedded, versioned catalog (`catalog/`).
 - Split the templates into `templates/_go/{clean,studio}` and `templates/rust/{clean,studio}`; moved the previous Rust tree with `git mv`.
 - Added the Go Studio Admin backend (account, users, roles, audit, documents, notifications, preferences, tokens) and its Go tests.
+- Added Go shared-database tenancy: organizations, memberships, invitations, active tenant, tenant-scoped documents/audit and negative isolation tests.
 - Added Go Studio Admin skills, `AGENTS.md`, README and CI.
 - Added starter maintenance skills and the ASDD records.
 - Replaced the old Python scaffold entry point with `lps`; `starter.py` now only runs optional upstream maintenance.
@@ -84,6 +85,22 @@ Result: passed. Additional HTTP evidence:
 - Create role, create user, assign role, account update, issue token, upload/download PDF, read notifications and CSV audit export → observed with the expected rows and responses.
 - `go test ./tests/...` → green (guest redirect, login page, negative authorization, admin access, non-admin mutation).
 
+### Go Studio SaaS
+
+```sh
+lps new demo --backend go --template studio-admin --profile saas --database sqlite --yes
+lps setup --target .
+lps verify --target .
+```
+
+Result: passed. Additional evidence:
+
+- `go test ./tests/...` covers documents scoped per organization, foreign document download → 404, audit scoped per organization, organization settings membership, organization switching and invitation email matching.
+- HTTP: `/organizations` 200, create organization 302, `/organizations/2/settings` 200, switch organization 302 `/dashboard`, `_starter.tenant` changes to the selected organization.
+- Invitation flow: create invitation → one-time link → invitee login → `Starter/OrganizationInvite` 200 → accept 302 `/dashboard` → membership and active tenant observed.
+- `/platform/organizations` 200 for a platform administrator; a non-member cannot open another organization's settings (404).
+- The Admin profile keeps the organization routes at 404 and skips the tenancy tests.
+
 ### Rust clean
 
 ```sh
@@ -129,7 +146,7 @@ A generated application was created outside the starter repository, dependencies
 
 ## Not supported in this release
 
-- **Go SaaS and Enterprise**: the Go Studio template implements the Admin profile. The catalog refuses `go + studio-admin + saas|enterprise` (or requires `--allow-unverified`) and the README says so. This is a scope gap, not a silent mock.
+- **Go Enterprise**: the Go template implements Admin and SaaS, not enterprise approvals/exports/webhooks. The catalog refuses `go + studio-admin + enterprise` (or requires `--allow-unverified`) and the README says so. This is a scope gap, not a silent mock.
 - **Go resource/module/dashboard generators**: not implemented. The Rust template keeps its Python generator; the brief's native-generator requirement is only partially met.
 - **Spatie package adoption**: audited, not adopted. Permission Go/Rust are compatible and are the first candidates; the existing RBAC/audit/documents are the verified path. See `docs/research/spatie-package-audit.md`.
 - **Database-per-tenant, billing, SSO, RAG, MCP**: out of scope.
@@ -138,7 +155,7 @@ A generated application was created outside the starter repository, dependencies
 
 1. **Laravel Go beta API drift.** The code uses the installed v0.2.0 module; a future 0.3 can break it. Mitigation: pinned version, compatibility matrix, `lps update` only reports.
 2. **Rust 0.1.4 vs 0.2.0.** The official skeleton is newer. Mitigation: pinned lock, `cargo test` evidence, explicit limitation and upgrade skill.
-3. **Go SaaS/Enterprise gap.** A user expecting the full profile matrix on Go will hit a refusal. Mitigation: catalog and README state it; the next work item is tenancy with negative isolation tests.
+3. **Go Enterprise gap.** A user expecting the full profile matrix on Go will hit a refusal. Mitigation: catalog and README state it; the next work item is enterprise capabilities.
 4. **Spatie gap.** The brief prioritizes Spatie; the release keeps verified custom modules. Mitigation: audit and adoption plan; do not claim Spatie integration.
 5. **Visual verification.** No browser run in this final pass; the shell may still have visual regressions. Mitigation: run Playwright/Chromium before a release.
 6. **Cross-platform.** Linux amd64 is the only executed environment. CI is configured, but a green CI run is future evidence.
@@ -155,8 +172,7 @@ A generated application was created outside the starter repository, dependencies
 
 ## Next steps (in order)
 
-1. Implement Go tenancy (organizations, memberships, invitations, tenant scope) with negative isolation tests; then enable the Go SaaS row.
-2. Implement Go enterprise capabilities or explicitly keep them Rust-only in the catalog and docs.
+1. Implement Go enterprise capabilities (approvals, exports, signed webhooks) or explicitly keep them Rust-only in the catalog and docs.
 3. Adopt Spatie Permission on the backend(s) that pass a dedicated migration and negative tests; remove the duplicate custom RBAC only then.
 4. Add native Go resource/module/dashboard generators; keep the Rust generator or port it.
 5. Run PostgreSQL/MySQL on a CI service and record the rows.
@@ -165,4 +181,4 @@ A generated application was created outside the starter repository, dependencies
 
 ## Final state
 
-The repository is committed at `d22f1f1` and is a working v0.1 universal creator with a verified Go Studio Admin and a verified Rust Studio Admin (including the Rust SaaS/Enterprise profiles at build/test level), a clean skeleton for both backends, honest compatibility rules and evidence. It is not a complete implementation of every item in the original commission; the gaps above are the difference, and none of them is presented as done.
+The repository is a working v0.1 universal creator with verified Go Studio Admin and Go SaaS (including negative tenant isolation), verified Rust Studio Admin/SaaS/Enterprise, clean skeletons for both backends, honest compatibility rules and evidence. It is not a complete implementation of every item in the original commission; the gaps above are the difference, and none of them is presented as done.

@@ -37,10 +37,13 @@ func PreferencesFor(r *web.Request, user *models.User) (Appearance, error) {
 }
 
 func UnreadCount(r *web.Request, userID int64) (int, error) {
-	return db.Table("starter_notifications").
+	query := db.Table("starter_notifications").
 		Where("user_id", "=", userID).
-		Where("read_at", "=", nil).
-		Count(r)
+		Where("read_at", "=", nil)
+	if TenancyEnabled() && TenantID(r) != 0 {
+		query = query.Where("organization_id", "=", TenantID(r))
+	}
+	return query.Count(r)
 }
 
 func ShowAppearance(r *web.Request) *web.Response {

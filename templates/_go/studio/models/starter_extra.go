@@ -4,13 +4,18 @@ import "time"
 
 // Organization and Membership are the shared-database tenancy records.
 type Organization struct {
-	ID        int64     `json:"id"`
-	Name      string    `json:"name"`
-	Slug      string    `json:"slug"`
-	OwnerID   int64     `json:"owner_id"`
-	Suspended bool      `json:"suspended"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID                int64      `json:"id"`
+	Name              string     `json:"name"`
+	Slug              string     `json:"slug"`
+	OwnerID           int64      `json:"owner_id"`
+	Timezone          string     `json:"timezone"`
+	Locale            string     `json:"locale"`
+	PlanKey           string     `json:"plan_key"`
+	SubscriptionState string     `json:"subscription_state"`
+	PeriodEndsAt      *time.Time `json:"period_ends_at"`
+	Suspended         bool       `json:"suspended"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
 }
 
 type Membership struct {
@@ -27,6 +32,7 @@ type Invitation struct {
 	Email          string     `json:"email"`
 	Token          string     `json:"-"`
 	AcceptedAt     *time.Time `json:"accepted_at"`
+	ExpiresAt      *time.Time `json:"expires_at"`
 	CreatedAt      time.Time  `json:"created_at"`
 }
 
@@ -50,8 +56,8 @@ type WebhookInbox struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
-func (Organization) TableName() string  { return "starter_organizations" }
-func (Membership) TableName() string    { return "starter_memberships" }
-func (Invitation) TableName() string    { return "starter_invitations" }
-func (Approval) TableName() string      { return "starter_approvals" }
-func (WebhookInbox) TableName() string  { return "starter_webhook_inbox" }
+func (Organization) TableName() string { return "starter_organizations" }
+func (Membership) TableName() string   { return "starter_memberships" }
+func (Invitation) TableName() string   { return "starter_invitations" }
+func (Approval) TableName() string     { return "starter_approvals" }
+func (WebhookInbox) TableName() string { return "starter_webhook_inbox" }

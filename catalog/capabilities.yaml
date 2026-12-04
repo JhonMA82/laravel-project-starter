@@ -43,16 +43,16 @@ capabilities:
   - id: organizations
     name: Organizations
     description: Organizations, memberships, invitations and owner/admin roles.
-    backends: [laravel-rust]
+    backends: [laravel-go, laravel-rust]
     status: verified
-    note: Go organizations are not implemented in this release.
+    note: Go SaaS verified on SQLite; Go enterprise remains blocked.
   - id: tenancy
     name: Shared-database tenancy
     description: Explicit tenant scope on queries, mutations, files and audit.
-    backends: [laravel-rust]
+    backends: [laravel-go, laravel-rust]
     status: verified
-    note: Go tenancy is not implemented in this release.
     security: negative isolation tests required
+    note: Go SaaS verified with document/audit negative isolation tests; Go enterprise remains blocked.
   - id: approvals
     name: Approvals
     description: Request, approve and reject long-running operations.

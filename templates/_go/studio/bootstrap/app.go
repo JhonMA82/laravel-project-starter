@@ -33,6 +33,7 @@ func Options() laravel.Options {
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(auth.Session[models.User]{})
 			m.Web.Append(web.MiddlewareFunc(starter.RequireActive))
+			m.Web.Append(web.MiddlewareFunc(starter.TenantMiddleware))
 
 			m.Web.Append(inertia.Middleware{
 				Share:     starter.Share,

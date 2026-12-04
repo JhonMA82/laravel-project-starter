@@ -60,3 +60,13 @@ func createUser(t *testing.T, client *laraveltest.Client, email string) models.U
 	}
 	return user
 }
+
+func TestOrganizationRoutesAreDisabledForAdmin(t *testing.T) {
+	if starter.TenancyEnabled() {
+		t.Skip("tenancy is enabled for this profile")
+	}
+	client := tests.New(t)
+	user := createUser(t, client, "admin-routes@example.com")
+	client.ActingAs(&user).Get("/organizations").AssertNotFound()
+	client.ActingAs(&user).Post("/organizations", nil).AssertNotFound()
+}

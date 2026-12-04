@@ -12,11 +12,11 @@ import (
 
 func ShowNotifications(r *web.Request) *web.Response {
 	user := r.User[models.User]()
-	notifications, err := db.Table("starter_notifications").
-		Where("user_id", "=", user.ID).
-		OrderByDesc("created_at").
-		Limit(50).
-		Get[models.Notification](r)
+	query := db.Table("starter_notifications").Where("user_id", "=", user.ID)
+	if TenancyEnabled() && TenantID(r) != 0 {
+		query = query.Where("organization_id", "=", TenantID(r))
+	}
+	notifications, err := query.OrderByDesc("created_at").Limit(50).Get[models.Notification](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -91,7 +91,7 @@ func UpdateNotificationPreferences(r *web.Request) *web.Response {
 // Notify persists one notification for a user.
 func Notify(r *web.Request, userID int64, title, body, category string) error {
 	return db.Table("starter_notifications").Insert(r, db.Values{
-		"id": newID(), "user_id": userID, "title": title, "body": body,
-		"category": category, "created_at": time.Now().UTC(),
+		"id": newID(), "user_id": userID, "organization_id": TenantID(r),
+		"title": title, "body": body, "category": category, "created_at": time.Now().UTC(),
 	})
 }

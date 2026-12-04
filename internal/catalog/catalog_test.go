@@ -75,17 +75,30 @@ func TestSaaSRequiresTenancy(t *testing.T) {
 func TestUnverifiedCombinationNeedsExplicitOptIn(t *testing.T) {
 	cat := load(t)
 	_, err := cat.Resolve(catalog.Request{
-		Name: "Demo", Backend: "go", Template: "studio-admin", Profile: "saas", Database: "sqlite",
+		Name: "Demo", Backend: "go", Template: "studio-admin", Profile: "enterprise", Database: "sqlite",
 	})
 	if err == nil {
 		t.Fatal("expected the in-progress combination to be refused")
 	}
 	_, err = cat.Resolve(catalog.Request{
-		Name: "Demo", Backend: "go", Template: "studio-admin", Profile: "saas", Database: "sqlite",
+		Name: "Demo", Backend: "go", Template: "studio-admin", Profile: "enterprise", Database: "sqlite",
 		AllowUnverified: true,
 	})
 	if err != nil {
 		t.Fatalf("expected opt-in to resolve: %v", err)
+	}
+}
+
+func TestGoSaaSResolvesAsVerified(t *testing.T) {
+	cat := load(t)
+	res, err := cat.Resolve(catalog.Request{
+		Name: "Demo", Backend: "go", Template: "studio-admin", Profile: "saas", Database: "sqlite",
+	})
+	if err != nil {
+		t.Fatalf("go saas: %v", err)
+	}
+	if res.Compatibility.Status != "verified" {
+		t.Fatalf("status = %q", res.Compatibility.Status)
 	}
 }
 

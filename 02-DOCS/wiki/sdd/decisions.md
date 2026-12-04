@@ -6,3 +6,5 @@
 - 2026-12-04: Keep the verified custom RBAC/audit/documents; Spatie adoption is a separate migration, not a dependency swap.
 - 2026-12-04: No default administrator password; `STARTER_ADMIN_*` is mandatory.
 - 2026-12-04: A combination is `verified` only with an executed command; PostgreSQL, MySQL, Windows/macOS and visual screenshots are recorded as unverified.
+- 2026-12-04: Implement Go SaaS tenancy (organizations, memberships, invitations, tenant scoping) with negative isolation tests, and enable the SQLite row in the catalog.
+- 2026-12-04: Keep Go Enterprise blocked; the catalog refuses it instead of simulating approvals/exports/webhooks.

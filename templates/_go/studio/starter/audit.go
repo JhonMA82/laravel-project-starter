@@ -14,16 +14,19 @@ import (
 )
 
 type auditFilters struct {
-	Q        any    `json:"q"`
-	Action   any    `json:"action"`
-	Resource any    `json:"resource"`
-	Actor    any    `json:"actor"`
-	Outcome  any    `json:"outcome"`
+	Q        any `json:"q"`
+	Action   any `json:"action"`
+	Resource any `json:"resource"`
+	Actor    any `json:"actor"`
+	Outcome  any `json:"outcome"`
 }
 
 func auditQuery(r *web.Request) *db.Query {
 	query := r.URL.Query()
 	base := db.Table("audit_events")
+	if TenancyEnabled() && TenantID(r) != 0 {
+		base = base.Where("organization_id", "=", TenantID(r))
+	}
 	if value := strings.TrimSpace(query.Get("q")); value != "" {
 		pattern := "%" + value + "%"
 		base = base.WhereGroup(func(q *db.Query) *db.Query {

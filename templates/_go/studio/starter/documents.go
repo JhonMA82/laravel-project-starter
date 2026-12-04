@@ -49,6 +49,9 @@ func ShowDocuments(r *web.Request) *web.Response {
 		page = 1
 	}
 	query := db.Table("starter_documents")
+	if TenancyEnabled() {
+		query = query.Where("organization_id", "=", TenantID(r))
+	}
 	if !manage {
 		query = query.Where("user_id", "=", user.ID)
 	}
@@ -68,7 +71,7 @@ func ShowDocuments(r *web.Request) *web.Response {
 		})
 	}
 	return inertia.Render("Starter/Documents", inertia.Props{
-		"documents": map[string]any{"items": items, "page": page, "per_page": 20, "total": total},
+		"documents":  map[string]any{"items": items, "page": page, "per_page": 20, "total": total},
 		"can_upload": true, "can_delete": manage,
 	})
 }
@@ -103,9 +106,12 @@ func StoreDocument(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if TenancyEnabled() && TenantID(r) == 0 {
+		return web.Abort(403)
+	}
 	if err := db.Table("starter_documents").Insert(r, db.Values{
-		"user_id": user.ID, "name": name, "path": path, "mime": mime,
-		"size": form.File.Size, "created_at": time.Now().UTC(),
+		"user_id": user.ID, "organization_id": TenantID(r), "name": name, "path": path,
+		"mime": mime, "size": form.File.Size, "created_at": time.Now().UTC(),
 	}); err != nil {
 		return web.Fail(err)
 	}
@@ -131,6 +137,9 @@ func DownloadDocument(r *web.Request) *web.Response {
 	if document.UserID != user.ID && !manage {
 		return web.Abort(404)
 	}
+	if TenancyEnabled() && document.OrganizationID != TenantID(r) {
+		return web.Abort(404)
+	}
 	return web.DiskDownload(storage.Use("local"), document.Path, document.Name)
 }
 
@@ -149,6 +158,9 @@ func DeleteDocument(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if document.UserID != user.ID && !manage {
+		return web.Abort(404)
+	}
+	if TenancyEnabled() && document.OrganizationID != TenantID(r) {
 		return web.Abort(404)
 	}
 	if _, err := db.Table("starter_documents").Where("id", "=", id).Delete(r); err != nil {

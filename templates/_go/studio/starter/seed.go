@@ -54,6 +54,27 @@ func EnsureAdmin(ctx context.Context, name, email, password string) error {
 			}
 		}
 	}
+	if TenancyEnabled() {
+		memberships, err := db.Table("starter_memberships").Where("user_id", "=", user.ID).Count(ctx)
+		if err != nil {
+			return err
+		}
+		if memberships == 0 {
+			organization := models.Organization{
+				Name: name + " Organization", Slug: slugifyOrganization(ctx, name+" Organization"),
+				OwnerID: user.ID, Timezone: "UTC", Locale: "en",
+				PlanKey: "starter", SubscriptionState: "active",
+			}
+			if err := model.Create(ctx, &organization); err != nil {
+				return err
+			}
+			if err := db.Table("starter_memberships").Insert(ctx, db.Values{
+				"organization_id": organization.ID, "user_id": user.ID, "role": "owner", "created_at": nowUTC(),
+			}); err != nil {
+				return err
+			}
+		}
+	}
 	return Audit(ctx, user.ID, "admin.bootstrap", "user", user.ID, "success", `{}`)
 }
 

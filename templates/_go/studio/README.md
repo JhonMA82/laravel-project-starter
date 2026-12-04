@@ -41,6 +41,7 @@ npm run dev
 
 ## Included
 
+- Organizations, memberships, invitations and shared-database tenancy for the SaaS profile.
 - Session login and logout, account profile, password change and other-session revocation.
 - Users: list, search, status filter, create, edit, suspend.
 - Roles and permissions with server-side enforcement.

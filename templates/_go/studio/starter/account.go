@@ -35,7 +35,7 @@ func Login(r *web.Request) *web.Response {
 	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect("/dashboard")
+	return auth.RedirectIntended("/dashboard")
 }
 
 func Logout(r *web.Request) *web.Response {

@@ -69,7 +69,8 @@ Exit codes: `0` success, `1` failure, `2` usage, `3` unsupported combination, `4
 | --- | --- | --- | --- | --- | --- |
 | Laravel Go 0.2.0 | Clean | clean | verified | unverified | unverified |
 | Laravel Go 0.2.0 | Studio Admin | admin | **verified** | unverified | unsupported |
-| Laravel Go 0.2.0 | Studio Admin | saas, enterprise | not homologated | not homologated | unsupported |
+| Laravel Go 0.2.0 | Studio Admin | saas | **verified** | unverified | unsupported |
+| Laravel Go 0.2.0 | Studio Admin | enterprise | not implemented | not implemented | unsupported |
 | Laravel Rust 0.1.4 | Clean | clean | verified | unverified | unverified |
 | Laravel Rust 0.1.4 | Studio Admin | admin, saas, enterprise | **verified** | unverified | unverified |
 
@@ -78,6 +79,7 @@ The matrix is enforced by `catalog/compatibility.yaml`. A combination marked `un
 ### What Studio Admin includes
 
 - Session login/logout, account profile, password change, other-session revocation.
+- Organizations, memberships, invitations and shared-database tenancy (SaaS profile).
 - Users: search, status filter, create, edit, suspend.
 - Roles and permissions with server-side enforcement.
 - Audit log with filters, resource history and CSV export.
@@ -87,7 +89,7 @@ The matrix is enforced by `catalog/compatibility.yaml`. A combination marked `un
 - API credentials with hashed storage and revocation.
 - Light/dark themes, command palette, responsive navigation, empty/loading/error states.
 
-The Rust Studio Admin additionally ships organizations, memberships, invitations, approvals, exports, signed webhooks and its native resource generator. Those Rust capabilities are not yet available in the Go template.
+The Rust Studio Admin additionally ships approvals, exports, signed webhooks and its native resource generator. The Go template ships organizations, memberships, invitations and tenant-scoped documents/audit for the SaaS profile.
 
 ## Architecture
 
@@ -162,13 +164,14 @@ The generated-app checks run in a directory outside this repository. See `docs/v
 
 These are verified gaps, not promises:
 
-- **Go SaaS and Enterprise** are not homologated. The Go template implements the Admin profile only; the catalog refuses the other profiles (or requires an explicit `--allow-unverified`).
+- **Go Enterprise** is not implemented. The Go template supports Admin and SaaS; the catalog refuses `enterprise` (or requires an explicit `--allow-unverified`).
 - **MySQL** is implemented in Laravel but no MySQL server was available for the homologation run; it is `unverified`.
 - **macOS and Windows** binaries are not claimed as verified by this environment. The CI matrix is the place to prove them.
 - **Rust** remains on 0.1.4 while the official skeleton is 0.2.0. The next upgrade needs a separate migration and rerun.
 - **Spatie packages** are published for both backends but are not adopted yet; the starter's RBAC, audit and document implementations are the verified path. See `docs/research/spatie-package-audit.md`.
 - **Studio visual screenshots** are only recorded when a real browser runs; otherwise the report says they did not run.
 - **Go resource/module generators** are not implemented; the Rust template keeps its native generator.
+- **Organization role editing** in the Go SaaS UI is not exposed; membership roles are owner/admin/member and are enforced server-side. The Rust template keeps its full tenant role editor.
 
 ## License
 

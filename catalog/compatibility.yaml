@@ -62,7 +62,19 @@ combinations:
     evidence: The same code path uses the PostgreSQL driver; no server was reachable.
   - backend: laravel-go
     template: studio-admin
-    profiles: [saas, enterprise]
+    profiles: [saas]
+    databases: [sqlite]
+    status: verified
+    evidence: Organizations, memberships, invitations, tenant scoping and negative isolation tests; HTTP create/switch/settings/invite/accept.
+  - backend: laravel-go
+    template: studio-admin
+    profiles: [saas]
+    databases: [postgres]
+    status: unverified
+    evidence: The same code path uses the PostgreSQL driver; no server was reachable.
+  - backend: laravel-go
+    template: studio-admin
+    profiles: [enterprise]
     databases: [sqlite, postgres]
     status: in-progress
-    evidence: Go tenancy and enterprise packages are not implemented; the CLI refuses the combination.
+    evidence: Go enterprise approvals/exports/webhooks are not implemented; the CLI refuses the combination.

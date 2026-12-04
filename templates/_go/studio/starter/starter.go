@@ -7,8 +7,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"go.laravel.com/config"
@@ -21,7 +23,7 @@ import (
 
 // Capabilities returns the capability ids enabled by the generated profile.
 func Capabilities() map[string]bool {
-	profile := strings.ToLower(configValue("STARTER_PROFILE", "admin"))
+	profile := currentProfile()
 	out := map[string]bool{}
 	add := func(values ...string) {
 		for _, value := range values {
@@ -39,9 +41,23 @@ func Capabilities() map[string]bool {
 	return out
 }
 
+var (
+	profileOnce sync.Once
+	profileName string
+)
+
 func configValue(key, fallback string) string {
-	env := config.NewEnv(nil)
-	return env.String(key, fallback)
+	if value, ok := os.LookupEnv(key); ok && value != "" {
+		return value
+	}
+	return config.ReadEnv(config.Root()).String(key, fallback)
+}
+
+func currentProfile() string {
+	profileOnce.Do(func() {
+		profileName = strings.ToLower(configValue("STARTER_PROFILE", "admin"))
+	})
+	return profileName
 }
 
 // Flash stores a short status message for the next Inertia page.
@@ -79,7 +95,7 @@ func Share(r *web.Request) (inertia.Props, error) {
 }
 
 func shellProps(r *web.Request, user *models.User) (map[string]any, error) {
-	permissions, err := Permissions(r, user.ID)
+	permissions, err := EffectivePermissions(r, user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -91,13 +107,25 @@ func shellProps(r *web.Request, user *models.User) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	navigation := navigation(permissions)
+	organizations, err := OrganizationsFor(r, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	tenant, err := ActiveOrganization(r, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	var tenantProp any
+	if tenant != nil {
+		tenantProp = tenant
+	}
+	items := navigation(permissions)
 	return map[string]any{
 		"user":                 map[string]any{"id": user.ID, "name": user.Name, "email": user.Email},
 		"permissions":          permissions,
-		"tenant":               nil,
-		"organizations":        []any{},
-		"navigation":           navigation,
+		"tenant":               tenantProp,
+		"organizations":        organizations,
+		"navigation":           items,
 		"appearance":           preference,
 		"unread_notifications": unread,
 	}, nil
@@ -113,6 +141,12 @@ func navigation(permissions []string) []map[string]string {
 		return false
 	}
 	items := []map[string]string{{"label": "Dashboard", "href": "/dashboard", "icon": "dashboard"}}
+	if has("organizations.read") {
+		items = append(items, map[string]string{"label": "Organizations", "href": "/organizations", "icon": "organizations"})
+	}
+	if has("platform.organizations.manage") {
+		items = append(items, map[string]string{"label": "Platform", "href": "/platform/organizations", "icon": "settings"})
+	}
 	if has("users.read") || has("users.manage") {
 		items = append(items, map[string]string{"label": "Users", "href": "/admin/users", "icon": "users"})
 	}
@@ -152,7 +186,7 @@ func Permissions(ctx context.Context, userID int64) ([]string, error) {
 
 // Can reports whether the user carries a permission.
 func Can(ctx context.Context, userID int64, permission string) (bool, error) {
-	permissions, err := Permissions(ctx, userID)
+	permissions, err := EffectivePermissions(ctx, userID)
 	if err != nil {
 		return false, err
 	}
@@ -180,15 +214,16 @@ func Require(ctx context.Context, userID int64, permission string) error {
 // caller, which decides whether the main action still succeeds.
 func Audit(ctx context.Context, actorID int64, action, resource string, resourceID int64, outcome, changes string) error {
 	return db.Table("audit_events").Insert(ctx, db.Values{
-		"actor_id":       actorID,
-		"action":         action,
-		"resource":       resource,
-		"resource_id":    resourceID,
-		"outcome":        outcome,
-		"changes":        changes,
-		"correlation_id": correlationID(),
-		"ip":             "",
-		"occurred_at":    time.Now().UTC(),
+		"organization_id": TenantID(ctx),
+		"actor_id":        actorID,
+		"action":          action,
+		"resource":        resource,
+		"resource_id":     resourceID,
+		"outcome":         outcome,
+		"changes":         changes,
+		"correlation_id":  correlationID(),
+		"ip":              "",
+		"occurred_at":     time.Now().UTC(),
 	})
 }
 

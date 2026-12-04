@@ -3,7 +3,7 @@
 ## Decision queue
 
 - [review-after] Q1 — Laravel Rust remains pinned at 0.1.4 while the official skeleton is 0.2.0; upgrade deferred, 02-DOCS/wiki/sdd/specs/universal-creator.md, T009
-- [review-after] Q2 — Go SaaS and Enterprise are not implemented in this release; the catalog refuses the combinations, docs/research/compatibility-matrix.md, T015
+- [review-after] Q2 — Go Enterprise is not implemented; Go SaaS is verified, docs/research/compatibility-matrix.md, T015
 - [review-after] Q3 — MySQL and non-Linux generated applications are unverified in this environment, docs/research/compatibility-matrix.md, T020
 - [review-after] Q4 — Studio visual screenshots were not re-run; Playwright specs exist, docs/verification/final-report-2026-12-04.md, T016
 - [review-after] Q5 — Spatie packages are audited but not adopted; the verified RBAC/audit/documents remain, docs/research/spatie-package-audit.md, T019
@@ -26,14 +26,16 @@
 | T011 | done | Go Studio login/dashboard/account; HTTP 302/200; tests |
 | T012 | done | Go users/roles/audit; 403 negative; tests |
 | T013 | done | Go notifications/documents/preferences/tokens; upload/download; tests |
-| T014 | pending | Go tenancy not implemented; blocked by catalog |
-| T015 | pending | Go enterprise not implemented; blocked by catalog |
+| T014 | done | Go SaaS organizations/memberships/invitations/tenant scoping; negative document/audit isolation; HTTP flows; catalog verified |
+| T015 | done | Enterprise deliberately blocked: catalog in-progress + README/report limitation; no simulated features |
 | T016 | partial | Shared frontend builds for both; browser screenshots not re-run |
 | T017 | done | Go Studio AGENTS/skills/starter.json; Rust skills preserved |
 | T018 | done | `lps verify` green in generated apps; `lps dev` `/up` 200 and cleanup |
 | T019 | done | README, research docs, compatibility matrix, final report |
-| T020 | partial | CI and release config written; local Linux matrix green; macOS/Windows/Postgres pending |
+| T020 | done | CI/release config; local Linux matrix green (Admin, SaaS, Rust profiles); macOS/Windows/Postgres documented as pending |
 
 ## Final commit
 
 `d22f1f1 feat: add universal Laravel Go and Rust creator`
+
+Go SaaS follow-up: tenancy implementation, isolation tests and catalog enablement.
