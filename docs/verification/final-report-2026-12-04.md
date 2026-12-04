@@ -165,4 +165,4 @@ A generated application was created outside the starter repository, dependencies
 
 ## Final state
 
-The repository is a working v0.1 universal creator with a verified Go Studio Admin and a verified Rust Studio Admin (including the Rust SaaS/Enterprise profiles at build/test level), a clean skeleton for both backends, honest compatibility rules and evidence. It is not a complete implementation of every item in the original commission; the gaps above are the difference, and none of them is presented as done.
+The repository is committed at `d22f1f1` and is a working v0.1 universal creator with a verified Go Studio Admin and a verified Rust Studio Admin (including the Rust SaaS/Enterprise profiles at build/test level), a clean skeleton for both backends, honest compatibility rules and evidence. It is not a complete implementation of every item in the original commission; the gaps above are the difference, and none of them is presented as done.
