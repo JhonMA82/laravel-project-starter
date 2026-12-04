@@ -125,6 +125,16 @@ go test ./...
 
 Result: passed. The Go Studio app registers `permission.New()`, uses Spatie tables (`roles`, `permissions`, `model_has_roles`, `role_has_permissions`), and the seed creates `super-admin` (`*`) and `admin`. Tests cover role creation, role assignment, permission-driven access and negative authorization. The custom `access_*` tables were removed from the migration.
 
+### Native resource generator
+
+```sh
+go run . starter:make-resource Supplier --fields "name:string,email:email,active:boolean"
+npm run build
+go run . migrate
+```
+
+Result: generated model, migration, CRUD handler, page, route, navigation entry, `resources.suppliers.manage` permission and a feature test. `go build`, `go test ./tests/feature`, `npm run types:check` and `npm run build` passed. HTTP: `/suppliers` 200 `Starter/Suppliers`, POST 302, list showed the row, PATCH updated, DELETE removed; the navigation item is present. The generated permission is appended to `GeneratedPermissions`, seeded for the admin role and granted to organization owners/admins.
+
 ### Native page generator
 
 ```sh
@@ -206,7 +216,7 @@ A generated application was created outside the starter repository, dependencies
 ## Next steps (in order)
 
 1. Adopt Spatie Permission on the backend(s) that pass a dedicated migration and negative tests; remove the duplicate custom RBAC only then.
-3. Add native Go resource/module/dashboard generators; `starter:make-page` is the first slice.
+3. Add native Go module/dashboard generators; `make-page` and `make-resource` are done.
 4. Run PostgreSQL/MySQL on a CI service and record the rows.
 5. Run Playwright/Chromium for light/dark desktop/mobile screenshots and commit the captures.
 6. Run the CI matrix on Linux, macOS and Windows before claiming platform support.

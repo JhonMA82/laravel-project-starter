@@ -35,6 +35,7 @@ func EnsureAdmin(ctx context.Context, name, email, password string) error {
 	if Capabilities()["approvals"] {
 		adminPermissions = append(adminPermissions, "enterprise.read", "enterprise.approve", "enterprise.export", "enterprise.manage")
 	}
+	adminPermissions = append(adminPermissions, GeneratedPermissions...)
 	if _, err := registrar.FindOrCreateRole(ctx, "admin", permissionGuard); err != nil {
 		return err
 	}

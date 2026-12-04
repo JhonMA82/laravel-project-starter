@@ -51,7 +51,7 @@ Read the relevant skill before changing an area:
 - `studio-admin-testing` — tests and verification.
 - `studio-admin-tenancy` — active tenant, organization scoping, invitations.
 - `studio-admin-enterprise` — approvals, exports and signed inbound/outgoing webhooks.
-- `studio-admin-generators` — native `make-page` generator.
+- `studio-admin-generators` — native `make-page` and `make-resource` generators.
 - `writing-laravel-go-apps`, `testing-laravel-go-apps`, `validation-and-input`, `database-and-models`, `inertia-frontend`, `queues-and-workflows` — official Laravel Go patterns.
 
 ## Do not

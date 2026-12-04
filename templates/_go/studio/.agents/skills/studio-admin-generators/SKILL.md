@@ -5,6 +5,19 @@ description: "Use when generating a Studio Admin page with the native Go command
 
 # Studio Admin generators (Go)
 
+## make-resource
+
+```sh
+go run . starter:make-resource Supplier --fields "name:string,email:email,active:boolean"
+npm run build
+go run . migrate
+```
+
+- Generates model, migration (registered in `migrations.All`), handler CRUD, Inertia page, route, navigation entry, generated permission and a feature test.
+- Supported field types: `string`, `email`, `text`, `integer`, `decimal`, `boolean`, `date`, `datetime`, `uuid`, `json`, `enum(a|b)`.
+- The generated permission is `resources.<table>.manage`; it is appended to `GeneratedPermissions`, added to the admin seed and to organization owner/admin effective permissions.
+- `--module` prefixes the table and route; `--dry-run`, `--force`.
+
 ## make-page
 
 ```sh

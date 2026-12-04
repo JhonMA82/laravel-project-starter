@@ -160,6 +160,7 @@ func EffectivePermissions(ctx context.Context, userID int64) ([]string, error) {
 	switch role {
 	case "owner", "admin":
 		extra = append(extra, "organization.manage", "documents.manage", "audit.read", "roles.manage", "api-tokens.manage")
+		extra = append(extra, GeneratedPermissions...)
 		if Capabilities()["approvals"] {
 			extra = append(extra, "enterprise.approve", "enterprise.export", "enterprise.manage")
 		}

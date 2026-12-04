@@ -62,6 +62,14 @@ npm run build
 
 The command creates `starter/reports.go`, `resources/js/pages/Starter/Reports.tsx`, a route and a navigation entry. Use `--dry-run` to inspect and `--force` to overwrite.
 
+Generate a full resource (model, migration, CRUD, page, route, navigation, permission and test):
+
+```sh
+go run . starter:make-resource Supplier --fields "name:string,email:email,active:boolean"
+npm run build
+go run . migrate
+```
+
 ## Verify
 
 ```sh

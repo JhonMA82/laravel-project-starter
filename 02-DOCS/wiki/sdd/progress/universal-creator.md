@@ -31,7 +31,7 @@
 | T016 | partial | Shared frontend builds for both; browser screenshots not re-run |
 | T017 | done | Go Studio AGENTS/skills/starter.json; Rust skills preserved |
 | T018 | done | `lps verify` green in generated apps; `lps dev` `/up` 200 and cleanup |
-| T019 | done | README, research docs, compatibility matrix, final report |
+| T019 | done | README, research docs, compatibility matrix, final report; Spatie Go and native page/resource generators documented |
 | T020 | done | CI/release config; local Linux matrix green (Admin, SaaS, Rust profiles); macOS/Windows/Postgres documented as pending |
 
 ## Final commit
