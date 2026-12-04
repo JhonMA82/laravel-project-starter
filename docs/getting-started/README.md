@@ -41,7 +41,7 @@ For an agent or script:
   --json
 ```
 
-Use `--dry-run` to see the files and steps without writing. Use `--target` to choose the directory. The creator refuses an existing target.
+Use `--dry-run` to see the files and steps without writing. Use `--target` to choose the directory. The creator refuses an existing target. Run `lps setup` after creation (or `npm ci` in the project) before `lps dev`; direct `npm run dev`/`laravel dev` checks the same dependency and explains what is missing.
 
 ## Configure
 

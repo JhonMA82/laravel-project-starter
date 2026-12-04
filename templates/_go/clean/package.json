@@ -3,6 +3,7 @@
     "type": "module",
     "scripts": {
         "dev": "concurrently --kill-others --names server,queue,vite --prefix-colors blue,green,magenta \"npm run dev:server\" \"npm run dev:queue\" \"npm run dev:vite\"",
+        "predev": "node -e \"const fs=require('node:fs'); if(!fs.existsSync('node_modules/.bin/concurrently')){console.error('Frontend dependencies are missing. Run lps setup (or npm ci) in this project, then retry.'); process.exit(1)}\"",
         "dev:server": "go run github.com/air-verse/air@v1.67.4",
         "dev:queue": "go run github.com/air-verse/air@v1.67.4 -tmp_dir storage/framework/air-queue -build.args_bin queue:work",
         "dev:vite": "vp dev",

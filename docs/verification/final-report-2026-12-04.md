@@ -125,6 +125,10 @@ go test ./...
 
 Result: passed. The Go Studio app registers `permission.New()`, uses Spatie tables (`roles`, `permissions`, `model_has_roles`, `role_has_permissions`), and the seed creates `super-admin` (`*`) and `admin`. Tests cover role creation, role assignment, permission-driven access and negative authorization. The custom `access_*` tables were removed from the migration.
 
+### Dev dependency preflight
+
+A generated Rust app without `lps setup` failed with `sh: line 1: concurrently: command not found`. `concurrently` was correctly declared in `devDependencies`; the cause was that `node_modules` did not exist. `lps dev` now checks `node_modules/.bin/concurrently` before starting npm and tells the user to run `lps setup`/`npm ci`; the Go/Rust templates add a `predev` script so direct `npm run dev` and `laravel dev` give the same actionable message. `go test ./internal/cli` passes the new `TestDevRequiresFrontendDependencies`; a fresh app was reproduced with both commands and the message exits 1 before spawning Vite.
+
 ### TUI wizard
 
 The interactive assistant is an inline Huh v2/Bubble Tea v2 form, not the previous line-based questionnaire; it deliberately keeps shell context because it is a summon–choose–exit wizard. `lps` and `lps new` open it only when stdin is a terminal, configuration is missing and `--yes`/`--json` are absent. It offers framework, name, target, template, database, profile and Docker, normalizes the selection, and shows a static review before confirmation; `Ctrl+C` cancels without writing; `Esc` clears the active filter. The review is static and accessible, so the profile and target shown are the ones that will be written.

@@ -38,7 +38,7 @@ npm run build
 ./lps dev --target .
 ```
 
-`lps dev` starts the backend, queue worker and Vite, waits for `/up`, then opens the browser. It never opens the browser before the application answers.
+`lps dev` starts the backend, queue worker and Vite, waits for `/up`, then opens the browser. It never opens the browser before the application answers. Run `lps setup` first (or `npm ci` in the generated project); without frontend dependencies `lps dev` now stops with an actionable message instead of `concurrently: command not found`.
 
 ## Commands
 

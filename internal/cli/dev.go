@@ -38,6 +38,9 @@ func newDevCommand() *cobra.Command {
 			if !fileExists(filepath.Join(dir, ".env")) {
 				return exit(exitFailure, errors.New(".env is missing; run lps setup --target "+dir))
 			}
+			if fileExists(filepath.Join(dir, "package.json")) && !fileExists(filepath.Join(dir, "node_modules", ".bin", "concurrently")) {
+				return exit(exitFailure, fmt.Errorf("frontend dependencies are missing in %s; run `lps setup --target %s` or `npm ci` in that directory before `lps dev`", dir, dir))
+			}
 			if port == 0 {
 				port = 8000
 			}

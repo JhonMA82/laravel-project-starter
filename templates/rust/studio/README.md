@@ -7,7 +7,7 @@ npm ci
 cargo run --locked -- migrate
 ```
 
-El generador crea un entorno local con una clave aleatoria. Si elegiste PostgreSQL, inicia el servidor y ajusta `DATABASE_URL` a una base existente. Define `STARTER_ADMIN_NAME`, `STARTER_ADMIN_EMAIL` y `STARTER_ADMIN_PASSWORD` en la terminal y ejecuta `cargo run --locked -- starter:admin`. Inicia web, worker y Vite con `npm run dev`.
+Ejecuta `lps setup` (o al menos `npm ci`) antes de `lps dev`/`npm run dev`; sin `node_modules` el wrapper muestra la instrucción y no arranca Vite. Si elegiste PostgreSQL, inicia el servidor y ajusta `DATABASE_URL` a una base existente. Define `STARTER_ADMIN_NAME`, `STARTER_ADMIN_EMAIL` y `STARTER_ADMIN_PASSWORD` en la terminal y ejecuta `cargo run --locked -- starter:admin`. Inicia web, worker y Vite con `npm run dev`.
 
 ```sh
 python tools/starter.py doctor

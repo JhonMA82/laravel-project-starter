@@ -22,3 +22,9 @@
 | 2026-12-02 | upstream-sync | Compare bytes and normalized snapshots, never decode text. | Studio Admin ships binary and Unicode assets; decoding risks silent corruption. |
 - 2026-12-04: Adopt Spatie Permission Go v0.1.3 for Go RBAC (roles/permissions/assignments) and add native `make-page`/`make-resource` generators; Rust Spatie adoption remains the next slice.
 - 2026-12-04: Replace the Rust custom RBAC with Spatie Permission Rust v0.1.3 (teams schema, registrar, migration); verified role CRUD, assignment, permission checks and deletion.
+
+## 2026-12-04 — bug: concurrently missing after generation (feature: dev-deps)
+Repro      — Rust app generated without `lps setup`; `npm run dev`/`laravel dev` prints `concurrently: command not found`.
+Cause      — `concurrently` is a devDependency, but `node_modules` was never installed; the raw npm error did not explain setup.
+Fix        — `lps dev` preflight and template `predev` now name `lps setup`/`npm ci`; regression test `TestDevRequiresFrontendDependencies`.
+Why missed — generated apps require setup, but direct `npm run dev` bypassed the CLI preflight.

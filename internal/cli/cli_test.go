@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -91,5 +93,22 @@ func TestNewRequiresAName(t *testing.T) {
 	_, err := run(t, "new", "--backend", "go", "--json")
 	if err == nil {
 		t.Fatal("expected a missing name to fail")
+	}
+}
+
+func TestDevRequiresFrontendDependencies(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("APP_ENV=local\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "starter.json"), []byte(`{"backend":"laravel-rust","template":"studio-admin"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"scripts":{"dev":"x"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := run(t, "dev", "--target", dir, "--no-browser")
+	if err == nil || !strings.Contains(err.Error(), "frontend dependencies are missing") {
+		t.Fatalf("dev error = %v, want actionable frontend dependency error", err)
 	}
 }
