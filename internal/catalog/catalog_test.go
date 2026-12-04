@@ -1,0 +1,99 @@
+package catalog_test
+
+import (
+	"errors"
+	"testing"
+
+	assets "github.com/JhonMA82/laravel-project-starter"
+	"github.com/JhonMA82/laravel-project-starter/internal/catalog"
+)
+
+func load(t *testing.T) *catalog.Catalog {
+	t.Helper()
+	cat, err := catalog.Load(assets.FS)
+	if err != nil {
+		t.Fatalf("load catalog: %v", err)
+	}
+	return cat
+}
+
+func TestCatalogLoadsAndResolvesDefaults(t *testing.T) {
+	cat := load(t)
+	res, err := cat.Resolve(catalog.Request{Name: "My Admin"})
+	if err == nil {
+		t.Fatal("expected a missing backend error")
+	}
+	res, err = cat.Resolve(catalog.Request{Name: "My Admin", Backend: "rust"})
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if res.Request.Identifier != "my-admin" {
+		t.Fatalf("identifier = %q", res.Request.Identifier)
+	}
+	if res.Request.Template != "studio-admin" || res.Request.Profile != "admin" {
+		t.Fatalf("defaults = %q/%q", res.Request.Template, res.Request.Profile)
+	}
+	if res.Request.Database != "sqlite" {
+		t.Fatalf("database = %q", res.Request.Database)
+	}
+}
+
+func TestDefaultDatabasePrefersAVerifiedCombination(t *testing.T) {
+	cat := load(t)
+	res, err := cat.Resolve(catalog.Request{Name: "Demo", Backend: "rust", Template: "studio-admin", Profile: "saas"})
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if res.Request.Database != "sqlite" {
+		t.Fatalf("saas default database = %q, want sqlite", res.Request.Database)
+	}
+}
+
+func TestUnsupportedProfileAndTemplateAreRefused(t *testing.T) {
+	cat := load(t)
+	_, err := cat.Resolve(catalog.Request{Name: "Demo", Backend: "go", Template: "clean", Profile: "admin"})
+	if err == nil {
+		t.Fatal("expected clean+admin to be refused")
+	}
+	var typed *catalog.Error
+	if !errors.As(err, &typed) || typed.Code != "unsupported" {
+		t.Fatalf("error = %#v", err)
+	}
+}
+
+func TestSaaSRequiresTenancy(t *testing.T) {
+	cat := load(t)
+	no := false
+	_, err := cat.Resolve(catalog.Request{
+		Name: "Demo", Backend: "rust", Template: "studio-admin", Profile: "saas", Tenancy: &no,
+	})
+	if err == nil {
+		t.Fatal("expected saas without tenancy to be refused")
+	}
+}
+
+func TestUnverifiedCombinationNeedsExplicitOptIn(t *testing.T) {
+	cat := load(t)
+	_, err := cat.Resolve(catalog.Request{
+		Name: "Demo", Backend: "go", Template: "studio-admin", Profile: "saas", Database: "sqlite",
+	})
+	if err == nil {
+		t.Fatal("expected the in-progress combination to be refused")
+	}
+	_, err = cat.Resolve(catalog.Request{
+		Name: "Demo", Backend: "go", Template: "studio-admin", Profile: "saas", Database: "sqlite",
+		AllowUnverified: true,
+	})
+	if err != nil {
+		t.Fatalf("expected opt-in to resolve: %v", err)
+	}
+}
+
+func TestInvalidIdentifiersAreRefused(t *testing.T) {
+	cat := load(t)
+	for _, identifier := range []string{"Con", "two words", "-leading", "UPPER"} {
+		if _, err := cat.Resolve(catalog.Request{Name: "Demo", Backend: "go", Identifier: identifier}); err == nil {
+			t.Fatalf("expected %q to be refused", identifier)
+		}
+	}
+}

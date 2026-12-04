@@ -1,11 +1,71 @@
-# Instalación y perfiles
+# Quick start
 
-Sigue el [inicio rápido](../../README.md). `rust-toolchain.toml` fija el toolchain. La CLI de Laravel 0.3.0 es opcional después del scaffolding.
+## Requirements
+
+- Go 1.27+ to build `lps`.
+- Go 1.27+ for a generated Laravel Go app.
+- Rust 1.99+ with `rustfmt` and `clippy` for a generated Laravel Rust app.
+- Node 22.18+, 24.11+ or 26+ and npm for the frontend.
+- Git.
+- SQLite (bundled by the drivers) or PostgreSQL 18.
+
+## Build the creator
 
 ```sh
-python starter.py new "Panel interno" --profile admin --no-customers --no-examples
-python starter.py new "Operación SaaS" --profile saas --database postgres --customers
-python starter.py new "Backoffice" --profile enterprise --no-tenancy --database sqlite --examples
+go build -o lps ./cmd/lps
+./lps versions
+./lps doctor
 ```
 
-Revisa `python starter.py new --help` para elegir tema, idioma regional, almacenamiento y Docker. En la aplicación generada ejecuta `python tools/starter.py doctor` y luego `python tools/starter.py doctor --deep`. En Windows usa `py -3` si el alias `python` abre Microsoft Store y `$env:NOMBRE` al definir variables en PowerShell.
+## Create
+
+```sh
+./lps new inventory \
+  --backend go \
+  --template studio-admin \
+  --profile admin \
+  --database sqlite
+```
+
+Without flags, `lps` starts the interactive wizard. For an agent or script:
+
+```sh
+./lps new inventory \
+  --backend rust \
+  --template studio-admin \
+  --profile admin \
+  --database sqlite \
+  --yes \
+  --json
+```
+
+Use `--dry-run` to see the files and steps without writing. Use `--target` to choose the directory. The creator refuses an existing target.
+
+## Configure
+
+```sh
+cd inventory
+../lps setup --target .
+```
+
+`setup` runs `npm ci`, `go mod tidy` or `cargo fetch`, migrations, and the production build. To create the first administrator, export `STARTER_ADMIN_NAME`, `STARTER_ADMIN_EMAIL` and a unique `STARTER_ADMIN_PASSWORD` before rerunning setup with `--skip-install --skip-build`.
+
+## Run
+
+```sh
+./lps dev --target .
+```
+
+The browser opens only after `/up` responds. Use `--no-browser` in CI or headless sessions.
+
+## Verify
+
+```sh
+./lps verify --target .
+```
+
+## Clean vs Studio Admin
+
+- `--template clean --profile clean`: the official skeleton only.
+- `--template studio-admin --profile admin`: the administrative foundation verified for Go and Rust.
+- `--template studio-admin --profile saas|enterprise`: Rust only in this release; Go refuses it until tenancy/enterprise are homologated.

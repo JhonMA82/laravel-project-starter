@@ -94,7 +94,7 @@ files, dry-run and idempotency.
 
 ## Generated applications
 
-`starter.py new` copies `templates/base` and the selected profile. The upstream subsystem lives only
+`lps new` composes the embedded tree and the selected profile. The Python entry point only runs upstream maintenance. The upstream subsystem lives only
 at the repository root, so a generated application contains no `upstream/`, no `tools/upstream/` and
 no upstream workflow. Existing applications update Laravel Rust with the official framework tools,
 never with a starter-specific upgrade command.

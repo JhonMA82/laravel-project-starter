@@ -26,8 +26,8 @@ revocadas y una lectura cruzada de Customer por id. La matriz completa por recur
 ## Operación
 
 ```sh
-cargo audit --file templates/base/Cargo.lock
-npm audit --prefix templates/base
+cargo audit --file templates/rust/studio/Cargo.lock
+npm audit --prefix templates/rust/studio
 npm audit --prefix profiles/examples
 python -m unittest discover -s tests/upstream -v
 ```

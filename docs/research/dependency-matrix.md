@@ -1,3 +1,5 @@
+> Historical Rust-only matrix. The current matrix is [compatibility-matrix.md](compatibility-matrix.md).
+
 # Matriz de dependencias y referencias
 
 Corte de auditoría del 1 de diciembre de 2026 en México. Las versiones de manifest se identifican como tales. La aceptación de una dependencia exige resolverla desde el registro correspondiente, fijar su versión con el lockfile y ejecutar los flujos que consumen su integración. La matriz registra decisiones de selección y evidencia upstream.

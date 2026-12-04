@@ -33,3 +33,20 @@ En una actualización, resolver las versiones en una rama de trabajo, cotejar li
 | microsoft/playwright | Playwright Test 1.65.2 | Pruebas contra servidor, worker, migraciones y Chromium reales |
 
 TanStack Start fue una referencia de equivalencia. TanStack Table, Zod y otros paquetes visuales están presentes donde los ejemplos adaptados los usan. Ignite, Filament, los ports Spatie y el starter Laravel PHP son referencias de diseño o análisis. La versión instalada de cada dependencia y su integridad quedan en los lockfiles.
+
+
+## Laravel Go y Spatie (4 de diciembre de 2026)
+
+| Fuente | Referencia | Licencia | Uso |
+| --- | --- | --- | --- |
+| laravel/go | `go.laravel.com v0.2.0` | MIT | Framework del backend Go |
+| laravel/rust | rama 0.x, esqueleto oficial 0.2.0; commit `af5a71e6cc376e17101377af2498388d3012c1b6` para el árbol 0.1.4 | MIT | Clean Rust y comparación de versiones |
+| Laravel CLI | 0.5.0, binario oficial Linux x64 | MIT | Generación del esqueleto Go y comparación del Rust |
+| spatie/laravel-permission-go | `v0.1.3` | MIT | Auditoría; no adoptado |
+| spatie/laravel-permission-rust | `v0.1.3` | MIT | Auditoría; no adoptado |
+| spatie/laravel-activitylog-go | `v0.1.2` | MIT | Auditoría; requiere Laravel Go 0.1.0 |
+| spatie/laravel-activitylog-rust | `v0.2.2` | MIT | Auditoría; rango compatible |
+| spatie/laravel-medialibrary-go | `v0.1.1` | MIT | Auditoría; requiere Laravel Go 0.1.0 |
+| spatie/laravel-medialibrary-rust | `v0.1.6` | MIT | Auditoría; rango compatible |
+
+Los árboles `templates/_go/clean` y `templates/_go/studio` se derivaron del esqueleto oficial y del trabajo de Studio Admin del starter. Las modificaciones locales están descritas en `docs/research/existing-starter-audit.md` y en los propios `AGENTS.md`.

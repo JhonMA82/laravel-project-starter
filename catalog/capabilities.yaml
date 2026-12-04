@@ -1,0 +1,75 @@
+version: 1
+capabilities:
+  - id: identity
+    name: Identity and authentication
+    description: Login, logout, session management, password change and account profile.
+    backends: [laravel-go, laravel-rust]
+    status: verified
+  - id: users
+    name: Users
+    description: User listing, activation and administration.
+    backends: [laravel-go, laravel-rust]
+    status: verified
+  - id: rbac
+    name: Roles and permissions
+    description: Roles, granular permissions and server-side authorization.
+    backends: [laravel-go, laravel-rust]
+    status: verified
+  - id: audit
+    name: Audit log
+    description: Actor, action, resource, organization and before/after changes.
+    backends: [laravel-go, laravel-rust]
+    status: verified
+  - id: documents
+    name: Documents
+    description: Authorized upload, private storage and download.
+    backends: [laravel-go, laravel-rust]
+    status: verified
+  - id: notifications
+    name: Notifications
+    description: Persistent notifications, read state and preferences.
+    backends: [laravel-go, laravel-rust]
+    status: verified
+  - id: preferences
+    name: Preferences
+    description: Per-user locale, theme, timezone and communication preferences.
+    backends: [laravel-go, laravel-rust]
+    status: verified
+  - id: api
+    name: API tokens
+    description: Personal access tokens, scopes and revocation.
+    backends: [laravel-go, laravel-rust]
+    status: verified
+  - id: organizations
+    name: Organizations
+    description: Organizations, memberships, invitations and owner/admin roles.
+    backends: [laravel-rust]
+    status: verified
+    note: Go organizations are not implemented in this release.
+  - id: tenancy
+    name: Shared-database tenancy
+    description: Explicit tenant scope on queries, mutations, files and audit.
+    backends: [laravel-rust]
+    status: verified
+    note: Go tenancy is not implemented in this release.
+    security: negative isolation tests required
+  - id: approvals
+    name: Approvals
+    description: Request, approve and reject long-running operations.
+    backends: [laravel-rust]
+    status: verified
+  - id: exports
+    name: Asynchronous exports
+    description: Queued exports with progress and download.
+    backends: [laravel-rust]
+    status: verified
+  - id: webhooks
+    name: Signed webhooks
+    description: Outgoing signed webhooks with retries, and incoming replay protection.
+    backends: [laravel-rust]
+    status: verified
+  - id: operations
+    name: Operations
+    description: Health, readiness, structured logs and operational diagnostics.
+    backends: [laravel-go, laravel-rust]
+    status: verified

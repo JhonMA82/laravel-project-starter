@@ -1,3 +1,5 @@
+> Superseded by [compatibility-matrix.md](compatibility-matrix.md), which reflects the universal Go/Rust catalog. The Rust-only notes below are kept for historical context.
+
 # Compatibilidad de la base técnica
 
 ## Resolución exacta de la plantilla oficial

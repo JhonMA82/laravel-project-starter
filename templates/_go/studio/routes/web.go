@@ -1,0 +1,64 @@
+package routes
+
+import (
+	"net/http"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"app/starter"
+)
+
+func Web(route *routing.Router, cfg *config.Config) {
+	route.Get("/", func(*web.Request) *web.Response {
+		return web.Redirect("/dashboard")
+	})
+
+	route.Get("/login", starter.ShowLogin).Name("login")
+	route.Post("/login", starter.Login)
+	route.Post("/logout", starter.Logout).Middleware(auth.Authenticate{})
+
+	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Get("/dashboard", starter.Dashboard)
+		route.Get("/components", starter.ShowComponents)
+
+		route.Get("/settings/account", starter.ShowAccount)
+		route.Patch("/settings/account", starter.UpdateAccount)
+		route.Put("/settings/password", starter.UpdatePassword)
+		route.Delete("/settings/sessions", starter.DestroyOtherSessions)
+		route.Get("/settings/appearance", starter.ShowAppearance)
+		route.Patch("/settings/appearance", starter.UpdateAppearance)
+
+		route.Get("/admin/users", starter.ShowUsers)
+		route.Post("/admin/users", starter.StoreUser)
+		route.Patch("/admin/users/{user}", starter.UpdateUser)
+		route.Put("/admin/users/{user}/roles", starter.UpdateUserRoles)
+		route.Get("/admin/roles", starter.ShowRoles)
+		route.Post("/admin/roles", starter.CreateRole)
+		route.Patch("/admin/roles/{role}", starter.UpdateRole)
+		route.Delete("/admin/roles/{role}", starter.DeleteRole)
+
+		route.Get("/audit", starter.ShowAudit)
+		route.Get("/audit/export", starter.ExportAudit)
+
+		route.Get("/notifications", starter.ShowNotifications)
+		route.Post("/notifications/read-all", starter.MarkAllNotificationsRead)
+		route.Post("/notifications/{notification}/read", starter.MarkNotificationRead)
+		route.Put("/notifications/preferences", starter.UpdateNotificationPreferences)
+
+		route.Get("/documents", starter.ShowDocuments)
+		route.Post("/documents", starter.StoreDocument)
+		route.Get("/documents/{document}/download", starter.DownloadDocument)
+		route.Delete("/documents/{document}", starter.DeleteDocument)
+
+		route.Get("/settings/api-tokens", starter.ShowTokens)
+		route.Post("/settings/api-tokens", starter.IssueToken)
+		route.Delete("/settings/api-tokens/{token}", starter.RevokeToken)
+	})
+
+	route.Fallback(func(*web.Request) *web.Response {
+		return web.Abort(http.StatusNotFound)
+	})
+}

@@ -1,0 +1,17 @@
+version: 1
+databases:
+  - id: sqlite
+    name: SQLite
+    default_for: [clean, admin]
+    status: verified
+    note: Zero-service database; the default when no server is available.
+  - id: postgres
+    name: PostgreSQL
+    default_for: [saas, enterprise]
+    status: verified
+    server: "18"
+  - id: mysql
+    name: MySQL
+    default_for: []
+    status: unverified
+    note: Driver and migrations are implemented, but no MySQL server is available in the homologation environment.

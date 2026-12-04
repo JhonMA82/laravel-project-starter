@@ -1,0 +1,23 @@
+version: 1
+frameworks:
+  - id: laravel-go
+    name: Laravel Go
+    language: go
+    version: 0.2.0
+    min_toolchain: "1.27"
+    docs: https://laravel.com/go/docs
+    source: https://github.com/laravel/go
+    license: MIT
+    status: beta
+    verified: true
+  - id: laravel-rust
+    name: Laravel Rust
+    language: rust
+    version: 0.1.4
+    min_toolchain: "1.99"
+    docs: https://laravel.com/rust/docs
+    source: https://github.com/laravel/rust
+    license: MIT
+    status: beta
+    verified: true
+    note: The repository stays on 0.1.4 until the 0.2.0 upgrade is homologated; lps update reports the newer upstream without adopting it.

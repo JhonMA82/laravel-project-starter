@@ -1,0 +1,68 @@
+version: 1
+combinations:
+  - backend: laravel-go
+    template: clean
+    profiles: [clean]
+    databases: [sqlite]
+    status: verified
+    evidence: Official 0.2.0 skeleton; go build, go test, npm types+build.
+  - backend: laravel-go
+    template: clean
+    profiles: [clean]
+    databases: [postgres]
+    status: unverified
+    evidence: Driver and docs exist; no PostgreSQL server was reachable in the homologation environment.
+  - backend: laravel-go
+    template: clean
+    profiles: [clean]
+    databases: [mysql]
+    status: unverified
+    evidence: Driver exists; no MySQL server is available.
+  - backend: laravel-rust
+    template: clean
+    profiles: [clean]
+    databases: [sqlite]
+    status: verified
+    evidence: laravel-rust =0.1.4; cargo fmt/clippy/test, npm types+build.
+  - backend: laravel-rust
+    template: clean
+    profiles: [clean]
+    databases: [postgres]
+    status: unverified
+    evidence: Driver exists; no PostgreSQL server was reachable.
+  - backend: laravel-rust
+    template: clean
+    profiles: [clean]
+    databases: [mysql]
+    status: unverified
+    evidence: Driver exists; no MySQL server is available.
+  - backend: laravel-rust
+    template: studio-admin
+    profiles: [admin, saas, enterprise]
+    databases: [sqlite]
+    status: verified
+    evidence: Generated apps for admin, saas and enterprise; cargo fmt/clippy/test, npm ci/types/build. Tenant isolation E2E was not re-run.
+  - backend: laravel-rust
+    template: studio-admin
+    profiles: [admin, saas, enterprise]
+    databases: [postgres]
+    status: unverified
+    evidence: PostgreSQL URL support exists; no server was reachable in the homologation environment.
+  - backend: laravel-go
+    template: studio-admin
+    profiles: [admin]
+    databases: [sqlite]
+    status: verified
+    evidence: go build, go test, HTTP login/dashboard/users/audit/documents/tokens, npm types+build.
+  - backend: laravel-go
+    template: studio-admin
+    profiles: [admin]
+    databases: [postgres]
+    status: unverified
+    evidence: The same code path uses the PostgreSQL driver; no server was reachable.
+  - backend: laravel-go
+    template: studio-admin
+    profiles: [saas, enterprise]
+    databases: [sqlite, postgres]
+    status: in-progress
+    evidence: Go tenancy and enterprise packages are not implemented; the CLI refuses the combination.

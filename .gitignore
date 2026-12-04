@@ -11,3 +11,10 @@
 !**/.env.compose.example
 **/storage/app/private/
 **/storage/logs/*.log
+/lps
+/bin/
+**/storage/database.sqlite
+/.rsc/
+/.rsc.json
+/.omp/
+/01-TOOLS/

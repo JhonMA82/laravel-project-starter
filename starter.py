@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Run the repository's portable scaffold tooling."""
+"""Upstream maintenance entry point.
+
+Application creation and updates are handled by the `lps` Go executable.
+This script is optional maintenance tooling and is never required by `lps`
+or by a generated application.
+"""
 from pathlib import Path
 import sys
 
@@ -10,9 +15,6 @@ if len(sys.argv) > 1 and sys.argv[1] == "upstream":
 
     raise SystemExit(upstream_main(sys.argv[2:]))
 
-sys.path.insert(0, str(ROOT / "templates" / "base" / "tools"))
-
-from starter import main
-
-if __name__ == "__main__":
-    raise SystemExit(main(repository=ROOT))
+print("Use `lps` to create applications.")
+print("Upstream maintenance only: python starter.py upstream <command>")
+raise SystemExit(2)

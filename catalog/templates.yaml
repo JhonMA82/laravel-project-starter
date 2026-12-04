@@ -1,0 +1,20 @@
+version: 1
+templates:
+  - id: clean
+    name: Clean
+    version: 1.0.0
+    description: The official Laravel skeleton for the selected backend, without Studio Admin.
+    backends: [laravel-go, laravel-rust]
+    profiles: [clean]
+    tree: clean
+    status: verified
+  - id: studio-admin
+    name: Studio Admin
+    version: 1.0.0
+    description: Studio Admin shell with the capabilities required by the selected profile.
+    backends: [laravel-go, laravel-rust]
+    profiles: [admin, saas, enterprise]
+    tree: studio
+    status: verified
+    license: MIT
+    provenance: https://github.com/arhamkhnz/next-shadcn-admin-dashboard

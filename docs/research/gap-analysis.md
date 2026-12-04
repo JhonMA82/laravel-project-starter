@@ -18,3 +18,19 @@ La clasificación describe el origen de cada capacidad. El cierre de una brecha 
 | Generador de aplicación y recursos | Implementada por el starter | El generador oficial produce la base Laravel Rust. El starter aporta perfiles y generación coordinada de backend, frontend y pruebas. |
 | Customers | Implementada por el starter | Módulo opcional que demuestra la composición de servicios transversales. Verificar generación con y sin el módulo. |
 | Cobros de un proveedor | Integración opcional | Los planes y límites locales requieren persistencia propia. Toda integración de pagos se verifica contra el entorno de pruebas del proveedor. |
+
+
+## Brechas de la transformación universal (4 de diciembre de 2026)
+
+| Capacidad | Go | Rust | Decisión |
+| --- | --- | --- | --- |
+| Creación de aplicaciones | `lps new` + plantilla embebida | `lps new` + plantilla embebida | Implementado y verificado |
+| Clean | esqueleto oficial 0.2.0 | esqueleto oficial 0.1.4 | Implementado |
+| Studio Admin Admin | cuenta, usuarios, roles, auditoría, documentos, notificaciones, preferencias, tokens | completo | Go verificado; Rust verificado |
+| Studio Admin SaaS | sin organizaciones/membresías/invitaciones | completo | Go pendiente; la CLI lo rechaza |
+| Studio Admin Enterprise | sin aprobaciones/exports/webhooks | completo | Go pendiente; la CLI lo rechaza |
+| Generadores nativos | no implementados | generador Python existente | Go pendiente; Rust conserva su herramienta |
+| Spatie Permission | paquete v0.1.3 compatible con Go 0.2.0 | paquete v0.1.3 con rango compatible | No adoptado en este release; ver auditoría |
+| Spatie Activitylog/Media Library/Query Builder | paquetes declaran Go 0.1.0 | rangos compatibles | No adoptado; requiere prueba de compilación |
+| Multi-plataforma | Linux amd64 verificado | Linux amd64 verificado | Windows/macOS pendientes de CI |
+| MySQL | driver y migraciones sin servidor | idem | No verificado |

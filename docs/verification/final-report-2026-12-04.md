@@ -1,0 +1,168 @@
+# Final report — Laravel Project Starter — 2026-12-04
+
+## Starting point
+
+- Repository: `JhonMA82/rust-admin-starter`
+- HEAD at clone: `afbd5305b238da9856193d1a4682a4375d04dbe3`
+- State: Laravel Rust 0.1.4 starter with Studio Admin, a Python scaffold and no Laravel Go support.
+- Workspace: `/home/juan/Dev/laravel-project-starter` (the upstream history was preserved).
+
+## What changed
+
+- Added the standalone Go CLI `lps` (`cmd/lps`, `internal/`).
+- Added the embedded, versioned catalog (`catalog/`).
+- Split the templates into `templates/_go/{clean,studio}` and `templates/rust/{clean,studio}`; moved the previous Rust tree with `git mv`.
+- Added the Go Studio Admin backend (account, users, roles, audit, documents, notifications, preferences, tokens) and its Go tests.
+- Added Go Studio Admin skills, `AGENTS.md`, README and CI.
+- Added starter maintenance skills and the ASDD records.
+- Replaced the old Python scaffold entry point with `lps`; `starter.py` now only runs optional upstream maintenance.
+- Added creator/CI/release configuration (`.github/workflows/verification.yml`, `.goreleaser.yaml`).
+
+## Versions
+
+| Component | Version | Evidence |
+| --- | --- | --- |
+| Laravel Go | 0.2.0 | `go.laravel.com v0.2.0`; skeleton generated with Laravel CLI 0.5.0 |
+| Laravel Rust | 0.1.4 | `Cargo.toml` pinned `=0.1.4`; `Cargo.lock` |
+| Laravel CLI | 0.5.0 | `laravel --version` |
+| Go | 1.27.4 | `go version` |
+| Rust | 1.101.0-nightly | `rustc --version` |
+| Node / npm | 26.12.1 / 11.20.0 | `node --version`, `npm --version` |
+| Inertia React / server | 3.8.0 / 0.1.1 | lockfiles |
+| React / TypeScript / Vite Plus | 19.3.0 / 5.9.3 / 1.8.0 | lockfiles |
+
+## Verified (commands actually run)
+
+### Creator
+
+```sh
+go build ./...
+go test ./...
+go vet ./...
+```
+
+Result: all passed. Packages: catalog, CLI, compose. `gofmt -l cmd internal` is clean after formatting.
+
+### Catalog and CLI
+
+```sh
+./lps templates list --json
+./lps capabilities list --backend laravel-go --json
+./lps versions --json
+./lps update --json
+./lps doctor --target <app> --json
+```
+
+Result: valid envelopes. `update` reports Laravel Go 0.2.0 current and Laravel Rust 0.2.0 available (the starter remains on 0.1.4).
+
+### Go clean
+
+```sh
+lps new demo --backend go --template clean --profile clean --database sqlite --yes
+lps setup --target .
+lps verify --target .
+```
+
+Result: `npm ci`, `go mod tidy`, migrations, `npm run build`, `go build ./...`, `go test ./...`, `npm run types:check` and `npm run build` passed.
+
+### Go Studio Admin
+
+```sh
+lps new demo --backend go --template studio-admin --profile admin --database sqlite --yes
+lps setup --target .
+lps verify --target .
+```
+
+Result: passed. Additional HTTP evidence:
+
+- `/up` → 200.
+- Guest `/dashboard` → 302 `/login`.
+- Login with the seeded admin → 302 `/dashboard`; `/dashboard` → 200 `Starter/Dashboard`.
+- `/admin/users`, `/admin/roles`, `/audit`, `/notifications`, `/documents`, `/settings/account`, `/settings/appearance`, `/settings/api-tokens`, `/components` → 200 with the expected component and `_starter` props.
+- A user without a role: `/admin/users`, `/admin/roles`, `/audit`, `/settings/api-tokens` → 403.
+- A user with `documents.read`: `/documents` → 200.
+- Create role, create user, assign role, account update, issue token, upload/download PDF, read notifications and CSV audit export → observed with the expected rows and responses.
+- `go test ./tests/...` → green (guest redirect, login page, negative authorization, admin access, non-admin mutation).
+
+### Rust clean
+
+```sh
+lps new demo --backend rust --template clean --profile clean --database sqlite --yes
+lps setup --target .
+lps verify --target .
+```
+
+Result: after pinning `laravel-rust = "=0.1.4"` and patching the driver feature, `cargo fmt --check`, `cargo clippy`, `cargo test --locked`, `npm run types:check` and `npm run build` passed.
+
+### Rust Studio Admin, SaaS and Enterprise
+
+```sh
+lps new demo --backend rust --template studio-admin --profile admin|saas|enterprise --database sqlite --yes
+lps setup --target .          # admin
+lps verify --target .         # admin
+cargo check --locked          # saas, enterprise
+cargo test --locked           # saas, enterprise
+```
+
+Result: Admin `cargo fmt --check`, `cargo clippy`, `cargo test`, frontend typecheck/build passed. SaaS and Enterprise compile with their Cargo features and their test suites pass. The generated `starter.json` contains the expected capabilities.
+
+### Dev runner
+
+```sh
+lps dev --target <go-studio-app> --no-browser
+```
+
+Result: the server, queue worker and Vite started; `/up` returned 200; `/login` returned the Inertia page. The browser was not opened because `--no-browser` was used (and no visual verdict is claimed).
+
+### Standalone
+
+A generated application was created outside the starter repository, dependencies were installed and its checks ran without importing the creator. The generated app has its own `go.mod`/`Cargo.toml`, `.env`, `starter.json` and skills.
+
+## Implemented but not verified here
+
+- **PostgreSQL** for any backend: no server was reachable. Docker access was denied and Podman rootless failed with `newuidmap: Could not set caps`; the local `psql` client has no server. The catalog marks these rows `unverified`.
+- **MySQL/MariaDB**: no server.
+- **Windows/macOS generated applications**: no runner here; the CLI cross-build is covered by CI, but that is not proof that installers work on those systems.
+- **Browser visuals**: the Playwright specs exist; Chromium was not launched in this final run, so no screenshot verdict is claimed.
+- **Rust SaaS/Enterprise tenant isolation E2E**: the apps compile and their test suites pass, but the existing Rust Playwright/tenant flows were not re-executed in this run.
+- **Email delivery and password reset**: notifications persist; transactional email was not exercised against a real mailer.
+
+## Not supported in this release
+
+- **Go SaaS and Enterprise**: the Go Studio template implements the Admin profile. The catalog refuses `go + studio-admin + saas|enterprise` (or requires `--allow-unverified`) and the README says so. This is a scope gap, not a silent mock.
+- **Go resource/module/dashboard generators**: not implemented. The Rust template keeps its Python generator; the brief's native-generator requirement is only partially met.
+- **Spatie package adoption**: audited, not adopted. Permission Go/Rust are compatible and are the first candidates; the existing RBAC/audit/documents are the verified path. See `docs/research/spatie-package-audit.md`.
+- **Database-per-tenant, billing, SSO, RAG, MCP**: out of scope.
+
+## Residual risks
+
+1. **Laravel Go beta API drift.** The code uses the installed v0.2.0 module; a future 0.3 can break it. Mitigation: pinned version, compatibility matrix, `lps update` only reports.
+2. **Rust 0.1.4 vs 0.2.0.** The official skeleton is newer. Mitigation: pinned lock, `cargo test` evidence, explicit limitation and upgrade skill.
+3. **Go SaaS/Enterprise gap.** A user expecting the full profile matrix on Go will hit a refusal. Mitigation: catalog and README state it; the next work item is tenancy with negative isolation tests.
+4. **Spatie gap.** The brief prioritizes Spatie; the release keeps verified custom modules. Mitigation: audit and adoption plan; do not claim Spatie integration.
+5. **Visual verification.** No browser run in this final pass; the shell may still have visual regressions. Mitigation: run Playwright/Chromium before a release.
+6. **Cross-platform.** Linux amd64 is the only executed environment. CI is configured, but a green CI run is future evidence.
+
+## Architecture decisions
+
+- **Embedded full trees** instead of calling `laravel new` at generation time: deterministic, offline, testable, independent of the user's Laravel CLI version. The official skeleton is copied at homologation time.
+- **Typed patches** instead of fragile text replacement: a missing/duplicated anchor fails the generation.
+- **Atomic publish** into a temporary directory: an interrupted run never leaves a half-written target.
+- **One CLI, two native backends**: no forced layout parity; Go packages stay at the root, Rust modules stay under `src/`.
+- **Server-side authorization**: `starter.Require` on every mutation; the UI is not the security boundary.
+- **No default admin password**: `STARTER_ADMIN_*` and a minimum length are required.
+- **Honest compatibility statuses**: `verified`, `unverified`, `in-progress`, `unsupported`; the resolver enforces them.
+
+## Next steps (in order)
+
+1. Implement Go tenancy (organizations, memberships, invitations, tenant scope) with negative isolation tests; then enable the Go SaaS row.
+2. Implement Go enterprise capabilities or explicitly keep them Rust-only in the catalog and docs.
+3. Adopt Spatie Permission on the backend(s) that pass a dedicated migration and negative tests; remove the duplicate custom RBAC only then.
+4. Add native Go resource/module/dashboard generators; keep the Rust generator or port it.
+5. Run PostgreSQL/MySQL on a CI service and record the rows.
+6. Run Playwright/Chromium for light/dark desktop/mobile screenshots and commit the captures.
+7. Run the CI matrix on Linux, macOS and Windows before claiming platform support.
+
+## Final state
+
+The repository is a working v0.1 universal creator with a verified Go Studio Admin and a verified Rust Studio Admin (including the Rust SaaS/Enterprise profiles at build/test level), a clean skeleton for both backends, honest compatibility rules and evidence. It is not a complete implementation of every item in the original commission; the gaps above are the difference, and none of them is presented as done.
