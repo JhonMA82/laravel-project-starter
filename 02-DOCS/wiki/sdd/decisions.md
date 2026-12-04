@@ -21,3 +21,4 @@
 | 2026-12-02 | upstream-sync | Upstream tooling lives in the repository root, not `templates/base`. | Generated applications must not inherit it. |
 | 2026-12-02 | upstream-sync | Compare bytes and normalized snapshots, never decode text. | Studio Admin ships binary and Unicode assets; decoding risks silent corruption. |
 - 2026-12-04: Adopt Spatie Permission Go v0.1.3 for Go RBAC (roles/permissions/assignments) and add native `make-page`/`make-resource` generators; Rust Spatie adoption remains the next slice.
+- 2026-12-04: Replace the Rust custom RBAC with Spatie Permission Rust v0.1.3 (teams schema, registrar, migration); verified role CRUD, assignment, permission checks and deletion.

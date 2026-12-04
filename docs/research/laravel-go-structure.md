@@ -35,7 +35,7 @@ services/                  servicios compartidos
 ## Lo que el starter añade
 
 - `starter/` con cuenta, acceso, auditoría, documentos, notificaciones, preferencias y tokens.
-- `models/starter.go` con `TableName()` para tablas `access_*`, `starter_*` y `audit_events`.
+- `models/starter.go` con `TableName()` para tablas `permissions`, `starter_*` y `audit_events`.
 - Una migración `0002_01_01_000000_create_starter_tables` que altera `users` y crea las tablas.
 - `starter.Share` para el prop `_starter` que consume el AppShell.
 - Pruebas feature de autenticación, autorización negativa y Admin.

@@ -30,7 +30,7 @@ Estrellas observadas: Permission Go/Rust 4/6, Activitylog 2/3, Media Library 2/4
 
 1. Los paquetes existen y son MIT; no se inventó ningún nombre.
 2. **Spatie Permission Go v0.1.3 está adoptado**: registra sus tablas, el seed crea `super-admin` (`*`) y `admin`, los handlers de usuarios/roles/permisos usan el registrar y las pruebas cubren CRUD de rol y asignación.
-3. Rust conserva su RBAC propio verificado porque el cambio de esquema/UI es una migración separada; Permission Rust sigue siendo el primer candidato.
+3. **Spatie Permission Rust v0.1.3 está adoptado**: usa la migración del paquete con teams, registra `Registrar<TeamRole>`, reemplaza las tablas `access_*` por el esquema Spatie y las pruebas cubren bootstrap, roles globales, asignación, permisos y borrado; el registrar del paquete confirma los mismos grants.
 4. Activitylog, Media Library y Query Builder Go declaran `go.laravel.com v0.1.0`, anterior al esqueleto actual; requieren una prueba de compilación antes de prometerlos.
 5. Webhooks, backup, PDF y Stripe quedan fuera hasta que una aplicación real necesite esa capacidad y se verifiquen firmas, reintentos e idempotencia.
 

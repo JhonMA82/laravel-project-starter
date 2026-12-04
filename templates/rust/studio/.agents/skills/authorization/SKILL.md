@@ -7,7 +7,7 @@ description: Enforce authorization with Laravel Rust policies, persistent grants
 
 ## Model
 
-- Grants persist per user/role and are resolved by `src/starter/access.rs`.
+- Grants persist in Spatie tables (`roles`, `permissions`, `role_has_permissions`, `model_has_roles`, `model_has_permissions`) and are resolved by `src/starter/access.rs`. The package owns the schema and `Registrar<TeamRole>`; global scope uses team id 0, organization scope uses the organization id.
 - Routes under the authenticated group call policy checks in the handler.
 - Tenant scope is resolved by `src/starter/tenancy.rs` before any table access.
 - `*` means all permissions for platform operators; do not grant it casually.

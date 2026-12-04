@@ -1,6 +1,6 @@
 # Aplicación Rust Admin Starter
 
-Este proyecto incluye su backend Laravel Rust, frontend Inertia y React, migraciones y herramientas de generación. Revisa `starter.json` para ver el perfil y las opciones disponibles.
+Este proyecto incluye su backend Laravel Rust, frontend Inertia y React, migraciones y herramientas de generación. Los roles y permisos usan Spatie Permission Rust (`roles`, `permissions`, pivotes y `team_id`); el alcance global usa team 0 y cada organización su id. Revisa `starter.json` para ver el perfil y las opciones disponibles.
 
 ```sh
 npm ci

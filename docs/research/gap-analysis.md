@@ -10,7 +10,7 @@ La clasificación describe el origen de cada capacidad. El cierre de una brecha 
 | Componentes, tokens, layouts y catálogo | Adaptada de upstream | Retirar la infraestructura Next/TanStack Start. Mantener atribuciones y verificar resolución de componentes, teclado y temas en navegador. |
 | Tablas, gráficas y primitives | Proporcionada mediante una dependencia externa | Verificar las versiones transitivas en el lockfile. La búsqueda, ordenamiento, filtros y paginación operan en el servidor. |
 | RBAC, organizaciones, membresías y límites | Implementada por el starter | Las policies son nativas. Las relaciones persistidas y el alcance de organización son del producto. Verificar cambios de rol, revocación y aislamiento. Organizaciones y planes carecen de aplicación en Admin. |
-| Permisos de Spatie | Dependencia externa evaluada | Los paquetes auditados están publicados. Sus manifiestos fijan Laravel Rust =0.1.0. El starter usa =0.1.4 y conserva sus APIs nativas. La integración de los ports requiere una versión compatible y cobertura en ambos motores. |
+| Permisos de Spatie | Adoptado en ambos backends | Go v0.1.3 y Rust v0.1.3 resuelven con Laravel 0.1.4; el RBAC propio de Rust fue reemplazado por las tablas, migración y registrar del paquete. |
 | Auditoría | Implementada por el starter | Registrar las mutaciones de dominio con el actor y alcance correspondientes. Verificar redacción de datos y escritura atómica. |
 | Documentos | Nativa del framework e implementada por el starter | Storage aporta drivers local y S3. Los metadatos, permisos y asociación de recursos requieren un módulo. |
 | Eventos, notificaciones, jobs, workflows y broadcasting | Nativa del framework | Incorporar casos de negocio que ejerciten persistencia, idempotencia, fallos y recuperación. Aprobaciones e integraciones son propias de Enterprise. |
@@ -30,7 +30,7 @@ La clasificación describe el origen de cada capacidad. El cierre de una brecha 
 | Studio Admin SaaS | organizaciones/membresías/invitaciones + scoping | completo | Go verificado en SQLite con pruebas negativas |
 | Studio Admin Enterprise | aprobaciones, export CSV por job, webhooks entrantes y salientes firmados | completo | Go verificado en SQLite; reintentos vía cola |
 | Generadores nativos | `make-page` y `make-resource` | generador Python existente | Go verificado; module/dashboard pendientes |
-| Spatie Permission | paquete v0.1.3 adoptado | paquete v0.1.3 con rango compatible | Go verificado con tests; Rust pendiente |
+| Spatie Permission | paquete v0.1.3 adoptado | paquete v0.1.3 con rango compatible | Go y Rust verificados con tests de roles/permisos |
 | Spatie Activitylog/Media Library/Query Builder | paquetes declaran Go 0.1.0 | rangos compatibles | No adoptado; requiere prueba de compilación |
 | Multi-plataforma | Linux amd64 verificado | Linux amd64 verificado | Windows/macOS pendientes de CI |
 | MySQL | driver y migraciones sin servidor | idem | No verificado |

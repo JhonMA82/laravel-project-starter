@@ -20,7 +20,7 @@ Corte de auditoría del 1 de diciembre de 2026 en México. Las versiones de mani
 
 ## Spatie Rust
 
-Los ports evaluados declaran MIT, edición 2024, Rust 1.99 y `laravel-rust =0.1.0` en sus manifests. Spatie identifica la familia de crates como temprana. Se contrastaron los repositorios públicos, los manifests y la documentación de cada capacidad. El índice de crates.io confirma publicaciones sin retirar para todos los candidatos. Todos sus releases auditados declaran una dependencia normal exacta en `laravel-rust =0.1.0`. El framework ya tiene hasta la versión 0.1.4 publicada. Una aplicación fijada en otra revisión 0.1.x debe mantener los ports fuera de su árbol hasta que exista una publicación compatible. [Catálogo y estado de madurez](https://spatie.be/open-source/rust).
+Los ports evaluados declaran MIT, edición 2024 y Rust 1.99. Spatie Permission Rust 0.1.3 declara un rango `laravel-rust >=0.1.0,<1.0`; la resolución verificada en el starter es 0.1.4. Spatie identifica la familia de crates como temprana. Se contrastaron los repositorios públicos, los manifests y la documentación de cada capacidad. El índice de crates.io confirma publicaciones sin retirar para todos los candidatos. Spatie Permission Rust 0.1.3 compila y pasa sus pruebas con la revisión fijada `laravel-rust =0.1.4`; el resto de ports no se probó en este árbol. [Catálogo y estado de madurez](https://spatie.be/open-source/rust).
 
 | Capacidad | Repositorio y versión en manifest | Encaje, comprobaciones pendientes y decisión |
 | --- | --- | --- |

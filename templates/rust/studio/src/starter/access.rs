@@ -73,7 +73,7 @@ pub async fn permissions(user: &User, scope: Scope) -> laravel::Result<Vec<Strin
 
     let id = user.id;
     let key = scope.key();
-    db::query!("SELECT DISTINCT p.permission FROM access_assignments a JOIN access_permissions p ON a.role_id = p.role_id WHERE a.scope_key = {key} AND a.user_id = {id} ORDER BY p.permission")
+    db::query!("SELECT DISTINCT p.name AS permission FROM model_has_roles mr JOIN roles r ON r.id = mr.role_id JOIN role_has_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE mr.team_id = {key} AND mr.model_type = 'user' AND mr.model_id = {id} AND ((r.team_id IS NULL AND {key} = 0) OR r.team_id = {key}) UNION SELECT DISTINCT p.name AS permission FROM model_has_permissions mp JOIN permissions p ON p.id = mp.permission_id WHERE mp.team_id = {key} AND mp.model_type = 'user' AND mp.model_id = {id} ORDER BY permission")
         .select_as::<String>()
         .await
 }
@@ -118,15 +118,22 @@ pub async fn allows(user: &User, scope: Scope, permission: &str) -> laravel::Res
 }
 
 pub async fn remove_assignments(scope_key: i64, user_id: i64) -> laravel::Result<()> {
-    db::query!("DELETE FROM access_assignments WHERE scope_key = {scope_key} AND user_id = {user_id}")
-        .delete()
-        .await?;
+    db::query!(
+        "DELETE FROM model_has_roles WHERE team_id = {scope_key} AND model_id = {user_id} AND model_type = 'user'"
+    )
+    .delete()
+    .await?;
+    db::query!(
+        "DELETE FROM model_has_permissions WHERE team_id = {scope_key} AND model_id = {user_id} AND model_type = 'user'"
+    )
+    .delete()
+    .await?;
     Ok(())
 }
 
 pub async fn bootstrap(name: &str, email: &str, password: Password) -> laravel::Result<()> {
     db::transaction(async |_tx| {
-        let inserted = db::query!("INSERT INTO access_roles (scope_key, name) VALUES (0, {PLATFORM_ADMIN}) ON CONFLICT (scope_key, name) DO NOTHING RETURNING id")
+        let inserted = db::query!("INSERT INTO roles (team_id, name, guard_name, created_at, updated_at) VALUES (NULL, {PLATFORM_ADMIN}, 'web', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING RETURNING id")
             .insert_returning_id()
             .await?;
         let Some(role_id) = inserted else {
@@ -137,8 +144,11 @@ pub async fn bootstrap(name: &str, email: &str, password: Password) -> laravel::
         }
         let user = create!(User { name, email, password, email_verified_at: laravel::now() }).await?;
         let user_id = user.id;
-        db::query!("INSERT INTO access_permissions (role_id, permission) VALUES ({role_id}, {WILDCARD})").insert().await?;
-        db::query!("INSERT INTO access_assignments (scope_key, role_id, user_id) VALUES (0, {role_id}, {user_id})").insert().await?;
+        db::query!("INSERT INTO permissions (name, guard_name, created_at, updated_at) VALUES ({WILDCARD}, 'web', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING").insert().await?;
+        let permission_id = db::query!("SELECT id FROM permissions WHERE name = {WILDCARD} AND guard_name = 'web'").scalar::<i64>().await?
+            .ok_or_else(|| std::io::Error::other("The wildcard permission was not returned."))?;
+        db::query!("INSERT INTO role_has_permissions (role_id, permission_id) VALUES ({role_id}, {permission_id}) ON CONFLICT DO NOTHING").insert().await?;
+        db::query!("INSERT INTO model_has_roles (team_id, role_id, model_id, model_type) VALUES (0, {role_id}, {user_id}, 'user') ON CONFLICT DO NOTHING").insert().await?;
         Ok(())
     }).await
 }
@@ -186,16 +196,18 @@ fn reserved_role(name: &str) -> bool {
 }
 
 async fn protected_user(user_id: i64) -> laravel::Result<bool> {
-    let count = db::query!("SELECT COUNT(*) FROM access_assignments a JOIN access_permissions p ON p.role_id = a.role_id WHERE a.scope_key = 0 AND a.user_id = {user_id} AND p.permission = {WILDCARD}").scalar::<i64>().await?;
+    let count = db::query!("SELECT COUNT(*) FROM model_has_roles mr JOIN roles r ON r.id = mr.role_id JOIN role_has_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE mr.team_id = 0 AND mr.model_type = 'user' AND mr.model_id = {user_id} AND r.team_id IS NULL AND p.name = {WILDCARD}").scalar::<i64>().await?;
     Ok(count.unwrap_or(0) > 0)
 }
 
 async fn role_views(scope: Scope) -> laravel::Result<Vec<RoleView>> {
     let key = scope.key();
-    let records = db::query!("SELECT id, name FROM access_roles WHERE scope_key = {key} ORDER BY name")
-        .select_as::<Role>()
-        .await?;
-    let grants = db::query!("SELECT p.role_id, p.permission FROM access_permissions p JOIN access_roles r ON r.id = p.role_id WHERE r.scope_key = {key} ORDER BY p.permission").select_as::<Grant>().await?;
+    let records = db::query!(
+        "SELECT id, name FROM roles WHERE ((team_id IS NULL AND {key} = 0) OR team_id = {key}) ORDER BY name"
+    )
+    .select_as::<Role>()
+    .await?;
+    let grants = db::query!("SELECT rp.role_id, p.name AS permission FROM role_has_permissions rp JOIN permissions p ON p.id = rp.permission_id JOIN roles r ON r.id = rp.role_id WHERE ((r.team_id IS NULL AND {key} = 0) OR r.team_id = {key}) ORDER BY p.name").select_as::<Grant>().await?;
     let mut grouped = BTreeMap::<i64, Vec<String>>::new();
     for grant in grants {
         grouped.entry(grant.role_id).or_default().push(grant.permission);
@@ -261,7 +273,7 @@ async fn role_edit(actor: &User, scope: Scope, id: Option<i64>, form: RoleInput)
     let key = scope.key();
     let grants = validate_permissions(actor, scope, &form.permissions).await?;
     db::transaction(async |tx| {
-        let current = db::query!("SELECT id, name FROM access_roles WHERE scope_key = {key} AND name = {form.name}")
+        let current = db::query!("SELECT id, name FROM roles WHERE ((team_id IS NULL AND {key} = 0) OR team_id = {key}) AND name = {form.name}")
             .select_one_as::<Role>()
             .await?;
         if current.as_ref().is_some_and(|role| Some(role.id) != id) {
@@ -274,22 +286,32 @@ async fn role_edit(actor: &User, scope: Scope, id: Option<i64>, form: RoleInput)
             let target = scoped_role(scope, role_id).await?;
             laravel::abort_if(reserved_role(&target.name), 403)?;
             check_role_grant(actor, scope, role_id).await?;
-            db::query!("UPDATE access_roles SET name = {form.name} WHERE scope_key = {key} AND id = {role_id}")
+            db::query!("UPDATE roles SET name = {form.name}, updated_at = CURRENT_TIMESTAMP WHERE id = {role_id} AND ((team_id IS NULL AND {key} = 0) OR team_id = {key})")
                 .update()
                 .await?;
-            db::query!("DELETE FROM access_permissions WHERE role_id = {role_id}")
+            db::query!("DELETE FROM role_has_permissions WHERE role_id = {role_id}")
                 .delete()
                 .await?;
             role_id
+        } else if key == 0 {
+            db::query!("INSERT INTO roles (team_id, name, guard_name, created_at, updated_at) VALUES (NULL, {form.name}, 'web', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id")
+                .insert_returning_id()
+                .await?
+                .ok_or_else(|| std::io::Error::other("A role ID was not returned."))?
         } else {
-            db::query!("INSERT INTO access_roles (scope_key, name) VALUES ({key}, {form.name}) RETURNING id")
+            db::query!("INSERT INTO roles (team_id, name, guard_name, created_at, updated_at) VALUES ({key}, {form.name}, 'web', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id")
                 .insert_returning_id()
                 .await?
                 .ok_or_else(|| std::io::Error::other("A role ID was not returned."))?
         };
 
         for permission in &grants {
-            db::query!("INSERT INTO access_permissions (role_id, permission) VALUES ({role_id}, {permission})")
+            db::query!("INSERT INTO permissions (name, guard_name, created_at, updated_at) VALUES ({permission}, 'web', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING")
+                .insert()
+                .await?;
+            let permission_id = db::query!("SELECT id FROM permissions WHERE name = {permission} AND guard_name = 'web'").scalar::<i64>().await?
+                .ok_or_else(|| std::io::Error::other("A permission ID was not returned."))?;
+            db::query!("INSERT INTO role_has_permissions (role_id, permission_id) VALUES ({role_id}, {permission_id}) ON CONFLICT DO NOTHING")
                 .insert()
                 .await?;
         }
@@ -313,14 +335,16 @@ async fn role_edit(actor: &User, scope: Scope, id: Option<i64>, form: RoleInput)
 
 async fn scoped_role(scope: Scope, role_id: i64) -> laravel::Result<Role> {
     let key = scope.key();
-    db::query!("SELECT id, name FROM access_roles WHERE scope_key = {key} AND id = {role_id}")
-        .select_one_as()
-        .await?
-        .ok_or_else(|| laravel::abort(404))
+    db::query!(
+        "SELECT id, name FROM roles WHERE id = {role_id} AND ((team_id IS NULL AND {key} = 0) OR team_id = {key})"
+    )
+    .select_one_as()
+    .await?
+    .ok_or_else(|| laravel::abort(404))
 }
 
 async fn check_role_grant(actor: &User, scope: Scope, role_id: i64) -> laravel::Result<()> {
-    let proposed = db::query!("SELECT permission FROM access_permissions WHERE role_id = {role_id}")
+    let proposed = db::query!("SELECT p.name AS permission FROM role_has_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE rp.role_id = {role_id}")
         .select_as::<String>()
         .await?;
     laravel::abort_if(proposed.iter().any(|permission| permission == WILDCARD), 403)?;
@@ -335,7 +359,7 @@ async fn role_delete(actor: &User, scope: Scope, role_id: i64) -> laravel::Resul
         let role = scoped_role(scope, role_id).await?;
         laravel::abort_if(reserved_role(&role.name), 403)?;
         check_role_grant(actor, scope, role_id).await?;
-        db::query!("DELETE FROM access_roles WHERE scope_key = {key} AND id = {role_id}")
+        db::query!("DELETE FROM roles WHERE id = {role_id} AND ((team_id IS NULL AND {key} = 0) OR team_id = {key})")
             .delete()
             .await?;
         write_audit(
@@ -501,22 +525,20 @@ async fn users(user: Authenticated<User>, Query(query): Query<UsersQuery>) -> la
 
 async fn assignments(scope: Scope) -> laravel::Result<BTreeMap<i64, Vec<i64>>> {
     let key = scope.key();
-    let rows =
-        db::query!("SELECT user_id, role_id FROM access_assignments WHERE scope_key = {key} ORDER BY user_id, role_id")
-            .select_as::<Assignment>()
-            .await?;
+    let rows = db::query!("SELECT model_id AS user_id, role_id FROM model_has_roles WHERE team_id = {key} AND model_type = 'user' ORDER BY model_id, role_id")
+        .select_as::<Assignment>()
+        .await?;
     Ok(assignments_map(rows))
 }
 
 async fn assignments_for_users(scope: Scope, user_ids: &[i64]) -> laravel::Result<BTreeMap<i64, Vec<i64>>> {
-    let rows = db::table("access_assignments")
-        .select(["user_id", "role_id"])
-        .filter(col("scope_key").eq(scope.key()) & col("user_id").is_in(user_ids.iter().copied()))
-        .order_by("user_id")
-        .order_by("role_id")
-        .get::<Assignment>()
+    let key = scope.key();
+    let rows = db::query!("SELECT model_id AS user_id, role_id FROM model_has_roles WHERE team_id = {key} AND model_type = 'user' ORDER BY model_id, role_id")
+        .select_as::<Assignment>()
         .await?;
-    Ok(assignments_map(rows))
+    Ok(assignments_map(
+        rows.into_iter().filter(|row| user_ids.contains(&row.user_id)).collect(),
+    ))
 }
 
 fn assignments_map(rows: Vec<Assignment>) -> BTreeMap<i64, Vec<i64>> {
@@ -655,7 +677,7 @@ async fn assign_roles(actor: &User, scope: Scope, target: i64, input: AssignRole
     let proposed: BTreeSet<_> = input.role_ids.into_iter().collect();
 
     db::transaction(async |tx| {
-        let existing = db::query!("SELECT role_id FROM access_assignments WHERE scope_key = {key} AND user_id = {target}")
+        let existing = db::query!("SELECT role_id FROM model_has_roles WHERE team_id = {key} AND model_id = {target} AND model_type = 'user'")
             .select_as::<i64>().await?.into_iter().collect::<BTreeSet<_>>();
 
         for role_id in existing.symmetric_difference(&proposed) {
@@ -663,10 +685,10 @@ async fn assign_roles(actor: &User, scope: Scope, target: i64, input: AssignRole
             check_role_grant(actor, scope, *role_id).await?;
         }
         for role_id in existing.difference(&proposed) {
-            db::query!("DELETE FROM access_assignments WHERE scope_key = {key} AND user_id = {target} AND role_id = {role_id}").delete().await?;
+            db::query!("DELETE FROM model_has_roles WHERE team_id = {key} AND model_id = {target} AND role_id = {role_id} AND model_type = 'user'").delete().await?;
         }
         for role_id in proposed.difference(&existing) {
-            db::query!("INSERT INTO access_assignments (scope_key, role_id, user_id) VALUES ({key}, {role_id}, {target}) ON CONFLICT DO NOTHING").insert().await?;
+            db::query!("INSERT INTO model_has_roles (team_id, role_id, model_id, model_type) VALUES ({key}, {role_id}, {target}, 'user') ON CONFLICT DO NOTHING").insert().await?;
         }
         write_audit(tx, actor, scope, "user.roles_updated", "user", target, serde_json::json!({"roles": proposed})).await?;
         Ok(())

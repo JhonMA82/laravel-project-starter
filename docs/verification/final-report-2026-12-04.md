@@ -125,6 +125,18 @@ go test ./...
 
 Result: passed. The Go Studio app registers `permission.New()`, uses Spatie tables (`roles`, `permissions`, `model_has_roles`, `role_has_permissions`), and the seed creates `super-admin` (`*`) and `admin`. Tests cover role creation, role assignment, permission-driven access and negative authorization. The custom `access_*` tables were removed from the migration.
 
+### Spatie Permission Rust
+
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+npm run types:check
+npm run build
+```
+
+Result: passed on a generated Rust Studio app. The template depends on `spatie-laravel-permission 0.1.3`, registers `service_provider::<User, TeamRole>()`, sets `PermissionConfig.teams = true`, and its migration calls `spatie_permission::migrate`. `access.rs` now queries `roles`, `permissions`, `role_has_permissions`, `model_has_roles` and `model_has_permissions`; the global scope uses team id 0 and organization scopes use the organization id. Tests cover bootstrap (`*`), role creation, role assignment, permission checks, role deletion, a direct check through `Registrar<TeamRole>`, and tenant roles scoped by `team_id = organization_id` (the tenant test is gated on the `tenancy` feature). HTTP: `/admin/users` 200, `/admin/roles` 200 with the protected platform role, POST `/admin/roles` created `Auditor` with `audit.read`. The old `access_*` migration was removed.
+
 ### Native resource generator
 
 ```sh
@@ -190,8 +202,8 @@ A generated application was created outside the starter repository, dependencies
 ## Not supported in this release
 
 - **Outgoing webhook retry timing**: the job retries with queue backoff; the test suite proves signing and delivery with a local receiver, not a multi-hour retry schedule.
-- **Go resource/module/dashboard generators**: not implemented. The Rust template keeps its Python generator; the brief's native-generator requirement is only partially met.
-- **Spatie adoption scope**: Permission Go is adopted and verified. Permission Rust and the other Spatie packages remain audited, not adopted; see `docs/research/spatie-package-audit.md`.
+- **Go module/dashboard generators**: not implemented. `make-page` and `make-resource` are the native slices; the Rust template keeps its Python generator.
+- **Spatie adoption scope**: Permission Go and Rust are adopted and verified. Activitylog, Media Library, Query Builder and the remaining Spatie ports remain audited, not adopted; see `docs/research/spatie-package-audit.md`.
 - **Database-per-tenant, billing, SSO, RAG, MCP**: out of scope.
 
 ## Residual risks
@@ -199,7 +211,7 @@ A generated application was created outside the starter repository, dependencies
 1. **Laravel Go beta API drift.** The code uses the installed v0.2.0 module; a future 0.3 can break it. Mitigation: pinned version, compatibility matrix, `lps update` only reports.
 2. **Rust 0.1.4 vs 0.2.0.** The official skeleton is newer. Mitigation: pinned lock, `cargo test` evidence, explicit limitation and upgrade skill.
 3. **Outgoing webhook retry schedule.** The code uses `queue.Release` with exponential backoff and a five-attempt cap; only the first attempt is exercised in the sync test queue.
-4. **Spatie gap.** The brief prioritizes Spatie; the release keeps verified custom modules. Mitigation: audit and adoption plan; do not claim Spatie integration.
+4. **Spatie scope.** Permission is adopted on both backends; the remaining Spatie packages are not. Mitigation: do not claim those integrations; audit before adoption.
 5. **Visual verification.** No browser run in this final pass; the shell may still have visual regressions. Mitigation: run Playwright/Chromium before a release.
 6. **Cross-platform.** Linux amd64 is the only executed environment. CI is configured, but a green CI run is future evidence.
 
@@ -215,7 +227,7 @@ A generated application was created outside the starter repository, dependencies
 
 ## Next steps (in order)
 
-1. Adopt Spatie Permission on the backend(s) that pass a dedicated migration and negative tests; remove the duplicate custom RBAC only then.
+1. ~~Adopt Spatie Permission on both backends~~ — done for Go and Rust; keep negative tests when changing grants.
 3. Add native Go module/dashboard generators; `make-page` and `make-resource` are done.
 4. Run PostgreSQL/MySQL on a CI service and record the rows.
 5. Run Playwright/Chromium for light/dark desktop/mobile screenshots and commit the captures.

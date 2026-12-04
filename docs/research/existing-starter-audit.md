@@ -20,7 +20,7 @@ Corte: 2026-12-04. Repositorio `JhonMA82/rust-admin-starter`, HEAD `afbd5305b238
 1. **Solo Rust.** No hay creación de Laravel Go; el nombre y la CLI `lps` no existen.
 2. **Python obligatorio** para crear y para generar recursos/módulos.
 3. **Rust 0.1.4** mientras el esqueleto oficial ya publica 0.2.0.
-4. **Spatie no adoptado**: RBAC, auditoría y documentos son implementación propia verificada; los ports oficiales existen pero no se probaron en este starter.
+4. **Spatie Permission adoptado** en Go y Rust; auditoría y documentos siguen siendo implementación propia verificada. Los demás ports oficiales se auditaron pero no se adoptaron.
 5. **Sin catálogo de compatibilidad** legible por una CLI: las reglas viven en el generador y en la documentación.
 6. **Sin manifiesto de plantilla a nivel de app** más allá de `starter.json`; no hay hash de archivos gestionados.
 7. **CI no cubre Laravel Go** ni la CLI Go.
