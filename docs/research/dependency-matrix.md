@@ -39,3 +39,11 @@ Los ports evaluados declaran MIT, edición 2024 y Rust 1.99. Spatie Permission R
 Para cualquier incorporación de Spatie, verificar la resolución de `laravel-rust` y sus features con el lockfile, la compatibilidad con el motor del perfil y el estado de dependencias. Los candidatos no acreditan funcionalidad de la aplicación por el hecho de figurar en esta auditoría.
 
 Fuentes de verificación de versiones y constraints: [npm](https://registry.npmjs.org/), [índice de Laravel Rust](https://index.crates.io/la/ra/laravel-rust), [índice de Spatie Permission](https://index.crates.io/sp/at/spatie-laravel-permission) e [índice de Spatie Query Builder](https://index.crates.io/sp/at/spatie-laravel-query-builder).
+
+## CLI TUI
+
+| Dependencia | Versión | Licencia | Papel |
+| --- | --- | --- | --- |
+| [charmbracelet/huh](https://github.com/charmbracelet/huh) | `charm.land/huh/v2 v2.0.3` | MIT | Formulario TUI inline del asistente `lps`; el modo `--yes`/`--json` sigue sin interacción. |
+| [charmbracelet/bubbletea](https://github.com/charmbracelet/bubbletea) | `charm.land/bubbletea/v2 v2.0.2` | MIT | Runtime de la TUI; dependencia transitiva del formulario. |
+| [charmbracelet/lipgloss](https://github.com/charmbracelet/lipgloss) | `charm.land/lipgloss/v2 v2.0.1` | MIT | Detección de fondo y tema; dependencia del formulario. |

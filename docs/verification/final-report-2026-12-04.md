@@ -125,6 +125,20 @@ go test ./...
 
 Result: passed. The Go Studio app registers `permission.New()`, uses Spatie tables (`roles`, `permissions`, `model_has_roles`, `role_has_permissions`), and the seed creates `super-admin` (`*`) and `admin`. Tests cover role creation, role assignment, permission-driven access and negative authorization. The custom `access_*` tables were removed from the migration.
 
+### TUI wizard
+
+The interactive assistant is an inline Huh v2/Bubble Tea v2 form, not the previous line-based questionnaire; it deliberately keeps shell context because it is a summon–choose–exit wizard. `lps` and `lps new` open it only when stdin is a terminal, configuration is missing and `--yes`/`--json` are absent. It offers framework, name, target, template, database, profile and Docker, normalizes the selection, and shows a static review before confirmation; `Ctrl+C` cancels without writing; `Esc` clears the active filter. The review is static and accessible, so the profile and target shown are the ones that will be written.
+
+Evidence:
+
+- `go test ./...` and `go build ./...` pass.
+- PTY at 80x24 generated a Studio Admin app from defaults, a Studio app with a typed name, and a Clean/Clean app; all wrote `starter.json`.
+- PTY at 50x12 and 60x20 generated successfully; at 48x10 it printed `terminal too small: need 50x12`.
+- `LPS_ACCESSIBLE=1` completed the line-by-line flow at 40x10 and generated an app; `NO_COLOR=1` emitted no SGR color sequences; `LPS_THEME` pins light/dark.
+- Inline rendering adapts to the terminal width (no fixed 84-column form); the form has one border, no repeated status markers, and a single final confirmation.
+- Unit tests cover defaults, compatible template/profile options, review text and `--yes`; `go test ./...` and `go build ./...` pass.
+- The global binary was reinstalled after the change so `lps` on `PATH` includes the TUI.
+
 ### Spatie Permission Rust
 
 ```sh

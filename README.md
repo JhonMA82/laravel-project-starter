@@ -44,7 +44,7 @@ npm run build
 
 | Command | Purpose |
 | --- | --- |
-| `lps` | Interactive wizard when a terminal is attached. |
+| `lps` | Inline TUI wizard (Huh v2) when a terminal is attached. |
 | `lps new [name]` | Validate, plan and compose an application. Supports `--dry-run`, `--json`, `--yes`, `--target`, `--allow-unverified`. |
 | `lps doctor [--target .] [--fix] [--deep]` | Inspect toolchains, database reachability, app files and ports. |
 | `lps setup [--target .]` | Install dependencies, migrate, seed the administrator when `STARTER_ADMIN_*` is set, and build. |
@@ -62,6 +62,10 @@ Every command accepts `--json` and returns a stable envelope:
 ```
 
 Exit codes: `0` success, `1` failure, `2` usage, `3` unsupported combination, `4` verification failure.
+
+### Interactive TUI
+
+`lps` and `lps new` open an inline Huh v2 form when stdin is a terminal and required decisions are missing. It keeps the shell context, preselects `Laravel Go`, `Studio Admin`, `SQLite` and `Admin`, filters template/profile options by the current selection, and reviews the plan before writing. Keys: arrows or `j`/`k`, `/` filter, `Enter` advance/confirm, `Shift+Tab` back, `Esc` clears a filter and `Ctrl+C` cancels. Inline rendering adapts to the terminal width; below `50x12` it prints `terminal too small: need 50x12`. `LPS_ACCESSIBLE=1` forces Huh's line-by-line mode, `LPS_THEME=light|dark` pins the theme, and `NO_COLOR` selects the monochrome theme. `--yes`, `--json` and `LPS_NO_INTERACTIVE` never open it.
 
 ## Supported matrix
 

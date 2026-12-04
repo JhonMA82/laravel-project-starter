@@ -27,7 +27,9 @@ go build -o lps ./cmd/lps
   --database sqlite
 ```
 
-Without flags, `lps` starts the interactive wizard. For an agent or script:
+Without flags, `lps` opens an inline Huh v2 TUI wizard. It preselects `Laravel Go`, `Studio Admin`, `SQLite` and `Admin`, asks only for the missing decisions, and reviews the plan before writing. `Enter` confirms, `Ctrl+C` cancels, `Shift+Tab` returns, `Esc` clears a filter and arrows or `j`/`k` move. It preserves the shell context; below `50x12` it asks you to resize. The TUI is disabled by `--yes`, `--json` or `LPS_NO_INTERACTIVE`; `LPS_ACCESSIBLE=1` forces the plain line-by-line mode, `LPS_THEME=light|dark` pins the theme and `NO_COLOR` selects monochrome.
+
+For an agent or script:
 
 ```sh
 ./lps new inventory \

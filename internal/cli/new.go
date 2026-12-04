@@ -81,9 +81,12 @@ func runNew(cmd *cobra.Command, opts *newOptions) error {
 	if err != nil {
 		return err
 	}
-	if isInteractive() && !jsonMode {
+	if isInteractive() && !jsonMode && !opts.yes {
 		if opts.name == "" || opts.backend == "" || opts.template == "" || opts.profile == "" {
-			if err := wizard(opts, cat); err != nil {
+			if err := tuiWizard(opts, cat); err != nil {
+				if errors.Is(err, errTUICancelled) {
+					return exit(exitFailure, err)
+				}
 				return exit(exitUsage, err)
 			}
 		}
@@ -167,90 +170,6 @@ func printPlan(plan *compose.Plan) {
 	}
 	for _, warning := range plan.Warnings {
 		fmt.Printf("\nwarning: %s\n", warning)
-	}
-}
-
-func wizard(opts *newOptions, cat *catalog.Catalog) error {
-	in := bufio.NewReader(os.Stdin)
-	fmt.Println("Laravel Project Starter")
-	fmt.Println("From domain to production.")
-	fmt.Println()
-	if opts.name == "" {
-		opts.name = prompt(in, "Application name", "")
-	}
-	if opts.backend == "" {
-		opts.backend = choose(in, "Backend", []string{"go", "rust"}, "go")
-	}
-	if opts.backend == "go" {
-		opts.backend = "laravel-go"
-	} else {
-		opts.backend = "laravel-rust"
-	}
-	if opts.template == "" {
-		opts.template = choose(in, "Template", []string{"studio-admin", "clean"}, "studio-admin")
-	}
-	if opts.profile == "" {
-		if opts.template == "clean" {
-			opts.profile = "clean"
-		} else {
-			opts.profile = choose(in, "Profile", []string{"admin", "saas", "enterprise"}, "admin")
-		}
-	}
-	if opts.database == "" {
-		// SQLite is the verified default in this release for every profile.
-		// PostgreSQL remains selectable and reports its unverified status.
-		opts.database = choose(in, "Database", []string{"sqlite", "postgres"}, "sqlite")
-	}
-	if opts.locale == "" {
-		opts.locale = choose(in, "Locale", []string{"en", "es-MX"}, "en")
-	}
-	if opts.theme == "" {
-		opts.theme = choose(in, "Theme", []string{"system", "light", "dark"}, "system")
-	}
-	fmt.Println()
-	fmt.Printf("  %s · %s · %s · %s · %s\n", opts.name, opts.backend, opts.template, opts.profile, opts.database)
-	return nil
-}
-
-func prompt(in *bufio.Reader, label, fallback string) string {
-	for {
-		if fallback != "" {
-			fmt.Printf("%s [%s]: ", label, fallback)
-		} else {
-			fmt.Printf("%s: ", label)
-		}
-		line, err := in.ReadString('\n')
-		if err != nil && line == "" {
-			return fallback
-		}
-		line = strings.TrimSpace(line)
-		if line != "" {
-			return line
-		}
-		if fallback != "" {
-			return fallback
-		}
-		fmt.Println("  a value is required")
-	}
-}
-
-func choose(in *bufio.Reader, label string, options []string, fallback string) string {
-	for {
-		fmt.Printf("%s (%s) [%s]: ", label, strings.Join(options, "/"), fallback)
-		line, err := in.ReadString('\n')
-		if err != nil && line == "" {
-			return fallback
-		}
-		line = strings.TrimSpace(line)
-		if line == "" {
-			return fallback
-		}
-		for _, option := range options {
-			if strings.EqualFold(line, option) {
-				return option
-			}
-		}
-		fmt.Printf("  choose one of: %s\n", strings.Join(options, ", "))
 	}
 }
 

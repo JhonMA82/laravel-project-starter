@@ -31,7 +31,7 @@
 | T016 | partial | Shared frontend builds for both; browser screenshots not re-run |
 | T017 | done | Go Studio AGENTS/skills/starter.json; Rust skills preserved |
 | T018 | done | `lps verify` green in generated apps; `lps dev` `/up` 200 and cleanup |
-| T019 | done | README, research docs, compatibility matrix, final report; Spatie Go/Rust and native page/resource generators documented; Rust/Go Playwright E2E executed (Rust 9+3 skipped, Go 7 passed; PostgreSQL not executed); Go `users.read` authorization fixed |
+| T019 | done | README, research docs, compatibility matrix, final report; Spatie Go/Rust and native page/resource generators documented; Rust/Go Playwright E2E executed (Rust 9+3 skipped, Go 7 passed; PostgreSQL not executed); Inline Huh v2 TUI with 50x12 floor, accessible/NO_COLOR modes and PTY evidence; Go `users.read` authorization fixed |
 | T020 | done | CI/release config; local Linux matrix green (Admin, SaaS, Rust profiles); macOS/Windows/Postgres documented as pending |
 
 ## Final commit
