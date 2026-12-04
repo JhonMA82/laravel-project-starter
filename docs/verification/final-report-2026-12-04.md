@@ -137,6 +137,28 @@ npm run build
 
 Result: passed on a generated Rust Studio app. The template depends on `spatie-laravel-permission 0.1.3`, registers `service_provider::<User, TeamRole>()`, sets `PermissionConfig.teams = true`, and its migration calls `spatie_permission::migrate`. `access.rs` now queries `roles`, `permissions`, `role_has_permissions`, `model_has_roles` and `model_has_permissions`; the global scope uses team id 0 and organization scopes use the organization id. Tests cover bootstrap (`*`), role creation, role assignment, permission checks, role deletion, a direct check through `Registrar<TeamRole>`, and tenant roles scoped by `team_id = organization_id` (the tenant test is gated on the `tenancy` feature). HTTP: `/admin/users` 200, `/admin/roles` 200 with the protected platform role, POST `/admin/roles` created `Auditor` with `audit.read`. The old `access_*` migration was removed.
 
+### Playwright E2E
+
+Rust SaaS (generated with the final CLI, Chromium 1255 installed):
+
+```sh
+npm run test:e2e
+```
+
+Result: `9 passed`, `3 skipped` (`otp`, `realtime`, `social-ui`), including access, account mail/verification, worker uploads, preferences and visual desktop/tablet/mobile screenshots. The first run failed only because the local Playwright expected Chromium 1255; `npx playwright install chromium` fixed the environment.
+
+Go Studio (generated Go app):
+
+```sh
+npm run test:e2e
+```
+
+Result: `7 passed`, `0 failed`. The suite previously could not start because `tools/e2e_server.py` was missing; the runner now builds the app, migrates a disposable SQLite database, seeds the admin and serves it. The access test creates a role, invites a user, reads the temporary password from the flash, logs in as that user, checks 403 before the role and 200 after it, then deactivates the user and checks that the existing session is sent to `/login`. This exposed a real authorization bug: `ShowUsers` only accepted `users.manage`/`roles.manage` while the navigation and permission catalogue granted `users.read`; the handler now accepts `users.read` too.
+
+The Go template does not implement self-registration/email verification/password reset, and the token-authenticated `/api/v1/documents` endpoint is absent. The Go E2E suite no longer claims those flows; it does cover issuing and revoking API credentials in the UI. The copied Rust registration/reset and API-endpoint assertions were removed as product gaps, not passing coverage.
+
+PostgreSQL E2E was not executed: there is no local server (`pg_isready` no response), only the `psql` client, and the Docker socket is not accessible to this user.
+
 ### Native resource generator
 
 ```sh
@@ -195,8 +217,8 @@ A generated application was created outside the starter repository, dependencies
 - **PostgreSQL** for any backend: no server was reachable. Docker access was denied and Podman rootless failed with `newuidmap: Could not set caps`; the local `psql` client has no server. The catalog marks these rows `unverified`.
 - **MySQL/MariaDB**: no server.
 - **Windows/macOS generated applications**: no runner here; the CLI cross-build is covered by CI, but that is not proof that installers work on those systems.
-- **Browser visuals**: the Playwright specs exist; Chromium was not launched in this final run, so no screenshot verdict is claimed.
-- **Rust SaaS/Enterprise tenant isolation E2E**: the apps compile and their test suites pass, but the existing Rust Playwright/tenant flows were not re-executed in this run.
+- **Browser visuals**: executed after the final report. Rust SaaS: 9 passed, 3 skipped (`otp`, `realtime`, `social-ui`); visual desktop/tablet/mobile passed with screenshots. Go Studio: 7 passed after adding the missing `tools/e2e_server.py`; the access spec now logs in with the temporary password from the invite flash, verifies 403→200 after role assignment and revocation after deactivation. It also exposed and fixed `ShowUsers` ignoring `users.read`. See “Playwright E2E” below.
+- **Rust SaaS/Enterprise tenant isolation E2E**: the Rust SaaS Playwright suite passed; the tenant role API tests pass in `cargo test`. The Enterprise browser suite was not run separately.
 - **Email delivery and password reset**: notifications persist; transactional email was not exercised against a real mailer.
 
 ## Not supported in this release
@@ -212,7 +234,7 @@ A generated application was created outside the starter repository, dependencies
 2. **Rust 0.1.4 vs 0.2.0.** The official skeleton is newer. Mitigation: pinned lock, `cargo test` evidence, explicit limitation and upgrade skill.
 3. **Outgoing webhook retry schedule.** The code uses `queue.Release` with exponential backoff and a five-attempt cap; only the first attempt is exercised in the sync test queue.
 4. **Spatie scope.** Permission is adopted on both backends; the remaining Spatie packages are not. Mitigation: do not claim those integrations; audit before adoption.
-5. **Visual verification.** No browser run in this final pass; the shell may still have visual regressions. Mitigation: run Playwright/Chromium before a release.
+5. **Visual verification.** Rust and Go visual E2E passed at desktop/tablet/mobile. PostgreSQL parity remains unexecuted; see the E2E section.
 6. **Cross-platform.** Linux amd64 is the only executed environment. CI is configured, but a green CI run is future evidence.
 
 ## Architecture decisions
@@ -229,7 +251,7 @@ A generated application was created outside the starter repository, dependencies
 
 1. ~~Adopt Spatie Permission on both backends~~ — done for Go and Rust; keep negative tests when changing grants.
 3. Add native Go module/dashboard generators; `make-page` and `make-resource` are done.
-4. Run PostgreSQL/MySQL on a CI service and record the rows.
+4. Run PostgreSQL/MySQL on a CI service and record the rows; local E2E is SQLite-only.
 5. Run Playwright/Chromium for light/dark desktop/mobile screenshots and commit the captures.
 6. Run the CI matrix on Linux, macOS and Windows before claiming platform support.
 

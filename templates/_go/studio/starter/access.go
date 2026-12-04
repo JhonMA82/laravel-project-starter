@@ -164,7 +164,11 @@ func ShowUsers(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !manageUsers && !manageRoles {
+	readUsers, err := Can(r, actor.ID, "users.read")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !manageUsers && !manageRoles && !readUsers {
 		return web.Abort(403)
 	}
 	protected, err := protectedUsers(r)
