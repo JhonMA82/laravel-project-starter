@@ -1,4 +1,6 @@
-# SDD decisions
+# SDD decisions (append-only)
+
+## Universal creator (2026-12-04)
 
 - 2026-12-04: Compose from embedded, version-pinned full trees instead of invoking `laravel new` at generation time. It makes generation deterministic, offline and independent of the user's Laravel CLI.
 - 2026-12-04: Keep Laravel Rust at 0.1.4 for this release; record 0.2.0 as the next homologation.
@@ -7,5 +9,14 @@
 - 2026-12-04: No default administrator password; `STARTER_ADMIN_*` is mandatory.
 - 2026-12-04: A combination is `verified` only with an executed command; PostgreSQL, MySQL, Windows/macOS and visual screenshots are recorded as unverified.
 - 2026-12-04: Implement Go SaaS tenancy (organizations, memberships, invitations, tenant scoping) with negative isolation tests, and enable the SQLite row in the catalog.
-- 2026-12-04: Keep Go Enterprise blocked; the catalog refuses it instead of simulating approvals/exports/webhooks.
 - 2026-12-04: Implement Go Enterprise approvals, queued CSV exports, signed inbound webhooks with replay protection and signed outgoing webhooks with queue backoff; enable the SQLite row.
+- 2026-12-04: Supersede the Rust-only v1 constitution/config with the universal creator versions. The v1 documents remain in Git history and in the Upstream Sync stream; they do not govern the current creator.
+
+## Upstream sync and v1 consolidation (2026-12-02, from rsc/knowledge)
+
+| Date | Slug | Decision | Why |
+| --- | --- | --- | --- |
+| 2026-12-02 | v1-consolidation | Decompose the brief into sub-specs; implement Upstream Sync first. | Independent subsystems; spec gate requires a checkable contract. |
+| 2026-12-02 | v1-consolidation | Keep tracked upstream refs unchanged. | Laravel Rust 0.1.4 is the latest published crate; no compatible update exists. |
+| 2026-12-02 | upstream-sync | Upstream tooling lives in the repository root, not `templates/base`. | Generated applications must not inherit it. |
+| 2026-12-02 | upstream-sync | Compare bytes and normalized snapshots, never decode text. | Studio Admin ships binary and Unicode assets; decoding risks silent corruption. |
