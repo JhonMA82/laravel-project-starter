@@ -2,7 +2,7 @@
 
 ## Starting point
 
-- Repository: `JhonMA82/rust-admin-starter`
+- Repository: `JhonMA82/laravel-project-starter`
 - HEAD at clone: `afbd5305b238da9856193d1a4682a4375d04dbe3`
 - State: Laravel Rust 0.1.4 starter with Studio Admin, a Python scaffold and no Laravel Go support.
 - Workspace: `/home/juan/Dev/laravel-project-starter` (the upstream history was preserved).

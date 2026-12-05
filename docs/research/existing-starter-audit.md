@@ -1,6 +1,6 @@
 # Auditoría del starter existente
 
-Corte: 2026-12-04. Repositorio `JhonMA82/rust-admin-starter`, HEAD `afbd5305b238da9856193d1a4682a4375d04dbe3`, rama `main`, licencia MIT.
+Corte: 2026-12-04. Repositorio `JhonMA82/laravel-project-starter`, HEAD `afbd5305b238da9856193d1a4682a4375d04dbe3`, rama `main`, licencia MIT.
 
 ## Qué existe
 
