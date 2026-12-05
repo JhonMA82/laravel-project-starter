@@ -118,3 +118,7 @@ prompts stayed out of it.
   configuration-only.
 - `lps capabilities add` is not a general template migration: adding Studio
   Admin to a Clean app, or importing an external design, remains unsupported.
+- Enabling tenancy on an application that already holds rows creates the
+  schema and switches the runtime profile, but it does not assign existing
+  rows to an organization. The plan emits a warning; ownership and isolation
+  remain an explicit data migration.

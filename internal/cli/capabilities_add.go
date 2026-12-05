@@ -52,6 +52,9 @@ func newCapabilitiesAddCommand() *cobra.Command {
 				}
 				return nil
 			}
+			if !jsonMode {
+				printCapabilityPlan(plan)
+			}
 			if !yes {
 				if jsonMode || !isInteractive() {
 					return exit(exitUsage, errors.New("capability changes require --yes in non-interactive mode"))
@@ -66,7 +69,6 @@ func newCapabilitiesAddCommand() *cobra.Command {
 			}
 			emit("lps capabilities add", result)
 			if !jsonMode {
-				printCapabilityPlan(plan)
 				fmt.Printf("\nApplied. %s is now on the %s profile.\n", plan.Target, plan.TargetProfile)
 				fmt.Println("\nNext steps:")
 				fmt.Printf("  lps setup --target %s --skip-install\n", plan.Target)

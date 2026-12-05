@@ -71,7 +71,7 @@ func TestAddTenancyToGoAdmin(t *testing.T) {
 	if !contains(plan.Added, "tenancy") || !contains(plan.Added, "organizations") {
 		t.Fatalf("added = %v", plan.Added)
 	}
-	if len(plan.Warnings) != 0 {
+	if len(plan.Warnings) != 1 || !strings.Contains(plan.Warnings[0], "existing rows") {
 		t.Fatalf("warnings = %v", plan.Warnings)
 	}
 	for _, change := range plan.Changes {

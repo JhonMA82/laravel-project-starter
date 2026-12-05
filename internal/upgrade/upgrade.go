@@ -210,6 +210,9 @@ func Build(cat *catalog.Catalog, dir string, requested []string) (*Plan, error) 
 			manifest.Backend, targetProfile.ID, manifest.Database, combo.Status, combo.Evidence,
 		))
 	}
+	if targetProfile.Tenancy && !manifest.Tenancy {
+		plan.Warnings = append(plan.Warnings, "tenancy is installed as schema only: existing rows are not assigned to an organization. Review ownership and isolation before enabling multi-tenant access.")
+	}
 
 	envPath := filepath.Join(target, ".env")
 	envBytes, err := os.ReadFile(envPath)
