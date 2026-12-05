@@ -1,11 +1,13 @@
 # Accepted harness plan
 
-Plan id: `9d3db179a006f527a8d6ee8a9260ac38fc16f6ce99ea7c9ac7064ffeaf5cf94c`
+Plan id: `89110ada8307cf2b2244d8fd75ba2a709f33057cd42f57d8b2644567663f2e7a`
 
 | Kind | Component | Decision | Reason | Reevaluate when |
 | --- | --- | --- | --- | --- |
 | agent | developer | selected | The accepted substantial software workflow requires this implementation or review role. | — |
 | agent | finding-verifier | selected | The accepted substantial software workflow requires this implementation or review role. | — |
+| agent | go-build-resolver | selected | The accepted substantial software workflow requires this implementation or review role. | — |
+| agent | go-reviewer | selected | The accepted substantial software workflow requires this implementation or review role. | — |
 | agent | react-build-resolver | selected | The accepted substantial software workflow requires this implementation or review role. | — |
 | agent | react-reviewer | selected | The accepted substantial software workflow requires this implementation or review role. | — |
 | agent | refuter-correctness | selected | The accepted substantial software workflow requires this implementation or review role. | — |
@@ -30,6 +32,7 @@ Plan id: `9d3db179a006f527a8d6ee8a9260ac38fc16f6ce99ea7c9ac7064ffeaf5cf94c`
 | skill | design | selected | Included in the development workflow for growing software. | — |
 | skill | fable-operator | selected | Included in the development workflow for growing software. | — |
 | skill | ftd | selected | Included in the development workflow for growing software. | — |
+| skill | go | selected | Detected go evidence inside the selected project root. | — |
 | skill | harness | selected | Included in the development workflow for growing software. | — |
 | skill | idea-refinement | selected | Included in the development workflow for growing software. | — |
 | skill | implement | selected | Included in the development workflow for growing software. | — |
