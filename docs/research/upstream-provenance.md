@@ -27,7 +27,7 @@ En una actualización, resolver las versiones en una rama de trabajo, cotejar li
 | Fuente fijada | Archivos o dependencias reutilizados | Adaptación |
 | --- | --- | --- |
 | laravel/rust · af5a71e6cc376e17101377af2498388d3012c1b6 | Bootstrap, layouts de archivos Cargo/Vite, migraciones nativas, modelo User, vistas y siete skills oficiales | Se añadieron módulos y middleware a los puntos oficiales. Se retiró la portada de ejemplo y su pila gráfica |
-| laravel/rust-framework · 1bd3cdf1129c093b0c19042d5a5ebd4f16b4a610 | Crate publicada laravel-rust =0.1.4 y crates nativas fijadas en Cargo.lock | Uso mediante APIs públicas y features, sin bifurcación del framework |
+| laravel/rust-framework · 9d3d535fdf1b9b3a15ec7de65dffc001a37581f1 | Crate publicada laravel-rust =0.2.0 y crates nativas fijadas en Cargo.lock | Uso mediante APIs públicas y features, sin bifurcación del framework |
 | arhamkhnz/next-shadcn-admin-dashboard · 57dba9d48237ea104a929942b98fbe9a199e6cdc | Primitives, presets, fuentes y ejemplos auditados en studio-admin-inventory.md. MIT conservada en la plantilla y en el overlay | Vite, rutas Laravel Rust, enlaces Inertia, temas locales y pantallas de ejemplos separadas |
 | inertiajs/inertia y inertiajs/inertia-laravel-rust | React y Vite 3.8.0, servidor 0.1.1 | Adaptadores nativos. La consulta del HEAD 3.11.0 solo documenta la evaluación de upstream |
 | microsoft/playwright | Playwright Test 1.65.2 | Pruebas contra servidor, worker, migraciones y Chromium reales |
@@ -40,7 +40,7 @@ TanStack Start fue una referencia de equivalencia. TanStack Table, Zod y otros p
 | Fuente | Referencia | Licencia | Uso |
 | --- | --- | --- | --- |
 | laravel/go | `go.laravel.com v0.2.0` | MIT | Framework del backend Go |
-| laravel/rust | rama 0.x, esqueleto oficial 0.2.0; commit `af5a71e6cc376e17101377af2498388d3012c1b6` para el árbol 0.1.4 | MIT | Clean Rust y comparación de versiones |
+| laravel/rust | rama 0.x, esqueleto oficial 0.2.0; commit `1f0686d53a8ee50dceb6c6f858cf2a3d5909cd40` | MIT | Clean Rust y comparación de versiones |
 | Laravel CLI | 0.5.0, binario oficial Linux x64 | MIT | Generación del esqueleto Go y comparación del Rust |
 | spatie/laravel-permission-go | `v0.1.3` | MIT | Auditoría; no adoptado |
 | spatie/laravel-permission-rust | `v0.1.3` | MIT | Auditoría; no adoptado |

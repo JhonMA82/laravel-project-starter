@@ -1,112 +1,79 @@
 package cli
 
 import (
-	"encoding/json"
+	"context"
+	"errors"
 	"fmt"
-	"net/http"
-	"strings"
-	"time"
+	"os"
 
 	"github.com/spf13/cobra"
 
-	assets "github.com/JhonMA82/laravel-project-starter"
-	"github.com/JhonMA82/laravel-project-starter/internal/catalog"
+	"github.com/JhonMA82/laravel-project-starter/internal/selfupdate"
 	"github.com/JhonMA82/laravel-project-starter/internal/version"
 )
 
-type frameworkUpdate struct {
-	ID      string `json:"id"`
-	Current string `json:"current"`
-	Latest  string `json:"latest"`
-	Status  string `json:"status"`
-	Source  string `json:"source"`
-	Error   string `json:"error,omitempty"`
-}
-
 func newUpdateCommand() *cobra.Command {
+	var (
+		checkOnly bool
+		dryRun    bool
+		yes       bool
+	)
 	cmd := &cobra.Command{
 		Use:   "update",
-		Short: "Check the catalog against published upstream versions",
-		Long:  "Check upstream releases and report whether the pinned framework versions are current. This command never rewrites generated applications.",
+		Short: "Check for and install a verified lps release",
+		Long: "Update the lps executable from a signed release checklist: semver comparison, " +
+			"OS/arch asset, checksums.txt verification and atomic replacement. It never updates generated applications. " +
+			"Use `lps upstream check` for framework and package releases.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cat, err := catalog.Load(assets.FS)
+			client := selfupdate.Client{APIBase: os.Getenv("LPS_UPDATE_API")}
+			info, err := selfupdate.Check(context.Background(), client, version.Version, runtimeGOOS(), runtimeGOARCH())
 			if err != nil {
 				return err
 			}
-			reports := []frameworkUpdate{}
-			for _, framework := range cat.Frameworks {
-				report := frameworkUpdate{ID: framework.ID, Current: framework.Version, Source: framework.Source}
-				latest, err := latestTag(framework.Source)
-				if err != nil {
-					report.Status = "unknown"
-					report.Error = err.Error()
-				} else {
-					report.Latest = latest
-					if sameVersion(latest, framework.Version) {
-						report.Status = "current"
-					} else {
-						report.Status = "update-available"
+			if checkOnly || info.Status != "update-available" {
+				emit("lps update", map[string]any{"check": info, "updated": false})
+				if !jsonMode {
+					fmt.Printf("lps %s\n", info.Current)
+					switch info.Status {
+					case "current":
+						fmt.Println("already up to date")
+					case "update-available":
+						fmt.Printf("update available: %s (asset %s)\n", info.Latest, info.Asset)
+						fmt.Println("run `lps update --yes` to install it")
+					default:
+						fmt.Printf("cannot check updates: %s\n", info.Error)
 					}
 				}
-				reports = append(reports, report)
+				return nil
 			}
-			payload := map[string]any{
-				"lps":        version.Version,
-				"frameworks": reports,
-				"note":       "A newer upstream version requires the upstream audit and generated-app verification before it moves the catalog.",
+			if !yes && !isInteractive() && !jsonMode {
+				return exit(exitUsage, errors.New("non-interactive update requires --yes"))
 			}
-			emit("lps update", payload)
+			if !yes && isInteractive() && !jsonMode {
+				if !confirm(fmt.Sprintf("Install lps %s over %s?", info.Latest, version.Version)) {
+					return exit(exitFailure, errors.New("update cancelled"))
+				}
+			}
+			executable, err := os.Executable()
+			if err != nil {
+				return err
+			}
+			if err := selfupdate.Apply(context.Background(), client, info, executable, dryRun); err != nil {
+				return err
+			}
+			emit("lps update", map[string]any{"check": info, "updated": !dryRun, "dryRun": dryRun, "executable": executable})
 			if !jsonMode {
-				fmt.Printf("lps %s\n\n", version.Version)
-				for _, report := range reports {
-					if report.Error != "" {
-						fmt.Printf("%-14s unknown (%s)\n", report.ID, report.Error)
-						continue
-					}
-					fmt.Printf("%-14s pinned %-8s latest %-8s %s\n", report.ID, report.Current, report.Latest, report.Status)
+				if dryRun {
+					fmt.Printf("would install lps %s over %s\n", info.Latest, version.Version)
+				} else {
+					fmt.Printf("installed lps %s; restart the command to use it\n", info.Latest)
 				}
-				fmt.Println("\nA newer upstream is not adopted automatically: run the upstream audit and verification first.")
 			}
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&checkOnly, "check", false, "only check for a newer release")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "download and verify but do not replace the executable")
+	cmd.Flags().BoolVar(&yes, "yes", false, "install without an interactive confirmation")
 	return cmd
-}
-
-func latestTag(source string) (string, error) {
-	client := &http.Client{Timeout: 12 * time.Second}
-	endpoint := strings.TrimRight(source, "/")
-	if strings.HasPrefix(endpoint, "https://github.com/") {
-		endpoint = "https://api.github.com/repos/" + strings.TrimPrefix(endpoint, "https://github.com/")
-	}
-	request, err := http.NewRequest(http.MethodGet, endpoint+"/tags?per_page=1", nil)
-	if err != nil {
-		return "", err
-	}
-	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("User-Agent", "lps-update-check")
-	response, err := client.Do(request)
-	if err != nil {
-		return "", err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("GitHub returned %s", response.Status)
-	}
-	var tags []struct {
-		Name string `json:"name"`
-	}
-	if err := json.NewDecoder(response.Body).Decode(&tags); err != nil {
-		return "", err
-	}
-	if len(tags) == 0 {
-		return "", fmt.Errorf("no tags published")
-	}
-	return tags[0].Name, nil
-}
-
-func sameVersion(tag, version string) bool {
-	tag = strings.TrimPrefix(tag, "v")
-	version = strings.TrimPrefix(version, "v")
-	return tag == version || strings.HasPrefix(tag, version+".")
 }

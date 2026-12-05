@@ -760,3 +760,9 @@ func AuditOrg(ctx context.Context, organizationID, actorID int64, action, resour
 		"occurred_at": time.Now().UTC(),
 	})
 }
+
+// contextWithTenant sets the active organization for a non-session request
+// such as a bearer-authenticated API call. Membership must be checked first.
+func contextWithTenant(ctx context.Context, id int64) context.Context {
+	return context.WithValue(ctx, tenantContextKey{}, id)
+}

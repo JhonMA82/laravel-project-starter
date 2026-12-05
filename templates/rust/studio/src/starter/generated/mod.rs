@@ -1,4 +1,4 @@
-// This index is maintained by tools/starter.py.
+// This index is maintained by the native starter generators.
 use laravel::prelude::Router;
 
 use crate::starter::resources::Resource;

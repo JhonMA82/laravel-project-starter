@@ -1,0 +1,68 @@
+openapi: 3.1.0
+info:
+  title: Starter API
+  version: 1.0.0
+  description: Versioned JSON API. Browser sessions do not authenticate these routes.
+servers:
+  - url: /api
+security:
+  - bearerAuth: []
+paths:
+  /v1/me:
+    get:
+      summary: Return the authenticated identity
+      responses:
+        "200":
+          description: The token owner and active organization
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  name: { type: string }
+                  email: { type: string, format: email }
+                  organization_id: { type: integer }
+        "401": { description: Missing, revoked or expired credential }
+        "429": { description: Rate limit exceeded }
+  /v1/documents:
+    get:
+      summary: List documents visible to the token owner
+      responses:
+        "200":
+          description: Documents scoped to the user and active organization
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Document" }
+        "401": { description: Missing, revoked or expired credential }
+  /v1/documents/{document}/download:
+    get:
+      summary: Download one visible document
+      parameters:
+        - name: document
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: The file stream }
+        "401": { description: Missing, revoked or expired credential }
+        "404": { description: Not found or outside the token scope }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Document:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        mime_type: { type: string }
+        size: { type: integer }
+        created_at: { type: string, format: date-time }

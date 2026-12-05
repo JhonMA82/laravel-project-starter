@@ -12,9 +12,14 @@ import (
 	"github.com/JhonMA82/laravel-project-starter/internal/version"
 )
 
-// Execute runs the root command and returns the process exit code.
-func Execute() int {
+// Execute runs the process CLI and returns its exit code.
+func Execute() int { return ExecuteArgs(os.Args[1:]) }
+
+// ExecuteArgs runs the CLI with explicit arguments and returns the exit code.
+// Tests use it to exercise the same error envelopes as the binary.
+func ExecuteArgs(args []string) int {
 	root := NewRoot()
+	root.SetArgs(args)
 	if err := root.Execute(); err != nil {
 		var exitErr *ExitError
 		if errors.As(err, &exitErr) {
@@ -71,6 +76,8 @@ func NewRoot() *cobra.Command {
 		newCapabilitiesCommand(),
 		newDevCommand(),
 		newVerifyCommand(),
+		newUpstreamCommand(),
+		newLegacyCheckCommand(),
 	)
 	return root
 }

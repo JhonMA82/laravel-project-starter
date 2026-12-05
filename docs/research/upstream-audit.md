@@ -8,7 +8,7 @@ Corte de auditoría del 1 de diciembre de 2026, zona America/Matamoros. Actualiz
 | --- | --- | --- |
 | [laravel/rust](https://github.com/laravel/rust/tree/af5a71e6cc376e17101377af2498388d3012c1b6) | Rama `0.x`, commit `af5a71e6cc376e17101377af2498388d3012c1b6`, MIT | Esqueleto React oficial que se inspeccionó como fuente de la base |
 | [laravel/rust-framework](https://github.com/laravel/rust-framework) | Rama `0.x`, HEAD de auditoría `3693a2dc291f2c0508ca3209cac50f0087fa7f05`, MIT | Código fuente y guías del framework |
-| [laravel-rust 0.1.4](https://crates.io/crates/laravel-rust/0.1.4) | `Cargo.lock` del resultado oficial. El archivo `.cargo_vcs_info.json` del paquete registra `1bd3cdf1129c093b0c19042d5a5ebd4f16b4a610`. SHA-256 `720eb3a3e71c72853c23465cfdd6f479f707efaa06df2cc2b9d43393e6111bca`. | Dependencia de ejecución del esqueleto, exporta el namespace `laravel` |
+| [laravel-rust 0.2.0](https://crates.io/crates/laravel-rust/0.2.0) | `Cargo.lock` del resultado oficial. El archivo `.cargo_vcs_info.json` del paquete registra `9d3d535fdf1b9b3a15ec7de65dffc001a37581f1`. | Dependencia de ejecución del esqueleto, exporta el namespace `laravel` |
 | [laravel/cli-releases](https://github.com/laravel/cli-releases/releases/tag/v0.3.0) | `Laravel CLI 0.3.0` y artefacto oficial `x86_64-unknown-linux-gnu`; el 4 de diciembre se ejecutó `Laravel CLI 0.5.0` | CLI para descargar el esqueleto, instalar frontend y compilar |
 | [inertiajs/inertia-laravel-rust](https://github.com/inertiajs/inertia-laravel-rust) | `0.1.1` en el lock de Cargo de la aplicación oficial | Adaptador servidor transitivo del framework |
 

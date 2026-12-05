@@ -16,38 +16,36 @@ go build -o lps ./cmd/lps
   --template studio-admin \
   --profile admin \
   --database sqlite \
-  --yes
-
-cd inventory
-../lps setup --target .
+  --yes --no-start
 ```
 
-Create the first administrator with unique credentials:
+`lps new` now runs the complete installation: dependencies, database provisioning,
+migrations, the first administrator, frontend and backend builds, and the generated
+tests. It ends with an offer to start and open the application; `--no-start` only
+skips that question. For the Admin profiles the administrator is prompted with a
+hidden password, or supplied through `STARTER_ADMIN_NAME`, `STARTER_ADMIN_EMAIL` and
+`STARTER_ADMIN_PASSWORD` in non-interactive mode.
+
+`--compose-only` keeps the old file-only behavior for CI or advanced workflows and
+prints that it is not a complete installation. `lps setup` remains the idempotent
+recovery path and reruns only the stages not already recorded in `.lps/install.json`.
+
+Start the application:
 
 ```sh
-export STARTER_ADMIN_NAME="Admin"
-export STARTER_ADMIN_EMAIL="admin@example.com"
-export STARTER_ADMIN_PASSWORD="a-long-unique-password"
-../lps setup --target . --skip-install --skip-build
+./lps dev --target inventory
 ```
 
-Build and start:
-
-```sh
-npm run build
-./lps dev --target .
-```
-
-`lps dev` starts the backend, queue worker and Vite, waits for `/up`, then opens the browser. It never opens the browser before the application answers. Run `lps setup` first (or `npm ci` in the generated project); without frontend dependencies `lps dev` now stops with an actionable message instead of `concurrently: command not found`.
+`lps dev` starts the backend, queue worker and Vite, waits for `/up`, then opens the browser. It never opens the browser before the application answers. If you used `--compose-only`, run `lps setup` first (or `npm ci`). Without frontend dependencies `lps dev` stops with an actionable message instead of `concurrently: command not found`.
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
 | `lps` | Inline TUI wizard (Huh v2) when a terminal is attached. |
-| `lps new [name]` | Validate, plan and compose an application. Supports `--dry-run`, `--json`, `--yes`, `--target`, `--allow-unverified`. |
-| `lps doctor [--target .] [--fix] [--deep]` | Inspect toolchains, database reachability, app files and ports. |
-| `lps setup [--target .]` | Install dependencies, migrate, seed the administrator when `STARTER_ADMIN_*` is set, build, and offer to start the app. |
+| `lps new [name]` | Validate, compose and install an application. Supports `--dry-run`, `--json`, `--yes`, `--target`, `--allow-unverified`, `--compose-only`, `--skip-install`, `--skip-migrate`, `--skip-build`, `--skip-verify`, `--no-start`. |
+| `lps doctor [--target .] [--backend go\|rust] [--fix] [--dry-run]` | Inspect only the selected backend, install missing user-space toolchains after consent, and re-check. |
+| `lps setup [--target .]` | Idempotent recovery: rerun only the stages not recorded, then offer to start. |
 | `lps verify [--target .] [--fast]` | Run the backend and frontend checks of a generated app. |
 | `lps dev [--target .] [--port 8000]` | Start a generated app, wait for `/up`, and open it when ready. |
 | `lps templates list` | List built-in templates. |
@@ -86,14 +84,14 @@ The command reads `starter.json`, resolves the smallest Studio Admin profile tha
 | Laravel Go 0.2.0 | Studio Admin | admin | **verified** | unverified | unsupported |
 | Laravel Go 0.2.0 | Studio Admin | saas | **verified** | unverified | unsupported |
 | Laravel Go 0.2.0 | Studio Admin | enterprise | **verified** | unverified | unsupported |
-| Laravel Rust 0.1.4 | Clean | clean | verified | unverified | unverified |
-| Laravel Rust 0.1.4 | Studio Admin | admin, saas, enterprise | **verified** | unverified | unverified |
+| Laravel Rust 0.2.0 | Clean | clean | verified | unverified | unverified |
+| Laravel Rust 0.2.0 | Studio Admin | admin, saas, enterprise | **verified** | unverified | unverified |
 
 The matrix is enforced by `catalog/compatibility.yaml`. A combination marked `unverified` requires `--allow-unverified` and prints a warning; `in-progress` and `unsupported` are refused. No combination is declared supported because a URL changed.
 
 ### What Studio Admin includes
 
-- Session login/logout, account profile, password change, other-session revocation.
+- Session login/logout, configurable registration (`STARTER_REGISTRATION`), email verification, password reset, account profile, password change and other-session revocation.
 - Organizations, memberships, invitations and shared-database tenancy (SaaS profile).
 - Approvals, queued CSV exports and signed inbound webhooks with replay protection (Enterprise profile).
 - Users: search, status filter, create, edit, suspend.
@@ -102,7 +100,7 @@ The matrix is enforced by `catalog/compatibility.yaml`. A combination marked `un
 - Notifications with read state and email preferences.
 - Private document upload, authorized download and delete (PDF, PNG, JPEG, WebP, 8 MB).
 - Per-user locale, theme and timezone.
-- API credentials with hashed storage and revocation.
+- API credentials with hashed storage, revocation, a bearer-authenticated `/api/v1` (identity and documents), rate limits and an OpenAPI contract in `docs/api/openapi.yaml`.
 - Light/dark themes, command palette, responsive navigation, empty/loading/error states.
 
 The Rust Studio Admin additionally ships outgoing webhook retries and its native resource generator. The Go template ships approvals, exports and signed inbound webhooks for the Enterprise profile.
@@ -149,7 +147,7 @@ tests/                    creator tests
 | Component | Version | Evidence |
 | --- | --- | --- |
 | Laravel Go | 0.2.0 | Official skeleton generated with Laravel CLI 0.5.0; `go.laravel.com v0.2.0` |
-| Laravel Rust | 0.1.4 | Pinned `laravel-rust = "=0.1.4"` and `Cargo.lock`; official skeleton 0.2.0 is recorded for the next upgrade |
+| Laravel Rust | 0.2.0 | Pinned `laravel-rust = "=0.2.0"` and `Cargo.lock`; both templates compile and lint on the official 0.2 skeleton |
 | Laravel CLI | 0.5.0 | `laravel --version` |
 | Inertia React / Vite / server | 3.8.0 / 3.8.0 / 0.1.1 | Studio lockfiles |
 | React / TypeScript / Vite Plus | 19.3.0 / 5.9.3 / 1.8.0 | Studio lockfiles |
@@ -158,11 +156,11 @@ tests/                    creator tests
 ## Security
 
 - No default administrator password. `STARTER_ADMIN_*` is required and the password must be at least 16 bytes.
-- `.env` is written with mode `0600`; `APP_KEY` is random per project.
+- `.env` is written with mode `0600`; `APP_KEY` is random per project. `.env.example` only documents placeholders. Database credentials are unique per project; plans and JSON envelopes never contain their values.
 - Authorization is enforced in the backend (`starter.Require`), not by hiding menus.
 - Private documents are served through an authorized handler; foreign rows return 404.
 - Audit records actions, actor and resource; secrets and file contents are excluded.
-- The creator refuses an existing target and never deletes user files.
+- The creator refuses an existing target and never deletes user files. Rotation guidance: [docs/security/secrets.md](docs/security/secrets.md).
 
 ## Verification
 
@@ -183,11 +181,15 @@ These are verified gaps, not promises:
 - **Outgoing webhook retries** are implemented through the queue; the Go test suite covers signing and tenant scoping, while a long-running retry schedule is a production-queue behavior.
 - **MySQL** is implemented in Laravel but no MySQL server was available for the homologation run; it is `unverified`.
 - **macOS and Windows** binaries are not claimed as verified by this environment. The CI matrix is the place to prove them.
-- **Rust** remains on 0.1.4 while the official skeleton is 0.2.0. The next upgrade needs a separate migration and rerun.
+- **Rust** uses the official 0.2.0 framework and skeleton; the upgrade was recompiled, linted and tested for both templates.
 - **Spatie Permission Go and Rust** are adopted for RBAC. Rust uses the package schema (`roles`, `permissions`, teams), its migration, registrar and tests; the old custom `access_*` tables were removed. Activitylog/Media Library and the rest remain audited but not adopted. See `docs/research/spatie-package-audit.md`.
 - **Studio visual screenshots** are only recorded when a real browser runs; otherwise the report says they did not run.
-- **Native generators**: Go has `starter:make-page`, `starter:make-resource`, `starter:make-module` and `starter:make-dashboard`. The Rust template keeps its Python generator.
+- **Native generators**: both backends ship `starter:make-page`, `starter:make-resource`, `starter:make-module` and `starter:make-dashboard`; the Rust generator runs inside the app with Cargo and needs no Python, Go or starter checkout.
 - **Organization role editing** in the Go SaaS UI is not exposed; membership roles are owner/admin/member and are enforced server-side. The Rust template keeps its full tenant role editor.
+
+## Architecture notes
+
+- [Shared Studio Admin frontend](docs/architecture/shared-frontend.md): canonical React source plus backend overlays, composed deterministically.
 
 ## License
 

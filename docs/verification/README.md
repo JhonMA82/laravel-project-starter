@@ -14,9 +14,10 @@ gofmt -l cmd internal
 ## Generated applications
 
 ```sh
-lps new demo --backend <go|rust> --template <clean|studio-admin> --profile <profile> --database <sqlite|postgres> --target /tmp/demo --yes
-lps setup --target /tmp/demo
+lps new demo --backend <go|rust> --template <clean|studio-admin> --profile <profile> --database <sqlite|postgres> --target /tmp/demo --yes --no-start
 lps verify --target /tmp/demo
+# Recovery only; reruns stages not recorded in .lps/install.json:
+lps setup --target /tmp/demo
 ```
 
 Then the app-specific evidence:
@@ -27,7 +28,8 @@ Then the app-specific evidence:
 
 ## Records
 
-- `docs/verification/final-report-2026-12-04.md` — this release's report.
+- `docs/verification/final-report-2026-12-05.md` — corrective closure report.
+- `docs/verification/final-report-2026-12-04.md` — previous release report.
 - `docs/verification/capability-add-2026-12-04.md` — `lps capabilities add` and `lps profiles list` evidence.
 - `docs/research/compatibility-matrix.md` — the matrix and its evidence.
 - `catalog/compatibility.yaml` — the executable rule the CLI enforces.

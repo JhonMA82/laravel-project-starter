@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -35,6 +36,8 @@ type newOptions struct {
 	dryRun          bool
 	yes             bool
 	allowUnverified bool
+	composeOnly     bool
+	install         installFlags
 }
 
 func newNewCommand() *cobra.Command {
@@ -70,6 +73,14 @@ func newNewCommand() *cobra.Command {
 	flags.BoolVar(&opts.dryRun, "dry-run", false, "print the plan and write nothing")
 	flags.BoolVar(&opts.yes, "yes", false, "accept the plan without an interactive confirmation")
 	flags.BoolVar(&opts.allowUnverified, "allow-unverified", false, "allow a combination the catalog marks unverified")
+	flags.BoolVar(&opts.composeOnly, "compose-only", false, "write the files only; not a complete installation")
+	flags.BoolVar(&opts.install.skipInstall, "skip-install", false, "skip dependency installation")
+	flags.BoolVar(&opts.install.skipMigrate, "skip-migrate", false, "skip database provisioning and migrations")
+	flags.BoolVar(&opts.install.skipBuild, "skip-build", false, "skip the production build")
+	flags.BoolVar(&opts.install.skipVerify, "skip-verify", false, "skip the generated test and type checks")
+	flags.BoolVar(&opts.install.force, "force", false, "rerun install stages already completed")
+	flags.BoolVar(&opts.install.noStart, "no-start", false, "never start the development server")
+	flags.BoolVar(&opts.install.start, "start", false, "start the development server when the install ends")
 	return cmd
 }
 
@@ -145,20 +156,41 @@ func runNew(cmd *cobra.Command, opts *newOptions) error {
 	if err != nil {
 		return err
 	}
-	emit("lps new", result)
+	if opts.composeOnly {
+		emit("lps new", map[string]any{"compose": result, "composeOnly": true})
+		if !jsonMode {
+			printCreateSummary(res, result)
+			fmt.Println("\nCompose-only mode wrote the files but did not install, migrate, build or verify.")
+			fmt.Printf("Run `lps setup --target %s` for a complete installation.\n", result.Target)
+		}
+		return nil
+	}
+	if jsonMode && opts.install.start {
+		return exit(exitUsage, errors.New("--json cannot start the development server; remove --start"))
+	}
+	opts.install.yes = opts.yes
+	installation, err := performInstall(result.Target, plan.Manifest, opts.install)
+	if err != nil {
+		return err
+	}
+	emit("lps new", map[string]any{"compose": result, "install": installation})
 	if !jsonMode {
-		fmt.Printf("\nCreated %s application in %s\n", res.Framework.Name, result.Target)
-		fmt.Printf("  backend:  %s %s\n", res.Framework.Name, res.Framework.Version)
-		fmt.Printf("  template: %s %s\n", res.Template.Name, res.Template.Version)
-		fmt.Printf("  profile:  %s\n", res.Profile.Name)
-		fmt.Printf("  database: %s\n\n", res.Database.Name)
-		fmt.Println("Next steps:")
-		fmt.Printf("  cd %s\n", result.Target)
-		fmt.Println("  lps doctor --target .")
-		fmt.Println("  lps setup --target .")
-		fmt.Println("  lps dev --target .")
+		printCreateSummary(res, result)
+		printInstallResult(installation)
+		if opts.install.start || (!opts.install.noStart && isInteractive() && confirm("Start and open the application now?")) {
+			return runDev(result.Target, 8000, false, 90*time.Second)
+		}
+		fmt.Printf("\nStart it with: lps dev --target %s\n", result.Target)
 	}
 	return nil
+}
+
+func printCreateSummary(res catalog.Resolution, result *compose.Result) {
+	fmt.Printf("\nCreated %s application in %s\n", res.Framework.Name, result.Target)
+	fmt.Printf("  backend:  %s %s\n", res.Framework.Name, res.Framework.Version)
+	fmt.Printf("  template: %s %s\n", res.Template.Name, res.Template.Version)
+	fmt.Printf("  profile:  %s\n", res.Profile.Name)
+	fmt.Printf("  database: %s\n", res.Database.Name)
 }
 
 func printPlan(plan *compose.Plan) {

@@ -20,22 +20,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-go@v6
         with:
-          python-version: "3.12"
+          go-version-file: go.mod
+      - name: Build lps
+        run: go build -o lps ./cmd/lps
       - name: Compare and plan
         run: |
           if [ -n "${{ inputs.source }}" ]; then
-            python starter.py upstream plan --source "${{ inputs.source }}"
+            ./lps upstream plan --source "${{ inputs.source }}"
           else
-            python starter.py upstream plan
+            ./lps upstream plan
           fi
       - name: Dry-run synchronization
         run: |
           if [ -n "${{ inputs.source }}" ]; then
-            python starter.py upstream sync --dry-run --source "${{ inputs.source }}"
+            ./lps upstream sync --source "${{ inputs.source }}"
           else
-            python starter.py upstream sync --dry-run
+            ./lps upstream sync
           fi
       - name: Upstream subsystem tests
-        run: python starter.py upstream verify --group tests
+        run: ./lps upstream verify --group tests

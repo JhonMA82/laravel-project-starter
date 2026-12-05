@@ -14,7 +14,7 @@ version: 1.0.0
 ## 1. Stack canon
 
 - The creator is a standalone Go executable (`lps`), built with the Go standard library plus Cobra, Huh and Lip Gloss. No Python, PHP, Composer or Node is required to install or run it.
-- Generated backends use the pinned upstream versions in `upstream/upstream.lock`: Laravel Rust 0.1.4 and Laravel Go 0.2.0. A version may only move after the upstream audit and the generated-app checks pass for it.
+- Generated backends use the pinned upstream versions in `upstream/upstream.lock`: Laravel Rust 0.2.0 and Laravel Go 0.2.0. A version may only move after the upstream audit and the generated-app checks pass for it.
 - Generated frontends use Inertia 3, React 19, TypeScript strict, Vite Plus and the Studio Admin shadcn/ui component set.
 - Databases: SQLite (default for single-tenant), PostgreSQL (default for SaaS/Enterprise), MySQL. A combination is supported only if it has a verified recipe in the compatibility matrix.
 - No PHP, Composer or Python may be introduced into the runtime path of a generated application.

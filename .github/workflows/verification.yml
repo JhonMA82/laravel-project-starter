@@ -27,6 +27,8 @@ jobs:
         run: go test ./...
       - name: Vet
         run: go vet ./...
+      - name: Legacy removal gate
+        run: go run ./cmd/legacy-check --root .
       - name: Catalog smoke test
         run: go run ./cmd/lps templates list --json | jq -e '.status == "ok"'
       - name: Doctor JSON
@@ -74,6 +76,60 @@ jobs:
         run: ./lps setup --target app
       - name: Verify
         run: ./lps verify --target app
+
+  postgres:
+    needs: creator
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { backend: go, profile: admin }
+          - { backend: go, profile: saas }
+          - { backend: rust, profile: admin }
+          - { backend: rust, profile: saas }
+    env:
+      LPS_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          cache: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          components: rustfmt, clippy
+      - name: Build lps
+        run: go build -o lps ./cmd/lps
+      - name: Generate, install and verify on PostgreSQL
+        run: |
+          ./lps new demo \
+            --backend ${{ matrix.backend }} \
+            --template studio-admin \
+            --profile ${{ matrix.profile }} \
+            --database postgres \
+            --target app \
+            --allow-unverified \
+            --yes --no-start
+          ./lps verify --target app
 
   portable:
     needs: creator

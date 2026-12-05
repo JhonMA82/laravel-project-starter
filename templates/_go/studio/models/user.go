@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"go.laravel.com/mail"
 	"time"
 
 	"go.laravel.com/auth"
@@ -26,3 +27,8 @@ func CurrentUser(ctx context.Context) *User {
 }
 
 func (User) MorphName() string { return "users" }
+
+// MailAddress lets Laravel queue verification and reset emails.
+func (u User) MailAddress() mail.Address {
+	return mail.Address{Name: u.Name, Email: u.Email}
+}

@@ -1,40 +1,54 @@
 version = 1
 
-[source.laravel-skeleton]
+[source.laravel-go-skeleton]
 ref = "0.x"
-resolved = "af5a71e6cc376e17101377af2498388d3012c1b6"
-license_sha256 = "281080eccb42daf9a64c233280ce6e42582ce3caec2d0845bd8b3db9c4194fd4"
-recorded_at = "2026-12-01T00:00:00Z"
-checked_at = "2026-12-01T00:00:00Z"
+resolved = "6dd8bd22b9d335e55b190aa16f3271e73c97cd25"
+recorded_at = "2026-12-05T00:00:00Z"
+checked_at = "2026-12-05T00:00:00Z"
+
+[source.laravel-go-framework]
+version = "0.2.0"
+recorded_at = "2026-12-05T00:00:00Z"
+checked_at = "2026-12-05T00:00:00Z"
+
+[source.laravel-rust-skeleton]
+ref = "0.x"
+resolved = "1f0686d53a8ee50dceb6c6f858cf2a3d5909cd40"
+recorded_at = "2026-12-05T00:00:00Z"
+checked_at = "2026-12-05T00:00:00Z"
 
 [source.laravel-framework]
-version = "0.1.4"
+version = "0.2.0"
 recorded_at = "2026-12-01T00:00:00Z"
-checked_at = "2026-12-01T00:00:00Z"
+checked_at = "2026-12-05T00:00:00Z"
 
 [source.inertia-react]
 version = "3.8.0"
 recorded_at = "2026-12-01T00:00:00Z"
-checked_at = "2026-12-01T00:00:00Z"
+checked_at = "2026-12-05T00:00:00Z"
 
 [source.inertia-server]
 version = "0.1.1"
 recorded_at = "2026-12-01T00:00:00Z"
-checked_at = "2026-12-01T00:00:00Z"
+checked_at = "2026-12-05T00:00:00Z"
+
+[source.spatie-permission-go]
+version = "0.1.3"
+recorded_at = "2026-12-05T00:00:00Z"
+checked_at = "2026-12-05T00:00:00Z"
+
+[source.spatie-permission-rust]
+version = "0.1.3"
+recorded_at = "2026-12-05T00:00:00Z"
+checked_at = "2026-12-05T00:00:00Z"
 
 [source.studio-admin-next]
 ref = "main"
 resolved = "57dba9d48237ea104a929942b98fbe9a199e6cdc"
-license_sha256 = "d4f2f6115637639342e10780a8c4ebf4ea54239662aa362554ede12fe1d0beaa"
 recorded_at = "2026-12-01T00:00:00Z"
-checked_at = "2026-12-01T00:00:00Z"
+checked_at = "2026-12-05T00:00:00Z"
 
 [source.studio-admin-tanstack]
 version = "868b59e5bab6beec29c7a5841261099250cd5604"
 recorded_at = "2026-12-01T00:00:00Z"
-checked_at = "2026-12-01T00:00:00Z"
-
-[source.spatie-permission]
-version = "0.1.1"
-recorded_at = "2026-12-01T00:00:00Z"
-checked_at = "2026-12-01T00:00:00Z"
+checked_at = "2026-12-05T00:00:00Z"

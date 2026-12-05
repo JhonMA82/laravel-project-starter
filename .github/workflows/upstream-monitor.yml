@@ -17,23 +17,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-go@v6
         with:
-          python-version: "3.12"
+          go-version-file: go.mod
+      - name: Build lps
+        run: go build -o lps ./cmd/lps
       - name: Detect published upstream changes
-        run: python starter.py upstream check --json > upstream-check.json
+        run: ./lps upstream check --json > upstream-check.json
       - name: Render report
         run: |
-          python starter.py upstream report --offline --output upstream/reports/upstream-report.md
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          data = json.loads(Path("upstream-check.json").read_text())
-          lines = ["## Upstream status", "", "| Source | Locked | Current | Status |", "| --- | --- | --- | --- |"]
-          for source in data["sources"]:
-              lines.append(f"| {source['id']} | `{source['locked']}` | `{source['current']}` | {source['status']} |")
-          Path("upstream/reports/upstream-check.md").write_text("\n".join(lines) + "\n")
-          PY
+          mkdir -p upstream/reports
+          {
+            echo "## Upstream status"
+            echo
+            echo "| Source | Locked | Current | Status |"
+            echo "| --- | --- | --- | --- |"
+            jq -r '.result.sources[] | "| \(.source.id) | `\(.locked)` | `\(.current)` | \(.status) |"' upstream-check.json
+          } > upstream/reports/upstream-check.md
       - uses: actions/upload-artifact@v4
         with:
           name: upstream-report

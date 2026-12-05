@@ -8,8 +8,8 @@ description: Create a cohesive domain module that groups resources, handlers, po
 ## Command
 
 ```sh
-python tools/starter.py make:module procurement --label Procurement --dry-run
-python tools/starter.py make:module procurement --label Procurement
+cargo run -- starter:make-module procurement --label Procurement --dry-run
+cargo run -- starter:make-module procurement --label Procurement
 ```
 
 `--spec` accepts a JSON module descriptor. Without resources the module only creates its registry
@@ -46,7 +46,7 @@ tools/starter-catalog.json
 
 ## Acceptance
 
-- `python tools/starter.py doctor` passes.
+- `cargo check --locked` passes.
 - `cargo test --locked` covers the module.
 - The module appears once in navigation and the catalog.
 - No empty directories or placeholder files are left behind.

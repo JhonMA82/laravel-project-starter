@@ -2,84 +2,400 @@
 # blob under the upstream directory and maps the relative path to the local directory.
 # kind: exact | adapted | own | generated | license
 # own/generated paths are never written by a synchronization.
+#
+# A mapping points at exactly one local tree. The two backend generations keep
+# separate local paths so a divergence is visible per backend instead of hidden
+# behind a shared copy.
 
 [[mapping]]
-source = "laravel-skeleton"
+source = "laravel-go-skeleton"
 upstream = "LICENSE.md"
-local = "templates/base/LICENSE.md"
+local = "templates/_go/clean/LICENSE.md"
 kind = "license"
 
 [[mapping]]
-source = "laravel-skeleton"
-upstream = "src"
-local = "templates/base/src"
+source = "laravel-go-skeleton"
+upstream = "bootstrap"
+local = "templates/_go/clean/bootstrap"
 kind = "adapted"
 mode = "tree"
 
 [[mapping]]
-source = "laravel-skeleton"
-upstream = "resources/views/app.html"
-local = "templates/base/resources/views/app.html"
+source = "laravel-go-skeleton"
+upstream = "commands"
+local = "templates/_go/clean/commands"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "database"
+local = "templates/_go/clean/database"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "events"
+local = "templates/_go/clean/events"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "handlers"
+local = "templates/_go/clean/handlers"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "jobs"
+local = "templates/_go/clean/jobs"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "listeners"
+local = "templates/_go/clean/listeners"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "models"
+local = "templates/_go/clean/models"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "routes"
+local = "templates/_go/clean/routes"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "services"
+local = "templates/_go/clean/services"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "resources"
+local = "templates/_go/clean/resources"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "public"
+local = "templates/_go/clean/public"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "main.go"
+local = "templates/_go/clean/main.go"
 kind = "adapted"
 
 [[mapping]]
-source = "laravel-skeleton"
-upstream = "resources/js/app.tsx"
-local = "templates/base/resources/js/app.tsx"
-kind = "adapted"
-
-[[mapping]]
-source = "laravel-skeleton"
-upstream = "resources/js/pages/Error.tsx"
-local = "templates/base/resources/js/pages/Error.tsx"
-kind = "adapted"
-
-[[mapping]]
-source = "laravel-skeleton"
-upstream = "resources/css/app.css"
-local = "templates/base/resources/css/app.css"
-kind = "adapted"
-
-[[mapping]]
-source = "laravel-skeleton"
-upstream = "Cargo.toml"
-local = "templates/base/Cargo.toml"
-kind = "adapted"
-
-[[mapping]]
-source = "laravel-skeleton"
-upstream = "build.rs"
-local = "templates/base/build.rs"
-kind = "adapted"
-
-[[mapping]]
-source = "laravel-skeleton"
-upstream = "rustfmt.toml"
-local = "templates/base/rustfmt.toml"
-kind = "adapted"
-
-[[mapping]]
-source = "laravel-skeleton"
-upstream = "tsconfig.json"
-local = "templates/base/tsconfig.json"
-kind = "adapted"
-
-[[mapping]]
-source = "laravel-skeleton"
-upstream = "vite.config.ts"
-local = "templates/base/vite.config.ts"
-kind = "adapted"
-
-[[mapping]]
-source = "laravel-skeleton"
+source = "laravel-go-skeleton"
 upstream = "AGENTS.md"
-local = "templates/base/AGENTS.md"
+local = "templates/_go/clean/AGENTS.md"
 kind = "adapted"
 
 [[mapping]]
-source = "laravel-skeleton"
+source = "laravel-go-skeleton"
+upstream = "package.json"
+local = "templates/_go/clean/package.json"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "tsconfig.json"
+local = "templates/_go/clean/tsconfig.json"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "vite.config.ts"
+local = "templates/_go/clean/vite.config.ts"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-go-skeleton"
 upstream = ".agents/skills"
-local = "templates/base/.agents/skills"
+local = "templates/_go/clean/.agents/skills"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "LICENSE.md"
+local = "templates/_go/studio/LICENSE.md"
+kind = "license"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "bootstrap"
+local = "templates/_go/studio/bootstrap"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "commands"
+local = "templates/_go/studio/commands"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "database"
+local = "templates/_go/studio/database"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "events"
+local = "templates/_go/studio/events"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "handlers"
+local = "templates/_go/studio/handlers"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "jobs"
+local = "templates/_go/studio/jobs"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "listeners"
+local = "templates/_go/studio/listeners"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "models"
+local = "templates/_go/studio/models"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "routes"
+local = "templates/_go/studio/routes"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "services"
+local = "templates/_go/studio/services"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "resources"
+local = "templates/_go/studio/resources"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "public"
+local = "templates/_go/studio/public"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "main.go"
+local = "templates/_go/studio/main.go"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "AGENTS.md"
+local = "templates/_go/studio/AGENTS.md"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "package.json"
+local = "templates/_go/studio/package.json"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "tsconfig.json"
+local = "templates/_go/studio/tsconfig.json"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = "vite.config.ts"
+local = "templates/_go/studio/vite.config.ts"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-go-skeleton"
+upstream = ".agents/skills"
+local = "templates/_go/studio/.agents/skills"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "LICENSE.md"
+local = "templates/rust/clean/LICENSE.md"
+kind = "license"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "src"
+local = "templates/rust/clean/src"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "resources"
+local = "templates/rust/clean/resources"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "Cargo.toml"
+local = "templates/rust/clean/Cargo.toml"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "build.rs"
+local = "templates/rust/clean/build.rs"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "rustfmt.toml"
+local = "templates/rust/clean/rustfmt.toml"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "tsconfig.json"
+local = "templates/rust/clean/tsconfig.json"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "vite.config.ts"
+local = "templates/rust/clean/vite.config.ts"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "AGENTS.md"
+local = "templates/rust/clean/AGENTS.md"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "package.json"
+local = "templates/rust/clean/package.json"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = ".agents/skills"
+local = "templates/rust/clean/.agents/skills"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "LICENSE.md"
+local = "templates/rust/studio/LICENSE.md"
+kind = "license"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "src"
+local = "templates/rust/studio/src"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "resources"
+local = "templates/rust/studio/resources"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "Cargo.toml"
+local = "templates/rust/studio/Cargo.toml"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "build.rs"
+local = "templates/rust/studio/build.rs"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "rustfmt.toml"
+local = "templates/rust/studio/rustfmt.toml"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "tsconfig.json"
+local = "templates/rust/studio/tsconfig.json"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "vite.config.ts"
+local = "templates/rust/studio/vite.config.ts"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "AGENTS.md"
+local = "templates/rust/studio/AGENTS.md"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = "package.json"
+local = "templates/rust/studio/package.json"
+kind = "adapted"
+
+[[mapping]]
+source = "laravel-rust-skeleton"
+upstream = ".agents/skills"
+local = "templates/rust/studio/.agents/skills"
 kind = "adapted"
 mode = "tree"
 
@@ -91,21 +407,8 @@ kind = "license"
 
 [[mapping]]
 source = "studio-admin-next"
-upstream = "src/components/ui"
-local = "templates/base/resources/js/components/ui"
-kind = "adapted"
-mode = "tree"
-
-[[mapping]]
-source = "studio-admin-next"
-upstream = "src/lib/utils.ts"
-local = "templates/base/resources/js/lib/utils.ts"
-kind = "adapted"
-
-[[mapping]]
-source = "studio-admin-next"
 upstream = "src/styles/presets"
-local = "templates/base/resources/css/presets"
+local = "templates/_shared/studio/resources/css/presets"
 kind = "adapted"
 mode = "tree"
 
@@ -138,4 +441,17 @@ kind = "adapted"
 source = "studio-admin-next"
 upstream = "src/components/calendar/event-calendar-views.tsx"
 local = "profiles/examples/resources/js/components/calendar/event-calendar-views.tsx"
+kind = "adapted"
+
+[[mapping]]
+source = "studio-admin-next"
+upstream = "src/components/ui"
+local = "templates/_shared/studio/resources/js/components/ui"
+kind = "adapted"
+mode = "tree"
+
+[[mapping]]
+source = "studio-admin-next"
+upstream = "src/lib/utils.ts"
+local = "templates/_shared/studio/resources/js/lib/utils.ts"
 kind = "adapted"

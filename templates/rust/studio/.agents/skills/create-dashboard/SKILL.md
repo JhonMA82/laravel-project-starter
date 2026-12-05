@@ -8,7 +8,7 @@ description: Add a dashboard page with real, organization-scoped metrics. Use fo
 ## Command
 
 ```sh
-python tools/starter.py make:dashboard procurement \
+cargo run -- starter:make-dashboard procurement \
   --resources procurement.suppliers,procurement.contracts \
   --title Procurement
 ```

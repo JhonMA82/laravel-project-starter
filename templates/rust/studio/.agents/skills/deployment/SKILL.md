@@ -25,8 +25,8 @@ description: Operate the application with Docker/Compose, migrations, workers, s
 ## Commands
 
 ```sh
-docker build -t rust-admin-starter .
-docker run --rm -e APP_KEY=... rust-admin-starter key:generate --show
+docker build -t studio-admin-architecture .
+docker run --rm -e APP_KEY=... studio-admin-architecture key:generate --show
 docker compose up -d
 docker compose exec app migrate --force
 docker compose logs --tail=100 app worker

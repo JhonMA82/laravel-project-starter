@@ -1,58 +1,68 @@
 # Generar recursos administrativos
 
-El generador local necesita Python 3.11 o posterior y el componente `rustfmt` de Rust. Ejecútalo desde la aplicación. Los comandos corren en Windows, macOS y Linux.
+El generador es un comando nativo de la aplicación Rust (`starter:make-resource`). No
+necesita Python, Go ni acceso al repositorio del starter. Ejecútalo desde la raíz de
+la aplicación en Windows, macOS o Linux.
 
 ## Generar un recurso
 
 ```bash
-python tools/starter.py make:resource Supplier --module procurement --fields "name:string,email:email?,status:enum(active|inactive)" --audit --dry-run
-python tools/starter.py make:resource Supplier --module procurement --fields "name:string,email:email?,status:enum(active|inactive)" --audit
+cargo run -- starter:make-resource Supplier \
+  --module procurement \
+  --fields "name:string,email:email?,status:enum(active|inactive)" \
+  --audit --dry-run
+cargo run -- starter:make-resource Supplier \
+  --module procurement \
+  --fields "name:string,email:email?,status:enum(active|inactive)" \
+  --audit
 cargo run -- migrate
 cargo test --test generated_procurement_suppliers
 ```
 
-`--dry-run` enumera los archivos previstos y comprueba colisiones. Cada recurso añade un modelo nativo, una migración, un contrato TypeScript y pruebas de esquema y autorización. El descriptor Rust enlaza rutas, permisos, validación, navegación y páginas Inertia compartidas. El recurso anterior estará en `/procurement/suppliers`. Sus permisos son `procurement.suppliers.read`, `procurement.suppliers.create`, `procurement.suppliers.update`, `procurement.suppliers.delete` y `procurement.suppliers.export`.
+`--dry-run` enumera los archivos y actualizaciones del registro sin escribir. Cada
+recurso añade un modelo nativo, una migración forward, un contrato TypeScript y una
+prueba de esquema y autorización. El descriptor Rust enlaza rutas, permisos,
+validación, navegación y las páginas Inertia compartidas. El recurso anterior estará
+en `/procurement/suppliers` con permisos `procurement.suppliers.read`, `.create`,
+`.update`, `.delete` y `.export`.
 
-El alcance por defecto sigue el perfil generado. `--tenant` exige la capacidad de organizaciones y `--no-tenant` declara un recurso global. Una relación referencia una tabla generada anteriormente y conserva el alcance del recurso que la declara.
+`--tenant` exige la feature `tenancy`; sin ella la generación falla antes de escribir.
+`--audit` registra las mutaciones del recurso. `--no-tests` omite la prueba generada.
+Las relaciones usan `relation(tabla)` y exigen que la tabla de destino se haya
+generado antes.
 
-## Especificación declarativa
+## Tipos
 
-Guarda la definición siguiente como `supplier.json` y ejecútala con `python tools/starter.py make:resource --spec supplier.json` en una aplicación donde el recurso todavía no exista.
-
-```json
-{
-  "resource": "Supplier",
-  "module": "procurement",
-  "tenant_scoped": true,
-  "auditable": true,
-  "fields": {
-    "name": {"type": "string", "searchable": true, "sortable": true},
-    "email": {"type": "string", "format": "email", "required": false, "unique": true},
-    "status": {"type": "enum", "values": ["active", "inactive"], "filterable": true}
-  }
-}
-```
-
-Los tipos son `string`, `email`, `text`, `integer`, `decimal`, `boolean`, `date`, `datetime`, `uuid`, `enum`, `json` y `relation`. La opción `table` de una relación contiene el nombre SQL del recurso de destino. Los campos aceptan `required`, `searchable`, `filterable`, `sortable`, `unique` y `label`. El generador valida los tipos de filtro, nombres reservados, opciones, alcance de relaciones y colisiones antes de crear archivos. La autoridad de validación durante el uso permanece en el servidor.
+`string`, `text`, `email`, `int`, `decimal`, `bool`, `date`, `datetime`, `uuid`,
+`enum(a|b)`, `json` y `relation(tabla)`. Añade `?` al tipo para un campo opcional,
+por ejemplo `email:email?`.
 
 ## Módulos y dashboards
 
 ```bash
-python tools/starter.py make:module inventory
-python tools/starter.py make:dashboard procurement-metrics --resources procurement.suppliers --title "Compras"
-python tools/starter.py list:components
+cargo run -- starter:make-module inventory
+cargo run -- starter:make-dashboard procurement-metrics --resources procurement.suppliers --title "Compras"
+cargo run -- starter:make-page reports --title "Informes"
 ```
 
-`make:module --spec module.json` acepta un objeto con `module`, `label` y una matriz `resources`. Declara primero los recursos referenciados por otros recursos. El dashboard anterior se abre en `/dashboards/procurement-metrics` y usa conteos reales de los recursos que el usuario puede consultar en su ámbito activo.
+El dashboard se abre en `/dashboards/procurement-metrics` y usa conteos reales de los
+recursos que el usuario puede consultar en su ámbito activo. La página se abre en
+`/reports/reports`.
 
-Los módulos, recursos y dashboards se registran en `tools/starter-catalog.json`. Edita los archivos individuales del módulo para extender el dominio. El generador mantiene el índice `src/starter/generated/mod.rs` y detecta ediciones incompatibles a ese índice.
+Los módulos, recursos, dashboards y páginas se registran en
+`tools/starter-catalog.json`. No edites `src/starter/generated/mod.rs` a mano: el
+generador lo mantiene y detecta un índice desincronizado.
 
-## Diagnóstico
+## Diagnóstico y verificación
 
 ```bash
-python tools/starter.py doctor
-python tools/starter.py doctor --deep
-python tools/starter.py verify
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+npm run types:check
+npm run build
+npm run test:e2e
 ```
 
-`doctor --deep` consulta el estado de las migraciones con Laravel Rust. En `verify`, usa `--browsers` para incluir Playwright y `--audit` para auditar dependencias, con `cargo-audit` instalado.
+`tools/e2e-server.mjs` arranca la aplicación y el worker con una base SQLite
+descartable y claves aleatorias; no usa Python.

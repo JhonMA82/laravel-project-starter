@@ -2,6 +2,15 @@
 
 ## Sin publicar
 
+- Cierre correctivo 1.0: `.env.example` sin secretos, `APP_KEY` y credenciales de base de datos únicas por proyecto, planes/JSON sin valores sensibles y utilidad de redacción.
+- Eliminación total de Python operativo: mantenimiento upstream portado a Go (`lps upstream ...`), servidores E2E en Node ESM, generadores Rust nativos (`starter:make-*`) y gate `lps legacy-check` en CI.
+- Instalación integral desde `lps new`: dependencias, servicios, migraciones, administrador, build, verificación y arranque opcional; estado reanudable en `.lps/install.json`; `setup --json` emite un único resultado final.
+- Environment Manager selectivo: `lps doctor --backend` solo exige el toolchain elegido; `doctor --fix` instala Go/Rust con verificación de checksum y consentimiento; `--dry-run` no muta.
+- Servicios: SQLite real, PostgreSQL/MySQL mediante servidor existente o contenedor aislado con credenciales únicas, journal y readiness; job de CI PostgreSQL.
+- Laravel Rust 0.2.0 en ambos templates; locks regenerados con todos los drivers.
+- Go: registro configurable, verificación de email, recuperación de contraseña y API `/api/v1` autenticada por token con rate limit y OpenAPI.
+- Frontend Studio compartido en `templates/_shared/studio` con overlays Go/Rust y prueba de composición.
+- `lps update` instala releases verificadas con checksums y reemplazo atómico; `lps upstream check` queda separado del framework.
 - `lps capabilities add` para habilitar capacidades homologadas en una aplicación Studio Admin existente, con plan revisable, preflight contra ediciones concurrentes, soporte Go/Rust y migración forward-only de tenancy para Rust.
 - `lps profiles list` y el modo global `--non-interactive`.
 - `lps setup` ofrece iniciar y abrir la aplicación tras una configuración correcta; `--no-start` suprime la pregunta y `lps dev` sigue esperando `/up` antes de abrir el navegador.

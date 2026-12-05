@@ -1,5 +1,5 @@
 [package]
-name = "rust-admin-starter"
+name = "laravel-app"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
@@ -23,7 +23,7 @@ hmac = "0.13"
 sha2 = "0.11"
 uuid = { version = "1", features = ["v4", "serde"] }
 spatie-laravel-permission = "0.1.3"
-laravel-rust = { version = "=0.1.4", features = ["database-postgres", "database-sqlite", "redis"] }
+laravel-rust = { version = "=0.2.0", features = ["database-postgres", "database-sqlite", "database-mysql", "redis", "sqs"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

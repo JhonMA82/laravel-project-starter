@@ -13,11 +13,11 @@ frameworks:
   - id: laravel-rust
     name: Laravel Rust
     language: rust
-    version: 0.1.4
+    version: 0.2.0
     min_toolchain: "1.99"
     docs: https://laravel.com/rust/docs
     source: https://github.com/laravel/rust
     license: MIT
     status: beta
     verified: true
-    note: The repository stays on 0.1.4 until the 0.2.0 upgrade is homologated; lps update reports the newer upstream without adopting it.
+    note: Framework 0.2.0 is pinned; a newer release is only adopted after the generated-app matrix passes.

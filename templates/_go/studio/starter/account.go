@@ -14,7 +14,7 @@ func ShowLogin(r *web.Request) *web.Response {
 		return web.Redirect("/dashboard")
 	}
 	return inertia.Render("Starter/Auth", inertia.Props{
-		"mode": "login", "registration": false, "social_login": false,
+		"mode": "login", "registration": RegistrationEnabled(), "social_login": false,
 	})
 }
 

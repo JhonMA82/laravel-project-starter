@@ -32,14 +32,14 @@ written by a synchronization. A `tree` mapping compares every blob under the ups
 All commands are non-interactive and safe in CI.
 
 ```sh
-python starter.py upstream status                 # lock, recorded dates, cached local differences
-python starter.py upstream check                  # read-only registry/remote detection
-python starter.py upstream diff --source X        # every classification, flat
-python starter.py upstream plan                   # safe / preserve / conflict / blocked
-python starter.py upstream sync --dry-run         # default; writes nothing
-python starter.py upstream sync --apply           # safe changes, transactional
-python starter.py upstream verify                 # policies.toml quality gates
-python starter.py upstream report --output upstream/reports/upstream-report.md
+lps upstream status                              # lock, recorded dates, cached local differences
+lps upstream check                               # read-only registry/remote detection
+lps upstream diff --source X                     # every classification, flat
+lps upstream plan                                # safe / preserve / conflict / blocked
+lps upstream sync                                # dry-run by default; writes nothing
+lps upstream sync --apply                        # safe changes, transactional
+lps upstream verify                              # policies.toml quality gates
+lps upstream report --output upstream/reports/upstream-report.md
 ```
 
 Add `--json` for machine-readable output. `--source` is repeatable. `--target <commit>` compares or
@@ -71,20 +71,19 @@ items. `--apply` with a conflict applies the safe files from clean sources, repo
 keeps the lock at the previous revision. Re-running after resolving the conflict is idempotent;
 `checked_at` records the last accepted synchronization (`check` is read-only).
 
-## Current audit (2026-12-02)
+## Current audit (2026-12-05)
 
-- `laravel-rust` 0.1.4 is the latest published crate; skeleton `0.x` = `af5a71e…`, framework `0.x`
-  = `3693a2d…`.
+- Official skeletons: Laravel Go `0.x` = `6dd8bd2…`, Laravel Rust `0.x` = `1f0686d…`.
+- `laravel-rust` 0.2.0 is pinned and both Rust templates compile and lint against it.
 - Studio Admin `main` = `57dba9d…`.
 - `@inertiajs/react` 3.11.0 is published, but the starter follows the skeleton lock (3.8.0), so it
   appears as a manual dependency update, not as a safe file synchronization.
-- The available Spatie ports pin `laravel-rust =0.1.0`; they are recorded as incompatible references
-  until upstream publishes a version compatible with 0.1.4.
+- Spatie Permission 0.1.3 is adopted by both backends and tracked as an ordinary dependency.
 
 ## Tests
 
 ```sh
-python -m unittest discover -s tests/upstream -v
+go test ./internal/upstream/... -count=1
 ```
 
 Fixtures create local git repositories; no test needs a network or a commercial credential.
@@ -94,7 +93,7 @@ files, dry-run and idempotency.
 
 ## Generated applications
 
-`lps new` composes the embedded tree and the selected profile. The Python entry point only runs upstream maintenance. The upstream subsystem lives only
+`lps new` composes the embedded tree and the selected profile. Upstream maintenance runs as `lps upstream`. The upstream subsystem lives only
 at the repository root, so a generated application contains no `upstream/`, no `tools/upstream/` and
 no upstream workflow. Existing applications update Laravel Rust with the official framework tools,
 never with a starter-specific upgrade command.

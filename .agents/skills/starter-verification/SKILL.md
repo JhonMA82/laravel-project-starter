@@ -17,8 +17,7 @@ gofmt -l cmd internal
 ## Generated app
 
 ```sh
-lps new demo --backend <go|rust> --template <clean|studio-admin> --profile <profile> --database <sqlite|postgres> --target /tmp/demo --yes
-lps setup --target /tmp/demo
+lps new demo --backend <go|rust> --template <clean|studio-admin> --profile <profile> --database <sqlite|postgres> --target /tmp/demo --yes --no-start
 lps verify --target /tmp/demo
 ```
 

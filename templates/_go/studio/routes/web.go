@@ -18,9 +18,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Get("/login", starter.ShowLogin).Name("login")
 	route.Post("/login", starter.Login)
+	route.Get("/register", starter.ShowRegister)
+	route.Post("/register", starter.Register)
+	route.Get("/forgot-password", starter.ShowForgotPassword)
+	route.Post("/forgot-password", starter.SendResetLink)
+	route.Get("/reset-password/{token}", starter.ShowResetPassword).Name("password.reset")
+	route.Post("/reset-password", starter.ResetPassword)
 	route.Post("/logout", starter.Logout).Middleware(auth.Authenticate{})
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Get("/email/verify", starter.ShowVerificationNotice).Name("verification.notice")
+		route.Post("/email/verification-notification", starter.ResendVerification)
+		route.Get("/email/verify/{id}/{hash}", starter.VerifyEmail).Name("verification.verify")
 		route.Get("/dashboard", starter.Dashboard)
 		route.Get("/components", starter.ShowComponents)
 

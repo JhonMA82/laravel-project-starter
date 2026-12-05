@@ -16,17 +16,17 @@ advance_lock_on_partial = false
 [[verify]]
 name = "Upstream subsystem tests"
 group = "tests"
-command = ["python3", "-m", "unittest", "discover", "-s", "tests/upstream", "-v"]
+command = ["go", "test", "./internal/upstream/...", "-count=1"]
 cwd = "."
 
 [[verify]]
-name = "Base frontend formatting and lint"
+name = "CLI build and tests"
 group = "tests"
-command = ["npm", "run", "check"]
-cwd = "templates/base"
+command = ["go", "test", "./internal/...", "-count=1"]
+cwd = "."
 
 [[verify]]
-name = "Generated application (admin, SQLite)"
-group = "generated"
-command = ["python3", "tools/verify_generated.py", "--profile", "admin", "--database", "sqlite", "--no-customers"]
+name = "Legacy removal gate"
+group = "tests"
+command = ["go", "run", "./cmd/legacy-check", "--root", "."]
 cwd = "."

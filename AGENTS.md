@@ -29,9 +29,10 @@ go build ./...
 go test ./...
 gofmt -w cmd internal
 go vet ./...
-go run ./cmd/lps new demo --backend go --template studio-admin --profile admin --database sqlite --target /tmp/demo --yes
+go run ./cmd/lps new demo --backend go --template studio-admin --profile admin --database sqlite --target /tmp/demo --yes --no-start
 go run ./cmd/lps setup --target /tmp/demo
 go run ./cmd/lps verify --target /tmp/demo
+go run ./cmd/legacy-check --root .
 ```
 
 ## Skills

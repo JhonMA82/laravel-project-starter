@@ -13,8 +13,8 @@ description: "Use when Laravel Go, Laravel Rust, the Laravel CLI, Inertia, Studi
 
 ## Procedure
 
-1. `python starter.py upstream check` — read-only; a newer version is not accepted.
-2. `python starter.py upstream plan --source <id>` — inspect safe/preserve/adapted/conflict.
+1. `lps upstream check` — read-only; a newer version is not accepted.
+2. `lps upstream plan --source <id>` — inspect safe/preserve/adapted/conflict.
 3. Regenerate an official skeleton with `laravel new probe-<backend> --<backend>` in a temporary directory.
 4. Diff the official skeleton against `templates/<backend>/clean` and the studio overlay.
 5. Update the tree, its `go.mod.tmpl`/`Cargo.toml`, lockfiles and provenance. Do not hand-edit `Cargo.lock`.

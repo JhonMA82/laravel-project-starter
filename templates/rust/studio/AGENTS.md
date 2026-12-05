@@ -46,8 +46,8 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
 - `inertia-frontend` — Building Inertia v3 + React + TypeScript pages, forms, shared props, and Vite Plus assets.
 
-## Rust Admin Starter
+## Studio Admin
 
-For application modules start with .agents/skills/rust-admin-starter, then use the skill for the feature. The CLI is local to the generated app. Read src/starter/mod.rs for composition and docs/architecture/README.md for runtime boundaries. Keep tenant IDs server-resolved and record mutations in the same transaction as relevant audit entries.
+For application modules start with .agents/skills/studio-admin-architecture, then use the skill for the feature. The CLI is local to the generated app. Read src/starter/mod.rs for composition and docs/architecture/README.md for runtime boundaries. Keep tenant IDs server-resolved and record mutations in the same transaction as relevant audit entries.
 
 UI text goes through `resources/js/studio/i18n.tsx`; do not hard-code a second translation layer. Enterprise components live under `resources/js/components/{application,data-tables,forms,feedback,dashboards,authorization,notifications}` and `enterprise.tsx` re-exports them for compatibility. The application updates Laravel Rust with official tooling; it has no starter-specific upgrade command.

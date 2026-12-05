@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -13,7 +12,10 @@ import (
 // it fails when its anchor is missing or appears more than once, so a template
 // drift surfaces as an error instead of a silently corrupted file.
 func applyPatch(dir string, patch Patch, plan *Plan) error {
-	name := filepath.Join(dir, filepath.FromSlash(patch.Path))
+	name, err := safeJoin(dir, patch.Path)
+	if err != nil {
+		return err
+	}
 	data, err := os.ReadFile(name)
 	if err != nil {
 		return fmt.Errorf("compose: patch %s: %w", patch.Path, err)
@@ -49,7 +51,7 @@ var (
 	cargoName    = regexp.MustCompile(`(?m)^name = "[^"]+"$`)
 	cargoDefault = regexp.MustCompile(`(?m)^default = \[[^\]]*\]$`)
 	cargoLaravel = regexp.MustCompile(`(?m)^laravel-rust = \{ version = "[^"]+", features = \[[^\]]*\] \}$`)
-	lockPackage  = regexp.MustCompile(`(?m)^name = "(rust-admin-starter|laravel-rust-skeleton)"$`)
+	lockPackage  = regexp.MustCompile(`(?m)^name = "(laravel-app|laravel-rust-skeleton)"$`)
 	jsonName     = regexp.MustCompile(`(?m)^(\s*)"name": "[^"]*"`)
 )
 

@@ -56,12 +56,20 @@ type Manifest struct {
 	Provenance       map[string]string `json:"provenance"`
 }
 
+// SecretRef names a value that only exists after Apply. Plans and JSON never
+// carry the value itself, so a preview, log or CI artifact cannot leak it.
+type SecretRef struct {
+	Key  string `json:"key"`
+	Kind string `json:"kind"`
+}
+
 // Plan is the complete, previewable result of composition.
 type Plan struct {
 	Resolution catalog.Resolution `json:"resolution"`
 	Files      []File             `json:"files"`
 	Patches    []Patch            `json:"patches"`
-	Env        map[string]string  `json:"env"`
+	Env        map[string]string  `json:"env"`     // public values only
+	Secrets    []SecretRef        `json:"secrets"` // key names only, never values
 	Manifest   Manifest           `json:"manifest"`
 	Steps      []string           `json:"steps"`
 	Warnings   []string           `json:"warnings,omitempty"`
@@ -83,9 +91,22 @@ func Build(res catalog.Resolution, starterVersion string) (*Plan, error) {
 	root := catalog.TemplateRoot(normalized.Backend, res.Tree)
 	base := assets.FS
 
-	files, err := collect(base, root, res, normalized)
+	files := map[string]File{}
+	if res.Template.ID == "studio-admin" {
+		shared, err := collect(base, "templates/_shared/studio", res, normalized)
+		if err != nil {
+			return nil, err
+		}
+		for path, file := range shared {
+			files[path] = file
+		}
+	}
+	own, err := collect(base, root, res, normalized)
 	if err != nil {
 		return nil, err
+	}
+	for path, file := range own {
+		files[path] = file
 	}
 	if normalized.Examples && normalized.Template == "studio-admin" {
 		extra, err := collect(base, "profiles/examples", res, normalized)
@@ -106,7 +127,7 @@ func Build(res catalog.Resolution, starterVersion string) (*Plan, error) {
 	if target == "" {
 		target = normalized.Identifier
 	}
-	env, err := buildEnv(res, normalized)
+	env, secrets, err := buildEnv(res, normalized)
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +160,7 @@ func Build(res catalog.Resolution, starterVersion string) (*Plan, error) {
 	}
 	steps := []string{
 		fmt.Sprintf("copy %s %s template", res.Framework.Name, res.Template.ID),
-		"write .env and starter.json",
+		"generate .env with project-local secrets and write starter.json",
 		"install frontend dependencies (npm ci)",
 		"configure database and run migrations",
 		"build backend and frontend",
@@ -149,6 +170,7 @@ func Build(res catalog.Resolution, starterVersion string) (*Plan, error) {
 		Files:      sortedFiles(files),
 		Patches:    patches,
 		Env:        env,
+		Secrets:    secrets,
 		Manifest:   manifest,
 		Steps:      steps,
 		Warnings:   res.Warnings,
@@ -305,11 +327,7 @@ func cargoFeatures(res catalog.Resolution, req catalog.Request) string {
 	return "[" + strings.Join(quoted, ", ") + "]"
 }
 
-func buildEnv(res catalog.Resolution, req catalog.Request) (map[string]string, error) {
-	key := make([]byte, 32)
-	if _, err := rand.Read(key); err != nil {
-		return nil, fmt.Errorf("compose: generate app key: %w", err)
-	}
+func buildEnv(res catalog.Resolution, req catalog.Request) (map[string]string, []SecretRef, error) {
 	dbURL := ""
 	switch req.Database {
 	case "sqlite":
@@ -318,24 +336,26 @@ func buildEnv(res catalog.Resolution, req catalog.Request) (map[string]string, e
 		} else {
 			dbURL = "sqlite://database/database.sqlite?mode=rwc"
 		}
-	case "postgres":
-		dbURL = fmt.Sprintf("postgres://starter:starter@127.0.0.1:5432/%s", strings.ReplaceAll(req.Identifier, "-", "_"))
-	case "mysql":
-		dbURL = fmt.Sprintf("mysql://starter:starter@127.0.0.1:3306/%s", strings.ReplaceAll(req.Identifier, "-", "_"))
+	case "postgres", "mysql":
+		// The DSN is materialized by Apply with credentials unique to this
+		// project. A plan or log only ever names the key.
+	default:
+		return nil, nil, fmt.Errorf("compose: unsupported database %q", req.Database)
 	}
 	env := map[string]string{
 		"APP_NAME":          req.Name,
 		"APP_BINARY":        req.Identifier,
 		"APP_ENV":           "local",
-		"APP_KEY":           "base64:" + base64.StdEncoding.EncodeToString(key),
 		"APP_DEBUG":         "true",
 		"APP_URL":           "http://localhost:8000",
-		"DATABASE_URL":      dbURL,
 		"STARTER_PROFILE":   req.Profile,
 		"STARTER_LOCALE":    req.Locale,
 		"STARTER_THEME":     req.Theme,
 		"STARTER_TENANCY":   boolString(res.Tenancy),
 		"STARTER_CUSTOMERS": boolString(req.Customers),
+	}
+	if dbURL != "" {
+		env["DATABASE_URL"] = dbURL
 	}
 	if req.Backend == "laravel-rust" {
 		env["DB_CONNECTION"] = req.Database
@@ -343,7 +363,109 @@ func buildEnv(res catalog.Resolution, req catalog.Request) (map[string]string, e
 	if req.Storage != "" {
 		env["FILESYSTEM_DISK"] = req.Storage
 	}
-	return env, nil
+	secrets := []SecretRef{{Key: "APP_KEY", Kind: "generated"}}
+	if req.Database != "sqlite" {
+		secrets = append(secrets, SecretRef{Key: "DATABASE_URL", Kind: "generated"})
+	}
+	return env, secrets, nil
+}
+
+// Credentials is the project-local database identity materialized into .env.
+type Credentials struct {
+	User     string
+	Password string
+	Database string
+}
+
+// DatabaseCredentials derives a stable database identity for one project. The
+// password is random; the user and database embed a random suffix so two
+// projects with the same name never collide.
+func DatabaseCredentials(req catalog.Request) (Credentials, error) {
+	user, err := randomHex(4)
+	if err != nil {
+		return Credentials{}, err
+	}
+	password, err := randomHex(24)
+	if err != nil {
+		return Credentials{}, err
+	}
+	suffix, err := randomHex(3)
+	if err != nil {
+		return Credentials{}, err
+	}
+	base := strings.ReplaceAll(req.Identifier, "-", "_")
+	if len(base) > 40 {
+		base = base[:40]
+	}
+	return Credentials{
+		User:     "app_" + base + "_" + user,
+		Password: password,
+		Database: "app_" + base + "_" + suffix,
+	}, nil
+}
+
+func randomHex(bytes int) (string, error) {
+	buf := make([]byte, bytes)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("compose: generate secret: %w", err)
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+// materializeSecrets creates the values named by the plan. It runs only on
+// Apply, never on Build, a dry run or JSON output.
+func materializeSecrets(plan *Plan) (map[string]string, error) {
+	values := map[string]string{}
+	req := plan.Resolution.Request
+	for _, secret := range plan.Secrets {
+		switch secret.Key {
+		case "APP_KEY":
+			key := make([]byte, 32)
+			if _, err := rand.Read(key); err != nil {
+				return nil, fmt.Errorf("compose: generate app key: %w", err)
+			}
+			values["APP_KEY"] = "base64:" + base64.StdEncoding.EncodeToString(key)
+		case "DATABASE_URL":
+			creds, err := DatabaseCredentials(req)
+			if err != nil {
+				return nil, err
+			}
+			values["DATABASE_URL"] = databaseURL(req.Database, creds)
+		default:
+			return nil, fmt.Errorf("compose: unknown secret %q", secret.Key)
+		}
+	}
+	return values, nil
+}
+
+func databaseURL(database string, creds Credentials) string {
+	switch database {
+	case "postgres":
+		return fmt.Sprintf("postgres://%s:%s@127.0.0.1:5432/%s", creds.User, creds.Password, creds.Database)
+	case "mysql":
+		return fmt.Sprintf("mysql://%s:%s@127.0.0.1:3306/%s", creds.User, creds.Password, creds.Database)
+	}
+	return ""
+}
+
+// ExampleEnv returns the documented placeholders written to .env.example. It
+// intentionally contains no generated value.
+func ExampleEnv(plan *Plan) map[string]string {
+	values := map[string]string{}
+	for _, secret := range plan.Secrets {
+		switch secret.Key {
+		case "APP_KEY":
+			values["APP_KEY"] = ""
+		case "DATABASE_URL":
+			switch plan.Resolution.Request.Database {
+			case "postgres":
+				values["DATABASE_URL"] = "postgres://APP_DB_USER:APP_DB_PASSWORD@127.0.0.1:5432/APP_DB_NAME"
+			case "mysql":
+				values["DATABASE_URL"] = "mysql://APP_DB_USER:APP_DB_PASSWORD@127.0.0.1:3306/APP_DB_NAME"
+			}
+		}
+	}
+	return values
 }
 
 func boolString(value bool) string {
@@ -351,6 +473,24 @@ func boolString(value bool) string {
 		return "true"
 	}
 	return "false"
+}
+
+// safeJoin resolves a plan path inside root and refuses traversal or absolute
+// paths, so a malformed template cannot write outside the new project.
+func safeJoin(root, rel string) (string, error) {
+	if filepath.IsAbs(rel) || strings.Contains(rel, "\x00") {
+		return "", fmt.Errorf("compose: unsafe path %q", rel)
+	}
+	clean := filepath.Clean(filepath.FromSlash(rel))
+	if clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("compose: path escapes the target: %q", rel)
+	}
+	joined := filepath.Join(root, clean)
+	relative, err := filepath.Rel(root, joined)
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("compose: path escapes the target: %q", rel)
+	}
+	return joined, nil
 }
 
 func sortedFiles(files map[string]File) []File {
@@ -394,7 +534,10 @@ func Apply(plan *Plan) (*Result, error) {
 		if err != nil {
 			return nil, fmt.Errorf("compose: read %s: %w", file.Source, err)
 		}
-		dest := filepath.Join(tmp, filepath.FromSlash(file.Path))
+		dest, err := safeJoin(tmp, file.Path)
+		if err != nil {
+			return nil, err
+		}
 		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 			return nil, err
 		}
@@ -407,7 +550,11 @@ func Apply(plan *Plan) (*Result, error) {
 			return nil, err
 		}
 	}
-	if err := writeEnv(tmp, plan.Env); err != nil {
+	secrets, err := materializeSecrets(plan)
+	if err != nil {
+		return nil, err
+	}
+	if err := writeEnv(tmp, plan, secrets); err != nil {
 		return nil, err
 	}
 	if err := refreshManifest(tmp, &plan.Manifest); err != nil {
@@ -434,7 +581,7 @@ func Apply(plan *Plan) (*Result, error) {
 	}, nil
 }
 
-func writeEnv(dir string, env map[string]string) error {
+func writeEnv(dir string, plan *Plan, secrets map[string]string) error {
 	example, err := os.ReadFile(filepath.Join(dir, ".env.example"))
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
@@ -442,14 +589,33 @@ func writeEnv(dir string, env map[string]string) error {
 		}
 		example = []byte{}
 	}
-	text := updateEnvLines(string(example), env)
-	if err := os.WriteFile(filepath.Join(dir, ".env.example"), []byte(text), 0o644); err != nil {
+	// .env.example documents the shape of the application, never a value this
+	// project actually uses.
+	documented := map[string]string{}
+	for key, value := range plan.Env {
+		documented[key] = value
+	}
+	for key, value := range ExampleEnv(plan) {
+		documented[key] = value
+	}
+	exampleText := updateEnvLines(string(example), documented)
+	if err := os.WriteFile(filepath.Join(dir, ".env.example"), []byte(exampleText), 0o644); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(text), 0o600); err != nil {
+	private := map[string]string{}
+	for key, value := range plan.Env {
+		private[key] = value
+	}
+	for key, value := range secrets {
+		private[key] = value
+	}
+	envText := updateEnvLines(exampleText, private)
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(envText), 0o600); err != nil {
 		return err
 	}
-	return nil
+	// writeEnv is also used on platforms where the process umask could widen
+	// the mode; enforce it explicitly.
+	return os.Chmod(filepath.Join(dir, ".env"), 0o600)
 }
 
 // SetEnv returns text with each key replaced in place or appended once. Keys

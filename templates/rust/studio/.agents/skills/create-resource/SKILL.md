@@ -8,32 +8,32 @@ description: Generate a persisted administrative resource from a field list or J
 ## Command
 
 ```sh
-python tools/starter.py make:resource Supplier \
+cargo run -- starter:make-resource Supplier \
   --module procurement \
   --fields 'name:string,email:email,status:enum(active|inactive),notes:text?' \
-  --audit --tenant --tests --dry-run
+  --audit --tenant --dry-run
 ```
 
-Remove `--dry-run` to write. Every resource gets permissions built in; `--permissions` is accepted
-for compatibility. `--tenant` requires an enabled tenancy profile. `--spec` accepts a JSON
-descriptor instead of `--fields`.
+Remove `--dry-run` to write. Every resource gets the shared permission checks. `--tenant` requires
+a tenancy-enabled profile; `--no-tests` skips the generated acceptance test. Invalid names or
+duplicate fields fail before any file is written.
 
 ## Field grammar
 
-`name:type`, `name:type?` for optional, `name:enum(a|b)`, `name:relation:Model`, and the types in
-`tools/starter.py` (`string`, `text`, `email`, `int`, `bool`, `date`, `datetime`, `decimal`,
-`json`, `file`). Invalid names or types fail before any file is written.
+`name:type`, `name:type?` for optional, `name:enum(a|b)`, `name:relation(table)`. Supported types:
+`string`, `text`, `email`, `int`, `decimal`, `bool`, `date`, `datetime`, `uuid`, `enum`, `json`,
+`relation`. Invalid names or types fail before any file is written.
 
 ## Generated files
 
 | File | Purpose |
 | --- | --- |
-| `src/starter/generated/<module>/<resource>.rs` | model, validation and handler |
-| `src/starter/generated/mod.rs` | route registration |
-| `resources/js/pages/Starter/Generated/<Resource>*.tsx` | index, form, detail |
-| `database/migrations/*_<resource>.rs` | forward migration |
+| `src/starter/generated/<module>/<resource>.rs` | model, descriptor and routes |
+| `src/starter/generated/mod.rs` | deterministic module/route registry |
+| `resources/js/types/generated/<module>/<resource>.ts` | TypeScript contract |
+| `database/migrations/*_create_<table>_table.rs` | forward migration |
 | `tools/starter-catalog.json` | module/resource registry |
-| `tests/...` with `--tests` | generation and permission coverage |
+| `tests/generated_<table>.rs` | migration, 401 and 403 coverage |
 
 ## After generation
 
@@ -41,7 +41,7 @@ descriptor instead of `--fields`.
 cargo run --locked -- migrate
 cargo test --locked
 npm run types:check
-python tools/starter.py make:dashboard <module> --resources <module>.<resource>
+cargo run -- starter:make-dashboard <module> --resources <module>.<resource>
 ```
 
 ## Extend without fighting the engine
@@ -50,7 +50,7 @@ python tools/starter.py make:dashboard <module> --resources <module>.<resource>
 - For a custom rule, edit the generated Rust handler and add a unit/integration test.
 - For a custom screen, replace the generated page component; keep the Inertia props contract.
 - Never edit `resources.rs` to add a per-resource business rule; use the generated module.
-- Re-running the generator updates the catalog; review the diff instead of overwriting custom code.
+- The generator never overwrites existing files; to regenerate, move the old file aside or use a new name.
 
 ## Security
 

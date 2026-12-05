@@ -8,6 +8,7 @@ pub mod documents;
 pub mod enterprise;
 pub mod external_api;
 pub mod generated;
+pub mod generators;
 pub mod notifications;
 pub mod preferences;
 pub mod resources;

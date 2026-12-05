@@ -8,8 +8,8 @@ Corte: 2026-12-04. La fuente ejecutable es `catalog/compatibility.yaml`; esta ta
 | Laravel Go 0.2.0 | studio-admin | admin | **verificado** | no verificado | no soportado | `go build`, `go test`, HTTP login/dashboard/users/audit/documents/tokens, `npm run types:check`, `npm run build` |
 | Laravel Go 0.2.0 | studio-admin | saas | **verificado** | no verificado | no soportado | `go build`, `go test`, tests de aislamiento de documentos/auditoría, HTTP crear/cambiar organización, settings e invitación; `npm run types:check`, `npm run build` |
 | Laravel Go 0.2.0 | studio-admin | enterprise | **verificado** | no verificado | no soportado | `go build`, `go test`, aprobaciones, export CSV por job, webhooks entrantes/salientes firmados con replay y aislamiento negativo; `npm run types:check`, `npm run build` |
-| Laravel Rust 0.1.4 | clean | clean | verificado | no verificado | no verificado | `cargo check`, `cargo test` |
-| Laravel Rust 0.1.4 | studio-admin | admin, saas, enterprise | **verificado** | no verificado | no verificado | `cargo check --locked`, `cargo test --locked`, `npm ci`, `npm run types:check`, `npm run build` |
+| Laravel Rust 0.2.0 | clean | clean | verificado | no verificado | no verificado | `cargo check`, `cargo test` (0.2.0) |
+| Laravel Rust 0.2.0 | studio-admin | admin, saas, enterprise | **verificado** | no verificado | no verificado | `cargo check --locked`, `cargo test --locked`, `npm ci`, `npm run types:check`, `npm run build` |
 
 ## Reglas
 

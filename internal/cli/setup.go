@@ -1,29 +1,42 @@
 package cli
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/JhonMA82/laravel-project-starter/internal/compose"
+	"github.com/JhonMA82/laravel-project-starter/internal/install"
 )
+
+type installFlags struct {
+	skipInstall bool
+	skipMigrate bool
+	skipBuild   bool
+	skipVerify  bool
+	force       bool
+	noStart     bool
+	start       bool
+	yes         bool
+}
 
 func newSetupCommand() *cobra.Command {
 	var (
-		target      string
-		skipInstall bool
-		skipMigrate bool
-		skipBuild   bool
-		noStart     bool
+		target string
+		flags  installFlags
 	)
 	cmd := &cobra.Command{
 		Use:   "setup",
-		Short: "Install dependencies, migrate and build a generated application",
+		Short: "Install dependencies, provision the database, migrate, build and verify",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if target == "" {
 				target = "."
@@ -32,66 +45,106 @@ func newSetupCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			steps := []string{}
-			if !skipInstall {
-				if fileExists(filepath.Join(dir, "package-lock.json")) {
-					steps = append(steps, "npm ci")
-				} else if fileExists(filepath.Join(dir, "package.json")) {
-					steps = append(steps, "npm install")
-				}
-				if manifest.Backend == "laravel-go" {
-					steps = append(steps, "go mod tidy")
-				} else {
-					steps = append(steps, "cargo fetch")
-				}
+			if jsonMode && (flags.start || (!flags.noStart && isInteractive())) {
+				return exit(exitUsage, errors.New("--json cannot start the interactive development server; pass --no-start"))
 			}
-			if !skipMigrate {
-				if manifest.Backend == "laravel-go" {
-					steps = append(steps, "go run . migrate")
-				} else {
-					steps = append(steps, "cargo run --locked -- migrate")
-				}
-				if os.Getenv("STARTER_ADMIN_EMAIL") != "" && os.Getenv("STARTER_ADMIN_PASSWORD") != "" {
-					if manifest.Backend == "laravel-go" {
-						steps = append(steps, "go run . starter:admin")
-					} else {
-						steps = append(steps, "cargo run --locked -- starter:admin")
-					}
-				}
+			result, err := performInstall(dir, manifest, flags)
+			if err != nil {
+				return exit(exitFailure, err)
 			}
-			if !skipBuild {
-				steps = append(steps, "npm run build")
-				if manifest.Backend == "laravel-go" {
-					steps = append(steps, "go build ./...")
-				} else {
-					steps = append(steps, "cargo build")
-				}
-			}
-			if jsonMode {
-				emit("lps setup", map[string]any{"target": dir, "steps": steps})
-			}
-			for _, step := range steps {
-				fmt.Printf("$ %s\n", step)
-				if err := runShellStep(dir, step); err != nil {
-					return exit(exitFailure, fmt.Errorf("%s: %w", step, err))
-				}
-			}
+			emit("lps setup", result)
 			if !jsonMode {
-				if !noStart && isInteractive() && confirm("Start and open the application now?") {
+				printInstallResult(result)
+				if !flags.noStart && isInteractive() && confirm("Start and open the application now?") {
 					return runDev(dir, 8000, false, 90*time.Second)
 				}
-				fmt.Println("\nSetup complete.")
-				fmt.Printf("Start it with: lps dev --target %s\n", dir)
+				fmt.Printf("\nSetup complete. Start it with: lps dev --target %s\n", dir)
 			}
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&target, "target", ".", "generated application directory")
-	cmd.Flags().BoolVar(&skipInstall, "skip-install", false, "skip dependency installation")
-	cmd.Flags().BoolVar(&skipMigrate, "skip-migrate", false, "skip database migrations")
-	cmd.Flags().BoolVar(&skipBuild, "skip-build", false, "skip the production build")
-	cmd.Flags().BoolVar(&noStart, "no-start", false, "do not ask to start the application after setup")
+	cmd.Flags().BoolVar(&flags.skipInstall, "skip-install", false, "skip dependency installation")
+	cmd.Flags().BoolVar(&flags.skipMigrate, "skip-migrate", false, "skip database provisioning and migrations")
+	cmd.Flags().BoolVar(&flags.skipBuild, "skip-build", false, "skip the production build")
+	cmd.Flags().BoolVar(&flags.skipVerify, "skip-verify", false, "skip the generated test and type checks")
+	cmd.Flags().BoolVar(&flags.force, "force", false, "rerun stages already completed")
+	cmd.Flags().BoolVar(&flags.noStart, "no-start", false, "never start the development server")
+	cmd.Flags().BoolVar(&flags.start, "start", false, "start the development server after setup (non-interactive)")
 	return cmd
+}
+
+func performInstall(dir string, manifest compose.Manifest, flags installFlags) (install.Result, error) {
+	options := install.Options{
+		Dir:      dir,
+		Manifest: manifest,
+		Docker:   manifest.Database != "sqlite",
+		Install:  !flags.skipInstall,
+		Migrate:  !flags.skipMigrate,
+		Build:    !flags.skipBuild,
+		Verify:   !flags.skipVerify,
+		Force:    flags.force,
+		Progress: func(stage, detail string) {
+			progressf("  %-12s %s\n", stage, detail)
+		},
+		Admin: install.AdminOptions{NonInteractive: nonInteractiveMode || jsonMode},
+	}
+	if isInteractive() && !jsonMode && !nonInteractiveMode && !flags.yes && manifest.Profile != "clean" {
+		options.Admin.Prompt = promptAdmin
+	}
+	return install.Run(context.Background(), options)
+}
+
+func printInstallResult(result install.Result) {
+	fmt.Println()
+	for _, stage := range result.Stages {
+		fmt.Printf("  %-12s %s\n", stage.Name, stage.Status)
+	}
+	fmt.Printf("\nState: %s\n", result.State)
+}
+
+func progressf(format string, args ...any) {
+	writer := os.Stdout
+	if jsonMode {
+		writer = os.Stderr
+	}
+	fmt.Fprintf(writer, format, args...)
+}
+
+func promptAdmin() (string, string, string, error) {
+	reader := bufio.NewReader(os.Stdin)
+	fmt.Print("Administrator name: ")
+	name, err := reader.ReadString('\n')
+	if err != nil {
+		return "", "", "", err
+	}
+	fmt.Print("Administrator email: ")
+	email, err := reader.ReadString('\n')
+	if err != nil {
+		return "", "", "", err
+	}
+	if !strings.Contains(strings.TrimSpace(email), "@") {
+		return "", "", "", errors.New("enter a valid administrator email")
+	}
+	fmt.Print("Administrator password (hidden, 16+ characters): ")
+	first, err := term.ReadPassword(int(os.Stdin.Fd()))
+	fmt.Println()
+	if err != nil {
+		return "", "", "", err
+	}
+	fmt.Print("Repeat the password: ")
+	second, err := term.ReadPassword(int(os.Stdin.Fd()))
+	fmt.Println()
+	if err != nil {
+		return "", "", "", err
+	}
+	if string(first) != string(second) {
+		return "", "", "", errors.New("the passwords do not match")
+	}
+	if len(first) < 16 {
+		return "", "", "", errors.New("the password must be at least 16 characters")
+	}
+	return strings.TrimSpace(name), strings.TrimSpace(email), string(first), nil
 }
 
 func readTarget(dir string) (string, compose.Manifest, error) {
@@ -113,35 +166,4 @@ func readTarget(dir string) (string, compose.Manifest, error) {
 func fileExists(name string) bool {
 	info, err := os.Stat(name)
 	return err == nil && !info.IsDir()
-}
-
-func runShellStep(dir, step string) error {
-	parts := splitCommand(step)
-	if len(parts) == 0 {
-		return errors.New("empty command")
-	}
-	return runInTarget(dir, parts[0], parts[1:]...)
-}
-
-func splitCommand(step string) []string {
-	out := []string{}
-	current := ""
-	quoted := false
-	for _, r := range step {
-		switch {
-		case r == '"':
-			quoted = !quoted
-		case r == ' ' && !quoted:
-			if current != "" {
-				out = append(out, current)
-				current = ""
-			}
-		default:
-			current += string(r)
-		}
-	}
-	if current != "" {
-		out = append(out, current)
-	}
-	return out
 }

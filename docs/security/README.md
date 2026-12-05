@@ -29,7 +29,7 @@ revocadas y una lectura cruzada de Customer por id. La matriz completa por recur
 cargo audit --file templates/rust/studio/Cargo.lock
 npm audit --prefix templates/rust/studio
 npm audit --prefix profiles/examples
-python -m unittest discover -s tests/upstream -v
+go test ./internal/upstream/... -count=1
 ```
 
 No se relajan restricciones para obtener CI verde. Un cambio de licencia upstream bloquea la

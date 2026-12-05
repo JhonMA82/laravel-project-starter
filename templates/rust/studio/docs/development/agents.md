@@ -5,9 +5,9 @@ Abre la raíz de la aplicación. Codex puede leer las skills en `.agents/skills`
 Pide al agente crear un módulo Procurement con un recurso Supplier, permisos, auditoría y dashboard. La prueba de autonomía movió la aplicación y ejecutó estos comandos dentro de ella.
 
 ```sh
-python tools/starter.py make:module procurement
-python tools/starter.py make:resource Supplier --module procurement --fields 'name:string,email:email,status:enum(active|inactive)' --permissions --tenant --audit --tests
-python tools/starter.py make:dashboard procurement --resources procurement.suppliers
+cargo run -- starter:make-module procurement
+cargo run -- starter:make-resource Supplier --module procurement --fields 'name:string,email:email,status:enum(active|inactive)' --permissions --tenant --audit --tests
+cargo run -- starter:make-dashboard procurement --resources procurement.suppliers
 cargo run --locked -- migrate
 ```
 

@@ -7,12 +7,11 @@ import { defineConfig, devices } from '@playwright/test';
 const port = Number(process.env.STARTER_E2E_PORT ?? 8765);
 const testId = randomBytes(8).toString('hex');
 
-process.env.STARTER_E2E_STATE ??= mkdtempSync(join(tmpdir(), 'rust-admin-e2e-'));
+process.env.STARTER_E2E_STATE ??= mkdtempSync(join(tmpdir(), 'lps-e2e-'));
 process.env.STARTER_E2E_ADMIN_EMAIL ??= `admin-${testId}@example.test`;
 process.env.STARTER_E2E_ADMIN_PASSWORD ??= `App-e2e-${randomBytes(16).toString('hex')}`;
 
 const executable = process.env.STARTER_PLAYWRIGHT_EXECUTABLE;
-const python = process.env.STARTER_E2E_PYTHON || 'python';
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
@@ -50,7 +49,7 @@ export default defineConfig({
         },
     ],
     webServer: {
-        command: `"${python}" tools/e2e_server.py`,
+        command: `"${process.execPath}" tools/e2e-server.mjs`,
         url: `${baseURL}/up`,
         env: { STARTER_E2E_PORT: String(port) },
         reuseExistingServer: false,

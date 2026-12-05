@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Rust | 1.99.0 | Versión instalada y utilizada por la CLI. El manifiesto oficial exige 1.99 |
 | Laravel CLI | 0.3.0 | Binario oficial Linux x64 y `laravel new --help` ejecutados |
-| Laravel Rust | 0.1.4 | Artefacto de publicación y lock de Cargo de la aplicación oficial |
+| Laravel Rust | 0.2.0 | Artefacto de publicación y lock de Cargo de la aplicación oficial |
 | Node | 24.22.3 | `package.json` admite `^22.18.0 \|\| ^24.11.0 \|\| >=26.0.0` |
 | npm | 11.19.1 | Usado en la ejecución del esqueleto |
 | React y React DOM | 19.3.0 | Lock oficial, build válido |

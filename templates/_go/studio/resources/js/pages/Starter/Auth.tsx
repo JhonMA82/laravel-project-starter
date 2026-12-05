@@ -46,7 +46,7 @@ const pages = {
         title: 'Verify your email',
         description: 'Open the verification link sent to your address.',
         action: 'Resend verification email',
-        endpoint: '/verify-email',
+        endpoint: '/email/verification-notification',
     },
     'two-factor': {
         title: 'Two-factor verification',
@@ -86,7 +86,7 @@ export default function Auth({ mode, email = '', token = '', registration = fals
                     <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground">
                         <LayoutDashboard aria-hidden className="size-4" />
                     </span>
-                    Rust Admin Starter
+                    Laravel Studio
                 </Link>
                 <Card>
                     <CardHeader>

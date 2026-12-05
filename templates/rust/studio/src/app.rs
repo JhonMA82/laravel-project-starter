@@ -6,12 +6,21 @@ use crate::http::middleware::{HandleInertiaRequests, request_context};
 use crate::models::User;
 use crate::{routes, starter::account};
 
+laravel::db::migrations!(fn migrations = "database/migrations");
+
 pub fn configure() -> ApplicationBuilder {
     let builder = Application::configure()
-        .with_migrations(laravel::db::migrations!("database/migrations"))
+        .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
         .with_providers(|providers| {
             providers.add(service_provider::<User, TeamRole>());
+        })
+        .with_commands(|commands, _| {
+            commands
+                .add::<crate::starter::generators::MakeModule>()
+                .add::<crate::starter::generators::MakeResource>()
+                .add::<crate::starter::generators::MakeDashboard>()
+                .add::<crate::starter::generators::MakePage>();
         })
         .with_config(|config, _| {
             let mut permission = config.get::<PermissionConfig>().cloned().unwrap_or_default();

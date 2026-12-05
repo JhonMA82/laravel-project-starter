@@ -3,6 +3,8 @@ package cli
 import (
 	"encoding/json"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -127,7 +129,7 @@ func TestProfilesListJSON(t *testing.T) {
 
 func TestCapabilitiesAddDryRunJSON(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "app")
-	if _, err := run(t, "new", "Demo", "--backend", "go", "--template", "studio-admin", "--profile", "admin", "--database", "sqlite", "--target", dir, "--yes", "--json"); err != nil {
+	if _, err := run(t, "new", "Demo", "--backend", "go", "--template", "studio-admin", "--profile", "admin", "--database", "sqlite", "--target", dir, "--yes", "--compose-only", "--json"); err != nil {
 		t.Fatalf("new: %v", err)
 	}
 	output, err := run(t, "capabilities", "add", "tenancy", "--target", dir, "--dry-run", "--json")
@@ -154,7 +156,7 @@ func TestCapabilitiesAddDryRunJSON(t *testing.T) {
 
 func TestCapabilitiesAddAppliesWithYes(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "app")
-	if _, err := run(t, "new", "Demo", "--backend", "go", "--template", "studio-admin", "--profile", "admin", "--database", "sqlite", "--target", dir, "--yes", "--json"); err != nil {
+	if _, err := run(t, "new", "Demo", "--backend", "go", "--template", "studio-admin", "--profile", "admin", "--database", "sqlite", "--target", dir, "--yes", "--compose-only", "--json"); err != nil {
 		t.Fatalf("new: %v", err)
 	}
 	output, err := run(t, "capabilities", "add", "tenancy", "--target", dir, "--yes", "--json")
@@ -177,10 +179,151 @@ func TestCapabilitiesAddAppliesWithYes(t *testing.T) {
 
 func TestNonInteractiveGeneration(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "app")
-	if _, err := run(t, "new", "Demo", "--backend", "go", "--template", "clean", "--profile", "clean", "--database", "sqlite", "--target", dir, "--non-interactive", "--json"); err != nil {
+	if _, err := run(t, "new", "Demo", "--backend", "go", "--template", "clean", "--profile", "clean", "--database", "sqlite", "--target", dir, "--non-interactive", "--compose-only", "--json"); err != nil {
 		t.Fatalf("new --non-interactive: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "starter.json")); err != nil {
 		t.Fatalf("starter.json: %v", err)
 	}
+}
+
+func TestNewRunsInstallByDefault(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "app")
+	output, err := run(t, "new", "Demo", "--backend", "go", "--template", "clean", "--profile", "clean",
+		"--database", "sqlite", "--target", dir, "--yes", "--json",
+		"--skip-install", "--skip-migrate", "--skip-build", "--skip-verify")
+	if err != nil {
+		t.Fatalf("new: %v", err)
+	}
+	value := decode(t, output)
+	result := value["result"].(map[string]any)
+	installation, ok := result["install"].(map[string]any)
+	if !ok || installation["ok"] != true {
+		t.Fatalf("install result = %#v", result)
+	}
+}
+
+func TestSetupJSONEmitsOneFinalEnvelope(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "app")
+	if _, err := run(t, "new", "Demo", "--backend", "go", "--template", "clean", "--profile", "clean",
+		"--database", "sqlite", "--target", dir, "--yes", "--compose-only", "--json"); err != nil {
+		t.Fatalf("new: %v", err)
+	}
+	output, err := run(t, "setup", "--target", dir, "--json",
+		"--skip-install", "--skip-migrate", "--skip-build", "--skip-verify", "--no-start")
+	if err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	value := decode(t, output)
+	if value["command"] != "lps setup" || value["status"] != "ok" {
+		t.Fatalf("envelope = %#v", value)
+	}
+	if strings.Count(output, "\"status\"") != 1 {
+		t.Fatalf("more than one envelope: %s", output)
+	}
+}
+
+func TestDoctorRequiresOnlySelectedBackend(t *testing.T) {
+	output, err := run(t, "doctor", "--backend", "go", "--json")
+	if err != nil {
+		t.Fatalf("doctor: %v", err)
+	}
+	value := decode(t, output)
+	report := value["result"].(map[string]any)["report"].(map[string]any)
+	tools := report["tools"].([]any)
+	required := map[string]bool{}
+	for _, entry := range tools {
+		tool := entry.(map[string]any)
+		if tool["required"] == true {
+			required[tool["name"].(string)] = true
+		}
+	}
+	if required["rustc"] || required["cargo"] {
+		t.Fatalf("Go doctor required Rust: %#v", required)
+	}
+	if !required["go"] {
+		t.Fatalf("Go doctor did not require Go: %#v", required)
+	}
+}
+
+func TestDevReportsEarlyExit(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("APP_ENV=local\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "starter.json"), []byte(`{"backend":"laravel-go","template":"clean"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "node_modules", ".bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "node_modules", ".bin", "concurrently"), []byte(""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"scripts":{"dev":"node -e \"process.exit(3)\""}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := run(t, "dev", "--target", dir, "--no-browser", "--timeout", "5s")
+	if err == nil || !strings.Contains(err.Error(), "development server") {
+		t.Fatalf("dev error = %v", err)
+	}
+}
+
+func TestUpdateCheckJSON(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		_ = json.NewEncoder(writer).Encode(map[string]any{
+			"tag_name": "v0.2.0",
+			"assets": []map[string]string{
+				{"name": "lps_0.2.0_" + runtimeGOOS() + "_" + runtimeGOARCH() + ".tar.gz", "browser_download_url": "http://" + request.Host + "/a"},
+			},
+		})
+	}))
+	defer server.Close()
+	t.Setenv("LPS_UPDATE_API", server.URL)
+	output, err := run(t, "update", "--check", "--json")
+	if err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	value := decode(t, output)
+	check := value["result"].(map[string]any)["check"].(map[string]any)
+	if check["status"] != "update-available" || check["latest"] != "0.2.0" {
+		t.Fatalf("check = %#v", check)
+	}
+}
+
+func TestSetupJSONFailureEmitsOneEnvelope(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "app")
+	if _, err := run(t, "new", "Demo", "--backend", "go", "--template", "studio-admin", "--profile", "admin",
+		"--database", "sqlite", "--target", dir, "--yes", "--compose-only", "--json"); err != nil {
+		t.Fatalf("new: %v", err)
+	}
+	output := runExecute(t, "setup", "--target", dir, "--json", "--skip-install", "--skip-build", "--skip-verify", "--no-start")
+	value := decode(t, output)
+	if value["status"] != "error" {
+		t.Fatalf("envelope = %#v", value)
+	}
+	if strings.Count(output, "\"status\"") != 1 {
+		t.Fatalf("more than one envelope: %s", output)
+	}
+}
+
+func runExecute(t *testing.T, args ...string) string {
+	t.Helper()
+	old := os.Stdout
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = writer
+	code := ExecuteArgs(args)
+	_ = writer.Close()
+	os.Stdout = old
+	data, readErr := io.ReadAll(reader)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if code == 0 {
+		t.Fatalf("expected a non-zero exit code: %s", data)
+	}
+	return string(data)
 }

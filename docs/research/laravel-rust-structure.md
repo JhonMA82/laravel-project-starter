@@ -1,6 +1,6 @@
 # Estructura de Laravel Rust
 
-Fuentes: `laravel/rust` rama `0.x` (esqueleto oficial 0.2.0, generado el 2026-12-04) y el commit fijado `af5a71e6cc376e17101377af2498388d3012c1b6` usado por el starter (0.1.4).
+Fuentes: `laravel/rust` rama `0.x` (esqueleto oficial 0.2.0, generado el 2026-12-04) y el árbol oficial 0.2.0 (commit `1f0686d53a8ee50dceb6c6f858cf2a3d5909cd40`) usado por el starter.
 
 ## Esqueleto oficial
 
@@ -29,12 +29,12 @@ tests/                   pruebas
 
 ## Versiones
 
-- Starter: `laravel-rust = "=0.1.4"`, `Cargo.lock` incluido.
-- Esqueleto oficial actual: `laravel-rust = "0.2"`; se usó para comparar, no para migrar este release.
-- La migración a 0.2.0 requiere revisar APIs, lock, migraciones y pruebas; está fuera de este release y registrada como limitación.
+- Starter: `laravel-rust = "=0.2.0"`, `Cargo.lock` incluido.
+- Esqueleto oficial actual: `laravel-rust = "0.2"`; el starter usa 0.2.0 en ambos templates.
+- La migración a 0.2.0 exigió el macro de migraciones a nivel de módulo; el resto de APIs compiló sin cambios y las pruebas pasaron.
 
 ## Verificación
 
 - `cargo check --locked` y `cargo test --locked` pasan en una app Studio Admin generada con SQLite.
 - `npm ci`, `npm run types:check` y `npm run build` pasan.
-- El generador Python existente sigue siendo la vía de `make:resource` en Rust; no se usa para crear la aplicación desde `lps`.
+- `cargo run -- starter:make-resource` es la vía nativa de `make:resource` en Rust; el generador anterior dejó de distribuirse.

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"syscall"
 	"time"
@@ -77,49 +78,67 @@ func runDev(target string, port int, noBrowser bool, timeout time.Duration) erro
 	if err := command.Start(); err != nil {
 		return exit(exitFailure, fmt.Errorf("start npm run dev: %w", err))
 	}
-	ready := waitForHealth(ctx, port, timeout)
+	exited := make(chan error, 1)
+	go func() { exited <- command.Wait() }()
+
+	ready := false
+	deadline := time.Now().Add(timeout)
+	for !ready {
+		select {
+		case err := <-exited:
+			return exit(exitFailure, fmt.Errorf("the development server exited before becoming ready: %w", err))
+		case <-ctx.Done():
+			return nil
+		default:
+		}
+		if time.Now().After(deadline) {
+			break
+		}
+		if health(ctx, port) {
+			ready = true
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
 	if ready {
 		fmt.Printf("\nApplication ready at http://127.0.0.1:%d\n", port)
 		if !noBrowser {
-			openBrowser(fmt.Sprintf("http://127.0.0.1:%d", port))
+			if err := openBrowser(fmt.Sprintf("http://127.0.0.1:%d", port)); err != nil {
+				fmt.Printf("could not open the browser: %v\nOpen http://127.0.0.1:%d manually.\n", err, port)
+			}
 		}
-	} else if ctx.Err() == nil {
+	} else {
 		fmt.Println("warning: the application did not answer /up before the timeout; the browser was not opened")
 	}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(stop)
 	select {
 	case <-stop:
 		cancel()
 		terminateProcessGroup(command)
-		_ = command.Wait()
+		<-exited
+	case <-exited:
+		return exit(exitFailure, fmt.Errorf("the development server stopped unexpectedly"))
 	case <-ctx.Done():
 		terminateProcessGroup(command)
-		_ = command.Wait()
+		<-exited
 	}
 	return nil
 }
 
-func waitForHealth(ctx context.Context, port int, timeout time.Duration) bool {
-	deadline := time.Now().Add(timeout)
-	url := fmt.Sprintf("http://127.0.0.1:%d/up", port)
+func health(ctx context.Context, port int) bool {
 	client := &http.Client{Timeout: 2 * time.Second}
-	for time.Now().Before(deadline) {
-		select {
-		case <-ctx.Done():
-			return false
-		default:
-		}
-		response, err := client.Get(url)
-		if err == nil {
-			_ = response.Body.Close()
-			if response.StatusCode >= 200 && response.StatusCode < 400 {
-				return true
-			}
-		}
-		time.Sleep(500 * time.Millisecond)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/up", port), nil)
+	if err != nil {
+		return false
 	}
-	return false
+	response, err := client.Do(request)
+	if err != nil {
+		return false
+	}
+	defer response.Body.Close()
+	return response.StatusCode >= 200 && response.StatusCode < 400
 }
 
 func portFree(port int) bool {
@@ -140,18 +159,22 @@ func nextFreePort(start int) (int, error) {
 	return 0, errors.New("no free port")
 }
 
-func openBrowser(url string) {
+func openBrowser(url string) error {
 	var command *exec.Cmd
-	switch {
-	case fileExists("/usr/bin/xdg-open"):
-		command = exec.Command("xdg-open", url)
-	case fileExists("/usr/bin/open"):
+	switch runtime.GOOS {
+	case "windows":
+		command = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	case "darwin":
 		command = exec.Command("open", url)
 	default:
-		fmt.Printf("open %s in your browser\n", url)
-		return
+		path, err := exec.LookPath("xdg-open")
+		if err != nil {
+			return fmt.Errorf("xdg-open is not installed")
+		}
+		command = exec.Command(path, url)
 	}
 	if err := command.Start(); err != nil {
-		fmt.Printf("open %s in your browser\n", url)
+		return err
 	}
+	return command.Wait()
 }

@@ -59,6 +59,7 @@ func verifyCommands(backend string, fast bool) [][]string {
 	commands := [][]string{}
 	if backend == "laravel-go" {
 		commands = append(commands, []string{"go", "build", "./..."})
+		commands = append(commands, []string{"go", "vet", "./..."})
 		if !fast {
 			commands = append(commands, []string{"go", "test", "./..."})
 		}

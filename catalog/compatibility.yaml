@@ -23,7 +23,7 @@ combinations:
     profiles: [clean]
     databases: [sqlite]
     status: verified
-    evidence: laravel-rust =0.1.4; cargo fmt/clippy/test, npm types+build.
+    evidence: laravel-rust =0.2.0; cargo fmt/clippy/test, npm types+build.
   - backend: laravel-rust
     template: clean
     profiles: [clean]

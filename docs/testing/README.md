@@ -3,10 +3,16 @@
 La verificación integral crea una aplicación fuera del repositorio del starter, la mueve a otra ruta, genera un recurso, inicializa su propio repositorio Git, instala las dependencias fijadas, ejecuta las verificaciones Rust y TypeScript, compila y arranca el binario para las pruebas E2E.
 
 ```sh
-python tools/verify_generated.py --profile admin --database sqlite --browser
+go test ./internal/... -count=1
+go run ./cmd/legacy-check --root .
 ```
 
-El mismo comando acepta `--profile saas` y `--profile enterprise`. Para PostgreSQL usa `--database postgres` y apunta `STARTER_E2E_DATABASE_URL` a una base **descartable** inicializada antes de la ejecución. El servidor de pruebas crea registros y ejecuta migraciones reales. Usa una base nueva para cada ejecución.
+La matriz de aplicaciones generadas se ejecuta con los comandos `lps new`, `lps setup` y
+`lps verify` documentados en `AGENTS.md`; cada combinación registra su resultado real.
+Para PostgreSQL apunta `STARTER_E2E_DATABASE_URL` a una base **descartable** inicializada
+antes de la ejecución. El servidor de pruebas crea registros y ejecuta migraciones reales.
+Usa una base nueva para cada ejecución. Una combinación sin entorno disponible se registra
+como pendiente, nunca como aprobada.
 
 Desde una aplicación generada, con las dependencias y el binario compilados:
 
