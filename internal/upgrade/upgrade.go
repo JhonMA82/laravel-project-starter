@@ -120,7 +120,7 @@ func Build(cat *catalog.Catalog, dir string, requested []string) (*Plan, error) 
 		Target: target, Backend: manifest.Backend, Template: manifest.Template,
 		Database: manifest.Database, CurrentProfile: manifest.Profile,
 		TargetProfile: manifest.Profile, Requested: requested,
-		manifest: manifest, manifestBefore: manifestBytes,
+		Changes: []Change{}, manifest: manifest, manifestBefore: manifestBytes,
 	}
 
 	targetIndex := currentIndex
@@ -293,7 +293,7 @@ func Build(cat *catalog.Catalog, dir string, requested []string) (*Plan, error) 
 // was read when the plan was built; a concurrent edit aborts before writing.
 // If a later write fails, the files already written are restored.
 func (p *Plan) Apply() (*Result, error) {
-	result := &Result{Target: p.Target, Profile: p.TargetProfile}
+	result := &Result{Target: p.Target, Profile: p.TargetProfile, Changes: []string{}}
 	if len(p.Changes) == 0 {
 		return result, nil
 	}
