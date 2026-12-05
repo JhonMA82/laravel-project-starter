@@ -37,7 +37,7 @@ func (c *MakePage) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&c.DryRun, "dry-run", false, "show the files and patches without writing")
 }
 
-func (c *MakePage) Run(ctx context.Context, out *console.Console) error {
+func (c *MakePage) Run(_ context.Context, out *console.Console) error {
 	if len(out.Args) == 0 {
 		return fmt.Errorf("usage: laravel starter:make-page <Name> [--dry-run] [--force]")
 	}
@@ -46,7 +46,11 @@ func (c *MakePage) Run(ctx context.Context, out *console.Console) error {
 		return fmt.Errorf("page name must be PascalCase ASCII, e.g. Reports")
 	}
 	root := config.Root()
+	if err := checkPageAnchors(root); err != nil {
+		return err
+	}
 	slug := kebab(name)
+	basePath := "/" + slug
 	handler := "starter/" + strings.ToLower(name) + ".go"
 	page := "resources/js/pages/Starter/" + name + ".tsx"
 	handlerSource := fmt.Sprintf(`package starter
@@ -84,12 +88,19 @@ export default function %s() {
 		{handler, handlerSource},
 		{page, pageSource},
 	}
+	routeLine := fmt.Sprintf("\t\troute.Get(%q, starter.Show%s)", basePath, name)
+	if err := checkRouteInsert(root, routeLine, "starter.Show"+name+")", []string{basePath}); err != nil {
+		return err
+	}
+	for _, file := range files {
+		absolute := filepath.Join(root, filepath.FromSlash(file.path))
+		if _, err := os.Stat(absolute); err == nil && !c.Force {
+			return fmt.Errorf("%s already exists; pass --force to overwrite", file.path)
+		}
+	}
 	for _, file := range files {
 		absolute := filepath.Join(root, filepath.FromSlash(file.path))
 		if !c.DryRun {
-			if _, err := os.Stat(absolute); err == nil && !c.Force {
-				return fmt.Errorf("%s already exists; pass --force to overwrite", file.path)
-			}
 			if err := os.MkdirAll(filepath.Dir(absolute), 0o755); err != nil {
 				return err
 			}
@@ -99,47 +110,17 @@ export default function %s() {
 		}
 		out.Line("create " + file.path)
 	}
-	routePath := filepath.Join(root, "routes", "web.go")
-	routeText, err := os.ReadFile(routePath)
-	if err != nil {
+	if err := ensureRoutes(root, routeLine, "starter.Show"+name+")", []string{basePath}, c.DryRun, out); err != nil {
 		return err
 	}
-	routeMarker := `route.Get("/components", starter.ShowComponents)`
-	routeLine := fmt.Sprintf(`		route.Get("/%s", starter.Show%s)`, slug, name)
-	if !strings.Contains(string(routeText), "starter.Show"+name) {
-		if !strings.Contains(string(routeText), routeMarker) {
-			return fmt.Errorf("routes/web.go is missing the components route anchor")
-		}
-		if !c.DryRun {
-			updated := strings.Replace(string(routeText), routeMarker, routeMarker+"\n"+routeLine, 1)
-			if err := os.WriteFile(routePath, []byte(updated), 0o644); err != nil {
-				return err
-			}
-		}
-		out.Line("patch routes/web.go")
-	}
-	navPath := filepath.Join(root, "starter", "starter.go")
-	navText, err := os.ReadFile(navPath)
-	if err != nil {
+	navLine := fmt.Sprintf("items = append(items, map[string]string{\"label\": %q, \"href\": %q, \"icon\": \"settings\"})", name, basePath)
+	if err := ensureNav(root, navLine+"\n\t"+pagesNavAnchor, basePath, c.DryRun, out); err != nil {
 		return err
-	}
-	navLine := fmt.Sprintf(`	items = append(items, map[string]string{"label": "%s", "href": "/%s", "icon": "settings"})`, name, slug)
-	if !strings.Contains(string(navText), `"/`+slug+`"`) {
-		if !strings.Contains(string(navText), "// starter:pages") {
-			return fmt.Errorf("starter/starter.go is missing the // starter:pages marker")
-		}
-		if !c.DryRun {
-			updated := strings.Replace(string(navText), "// starter:pages", "// starter:pages\n"+navLine, 1)
-			if err := os.WriteFile(navPath, []byte(updated), 0o644); err != nil {
-				return err
-			}
-		}
-		out.Line("patch starter/starter.go")
 	}
 	if c.DryRun {
 		out.Info("dry run: no files were written")
 	} else {
-		out.Success("Page " + name + " created at /" + slug)
+		out.Success("Page " + name + " created at " + basePath)
 		out.Info("Run npm run build (or npm run dev) to include the page in the Vite manifest.")
 	}
 	return nil

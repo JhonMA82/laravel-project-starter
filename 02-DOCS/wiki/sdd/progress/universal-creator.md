@@ -7,7 +7,7 @@
 - [review-after] Q3 — MySQL and non-Linux generated applications are unverified in this environment, docs/research/compatibility-matrix.md, T020
 - [review-after] Q4 — Studio visual screenshots were not re-run; Playwright specs exist, docs/verification/final-report-2026-12-04.md, T016
 - [review-after] Q5 — Spatie packages are audited but not adopted; the verified RBAC/audit/documents remain, docs/research/spatie-package-audit.md, T019
-- [review-after] Q6 — Go resource/module/dashboard generators are not implemented; the Rust generator remains, README.md, T019
+- [review-after] Q6 — Go page/resource/module/dashboard generators are implemented and verified; the Rust native generator is still pending, README.md, T019
 - [review-after] Q7 — Capability addition is a Studio Admin profile transition; Clean apps are refused until a verified headless overlay exists, docs/verification/capability-add-2026-12-04.md, T021
 
 ## Ledger

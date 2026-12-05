@@ -70,6 +70,24 @@ npm run build
 go run . migrate
 ```
 
+Group resources under a module with a landing page, permission and navigation entry:
+
+```sh
+go run . starter:make-module Procurement
+go run . starter:make-resource Supplier --module procurement
+npm run build
+go run . migrate
+```
+
+Create an additional dashboard whose cards are live counts from real tables. In a tenant-aware profile every table must be scoped with `<table>:<column>` or marked `<table>:global`:
+
+```sh
+go run . starter:make-dashboard Operations --tables users:global,starter_documents:organization_id
+npm run build
+```
+
+All four generators accept `--dry-run` and `--force`. `make-resource`, `make-module` and `make-dashboard` also write a feature test under `tests/feature/`.
+
 ## Verify
 
 ```sh

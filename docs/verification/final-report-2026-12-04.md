@@ -187,6 +187,23 @@ go run . migrate
 
 Result: generated model, migration, CRUD handler, page, route, navigation entry, `resources.suppliers.manage` permission and a feature test. `go build`, `go test ./tests/feature`, `npm run types:check` and `npm run build` passed. HTTP: `/suppliers` 200 `Starter/Suppliers`, POST 302, list showed the row, PATCH updated, DELETE removed; the navigation item is present. The generated permission is appended to `GeneratedPermissions`, seeded for the admin role and granted to organization owners/admins.
 
+### Native module and dashboard generators
+
+```sh
+go run . starter:make-module Procurement
+go run . starter:make-dashboard Operations --tables users:global,starter_documents:organization_id
+npm run build
+go test ./tests/feature
+```
+
+Result on a generated Go Studio SaaS app: the module page at `/procurement` rendered `Starter/Procurement` with its permission and navigation entry; the dashboard at `/dashboards/operations` rendered `Starter/OperationsDashboard` with counts from `users` and tenant-scoped `starter_documents`; both generated feature tests passed and the full `go test ./...` stayed green. Unscoped counts are refused on a tenant-aware profile:
+
+```text
+profile "saas" is tenant-aware: scope "users" with users:<column> or mark it users:global so counts do not leak other tenants
+```
+
+`npm run types:check` and `npm run build` passed after both generations.
+
 ### Native page generator
 
 ```sh
@@ -251,7 +268,7 @@ A generated application was created outside the starter repository, dependencies
 ## Not supported in this release
 
 - **Outgoing webhook retry timing**: the job retries with queue backoff; the test suite proves signing and delivery with a local receiver, not a multi-hour retry schedule.
-- **Go module/dashboard generators**: not implemented. `make-page` and `make-resource` are the native slices; the Rust template keeps its Python generator.
+- **Rust native generator**: the Rust template keeps its Python generator; the Go backend now has page, resource, module and dashboard generators verified.
 - **Spatie adoption scope**: Permission Go and Rust are adopted and verified. Activitylog, Media Library, Query Builder and the remaining Spatie ports remain audited, not adopted; see `docs/research/spatie-package-audit.md`.
 - **Database-per-tenant, billing, SSO, RAG, MCP**: out of scope.
 
@@ -277,7 +294,7 @@ A generated application was created outside the starter repository, dependencies
 ## Next steps (in order)
 
 1. ~~Adopt Spatie Permission on both backends~~ — done for Go and Rust; keep negative tests when changing grants.
-3. Add native Go module/dashboard generators; `make-page` and `make-resource` are done.
+3. ~~Add native Go module/dashboard generators~~ — done; `make-page`, `make-resource`, `make-module` and `make-dashboard` are verified.
 4. Run PostgreSQL/MySQL on a CI service and record the rows; local E2E is SQLite-only.
 5. Run Playwright/Chromium for light/dark desktop/mobile screenshots and commit the captures.
 6. Run the CI matrix on Linux, macOS and Windows before claiming platform support.

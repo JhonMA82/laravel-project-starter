@@ -186,7 +186,7 @@ These are verified gaps, not promises:
 - **Rust** remains on 0.1.4 while the official skeleton is 0.2.0. The next upgrade needs a separate migration and rerun.
 - **Spatie Permission Go and Rust** are adopted for RBAC. Rust uses the package schema (`roles`, `permissions`, teams), its migration, registrar and tests; the old custom `access_*` tables were removed. Activitylog/Media Library and the rest remain audited but not adopted. See `docs/research/spatie-package-audit.md`.
 - **Studio visual screenshots** are only recorded when a real browser runs; otherwise the report says they did not run.
-- **Native generators**: Go has `starter:make-page` and `starter:make-resource`; module/dashboard generators remain. The Rust template keeps its Python generator.
+- **Native generators**: Go has `starter:make-page`, `starter:make-resource`, `starter:make-module` and `starter:make-dashboard`. The Rust template keeps its Python generator.
 - **Organization role editing** in the Go SaaS UI is not exposed; membership roles are owner/admin/member and are enforced server-side. The Rust template keeps its full tenant role editor.
 
 ## License

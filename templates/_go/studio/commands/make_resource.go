@@ -77,6 +77,9 @@ func (c *MakeResource) Run(_ context.Context, out *console.Console) error {
 	}
 	permission := "resources." + table + ".manage"
 	root := config.Root()
+	if err := checkPageAnchors(root); err != nil {
+		return err
+	}
 	migrationNumber := 6
 	migrationName := fmt.Sprintf("%04d_01_01_000000_create_%s", migrationNumber, table)
 	for {
@@ -93,11 +96,21 @@ func (c *MakeResource) Run(_ context.Context, out *console.Console) error {
 		"resources/js/pages/Starter/" + pluralPascal + ".tsx": pageSource(name, pluralPascal, basePath, fields),
 		"tests/feature/" + plural + "_generated_test.go":      testSource(name, pluralPascal, basePath, table, permission, fields),
 	}
-	for path, content := range files {
+	routeBlock := fmt.Sprintf(`		route.Get("%[1]s", starter.Show%[2]s)
+		route.Post("%[1]s", starter.Store%[3]s)
+		route.Patch("%[1]s/{%[4]s}", starter.Update%[3]s)
+		route.Delete("%[1]s/{%[4]s}", starter.Delete%[3]s)`, basePath, pluralPascal, name, singular)
+	if err := checkRouteInsert(root, routeBlock, "starter.Show"+pluralPascal+")", []string{basePath}); err != nil {
+		return err
+	}
+	for path := range files {
 		absolute := filepath.Join(root, filepath.FromSlash(path))
 		if _, err := os.Stat(absolute); err == nil && !c.Force {
 			return fmt.Errorf("%s already exists; pass --force to overwrite", path)
 		}
+	}
+	for path, content := range files {
+		absolute := filepath.Join(root, filepath.FromSlash(path))
 		if !c.DryRun {
 			if err := os.MkdirAll(filepath.Dir(absolute), 0o755); err != nil {
 				return err
@@ -108,50 +121,14 @@ func (c *MakeResource) Run(_ context.Context, out *console.Console) error {
 		}
 		out.Line("create " + path)
 	}
-	routePath := filepath.Join(root, "routes", "web.go")
-	routeText, err := os.ReadFile(routePath)
-	if err != nil {
+	if err := ensureRoutes(root, routeBlock, "starter.Show"+pluralPascal+")", []string{basePath}, c.DryRun, out); err != nil {
 		return err
 	}
-	routeLines := fmt.Sprintf(`		route.Get("%[1]s", starter.Show%[2]s)
-		route.Post("%[1]s", starter.Store%[3]s)
-		route.Patch("%[1]s/{%[4]s}", starter.Update%[3]s)
-		route.Delete("%[1]s/{%[4]s}", starter.Delete%[3]s)`, basePath, pluralPascal, name, singular)
-	if !strings.Contains(string(routeText), "starter.Show"+pluralPascal) {
-		anchor := `route.Get("/components", starter.ShowComponents)`
-		if !strings.Contains(string(routeText), anchor) {
-			return fmt.Errorf("routes/web.go is missing the components route anchor")
-		}
-		if !c.DryRun {
-			updated := strings.Replace(string(routeText), anchor, anchor+"\n"+routeLines, 1)
-			if err := os.WriteFile(routePath, []byte(updated), 0o644); err != nil {
-				return err
-			}
-		}
-		out.Line("patch routes/web.go")
-	}
-	navPath := filepath.Join(root, "starter", "starter.go")
-	navText, err := os.ReadFile(navPath)
-	if err != nil {
+	navBlock := fmt.Sprintf("if has(%q) {\n\t\titems = append(items, map[string]string{\"label\": %q, \"href\": %q, \"icon\": \"settings\"})\n\t}\n\t%s", permission, pluralPascal, basePath, pagesNavAnchor)
+	if err := ensureNav(root, navBlock, basePath, c.DryRun, out); err != nil {
 		return err
 	}
-	navBlock := fmt.Sprintf(`	if has("%s") {
-		items = append(items, map[string]string{"label": "%s", "href": "%s", "icon": "settings"})
-	}
-	// starter:pages`, permission, pluralPascal, basePath)
-	if !strings.Contains(string(navText), `"href": "`+basePath+`"`) {
-		if !strings.Contains(string(navText), "// starter:pages") {
-			return fmt.Errorf("starter/starter.go is missing the // starter:pages marker")
-		}
-		if !c.DryRun {
-			updated := strings.Replace(string(navText), "// starter:pages", navBlock, 1)
-			if err := os.WriteFile(navPath, []byte(updated), 0o644); err != nil {
-				return err
-			}
-		}
-		out.Line("patch starter/starter.go")
-	}
-	if err := c.registerPermission(root, permission, out); err != nil {
+	if err := registerGeneratedPermission(root, permission, c.DryRun, out); err != nil {
 		return err
 	}
 	if err := c.registerMigration(root, migrationName, "create"+pluralPascal, out); err != nil {
@@ -163,55 +140,6 @@ func (c *MakeResource) Run(_ context.Context, out *console.Console) error {
 		out.Success("Resource " + pluralPascal + " created at " + basePath)
 		out.Info("Run npm run build (or npm run dev) and go run . migrate.")
 	}
-	return nil
-}
-
-func (c *MakeResource) registerPermission(root, permission string, out *console.Console) error {
-	path := filepath.Join(root, "starter", "generated_permissions.go")
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		content := fmt.Sprintf(`package starter
-
-var GeneratedPermissions = []string{
-	"%s",
-}
-
-func init() {
-	AllowedPermissions = append(AllowedPermissions, GeneratedPermissions...)
-}
-`, permission)
-		if !c.DryRun {
-			if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-				return err
-			}
-		}
-		out.Line("create starter/generated_permissions.go")
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	text := string(data)
-	if strings.Contains(text, `"`+permission+`"`) {
-		return nil
-	}
-	if strings.Contains(text, "[]string{}") {
-		text = strings.Replace(text, "[]string{}", "[]string{\n\t\""+permission+"\",\n}", 1)
-	} else {
-		anchor := "var GeneratedPermissions = []string{"
-		index := strings.Index(text, anchor)
-		if index < 0 {
-			return fmt.Errorf("starter/generated_permissions.go is missing its slice")
-		}
-		insert := index + len(anchor)
-		text = text[:insert] + "\n\t\"" + permission + "\"," + text[insert:]
-	}
-	if !c.DryRun {
-		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
-			return err
-		}
-	}
-	out.Line("patch starter/generated_permissions.go")
 	return nil
 }
 

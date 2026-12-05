@@ -28,3 +28,8 @@ Repro      — Rust app generated without `lps setup`; `npm run dev`/`laravel de
 Cause      — `concurrently` is a devDependency, but `node_modules` was never installed; the raw npm error did not explain setup.
 Fix        — `lps dev` preflight and template `predev` now name `lps setup`/`npm ci`; regression test `TestDevRequiresFrontendDependencies`.
 Why missed — generated apps require setup, but direct `npm run dev` bypassed the CLI preflight.
+
+## Native Go generators (2026-12-04)
+
+- 2026-12-04: `starter:make-module` and `starter:make-dashboard` close the Go generator gap; both generate route, handler, page, permission, navigation and a feature test.
+- 2026-12-04: A dashboard counts real rows, never fixtures. On `saas`/`enterprise` profiles each table must declare its scope (`table:column`) or acknowledge a global count (`table:global`); the command refuses otherwise, so a card cannot silently aggregate another tenant's volume.

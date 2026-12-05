@@ -23,6 +23,10 @@ Start here. Every durable note, spec and report is linked from this page.
 - [Verification — Upstream Sync](sdd/verifications/upstream-sync-2026-12-02.md).
 - [Plan — Productivity demo i18n](sdd/plans/productivity-demo-i18n.md).
 
+## FTD features
+
+- [Generadores nativos Go: módulo y dashboard](ftd/go-native-generators.md) — cierre de la brecha Q6 con `make-module` y `make-dashboard`.
+
 ## Harness
 
 - [User profile](harness/user-profile.md)
