@@ -57,6 +57,7 @@ func NewRoot() *cobra.Command {
 		},
 	}
 	root.PersistentFlags().BoolVar(&jsonMode, "json", false, "emit a stable machine-readable JSON envelope")
+	root.PersistentFlags().BoolVar(&nonInteractiveMode, "non-interactive", false, "never prompt; require explicit values and --yes for changes")
 	root.PersistentFlags().BoolP("verbose", "v", false, "show detailed diagnostics")
 
 	root.AddCommand(
@@ -66,6 +67,7 @@ func NewRoot() *cobra.Command {
 		newUpdateCommand(),
 		newVersionsCommand(),
 		newTemplatesCommand(),
+		newProfilesCommand(),
 		newCapabilitiesCommand(),
 		newDevCommand(),
 		newVerifyCommand(),
@@ -74,7 +76,7 @@ func NewRoot() *cobra.Command {
 }
 
 func isInteractive() bool {
-	if os.Getenv("LPS_NO_INTERACTIVE") != "" {
+	if nonInteractiveMode || os.Getenv("LPS_NO_INTERACTIVE") != "" {
 		return false
 	}
 	info, err := os.Stdin.Stat()

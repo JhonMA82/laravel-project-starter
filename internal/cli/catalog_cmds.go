@@ -75,7 +75,7 @@ func newCapabilitiesCommand() *cobra.Command {
 		},
 	}
 	list.Flags().StringVar(&backend, "backend", "", "filter by backend (laravel-go or laravel-rust)")
-	cmd.AddCommand(list)
+	cmd.AddCommand(list, newCapabilitiesAddCommand())
 	return cmd
 }
 

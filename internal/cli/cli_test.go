@@ -112,3 +112,75 @@ func TestDevRequiresFrontendDependencies(t *testing.T) {
 		t.Fatalf("dev error = %v, want actionable frontend dependency error", err)
 	}
 }
+
+func TestProfilesListJSON(t *testing.T) {
+	output, err := run(t, "profiles", "list", "--json")
+	if err != nil {
+		t.Fatalf("profiles: %v", err)
+	}
+	value := decode(t, output)
+	result := value["result"].([]any)
+	if len(result) != 4 {
+		t.Fatalf("profiles = %d", len(result))
+	}
+}
+
+func TestCapabilitiesAddDryRunJSON(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "app")
+	if _, err := run(t, "new", "Demo", "--backend", "go", "--template", "studio-admin", "--profile", "admin", "--database", "sqlite", "--target", dir, "--yes", "--json"); err != nil {
+		t.Fatalf("new: %v", err)
+	}
+	output, err := run(t, "capabilities", "add", "tenancy", "--target", dir, "--dry-run", "--json")
+	if err != nil {
+		t.Fatalf("capabilities add: %v", err)
+	}
+	value := decode(t, output)
+	plan := value["result"].(map[string]any)
+	if plan["targetProfile"] != "saas" {
+		t.Fatalf("targetProfile = %v", plan["targetProfile"])
+	}
+	changes := plan["changes"].([]any)
+	if len(changes) == 0 {
+		t.Fatal("expected changes in the dry-run plan")
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "starter.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), `"profile": "saas"`) {
+		t.Fatal("dry-run changed starter.json")
+	}
+}
+
+func TestCapabilitiesAddAppliesWithYes(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "app")
+	if _, err := run(t, "new", "Demo", "--backend", "go", "--template", "studio-admin", "--profile", "admin", "--database", "sqlite", "--target", dir, "--yes", "--json"); err != nil {
+		t.Fatalf("new: %v", err)
+	}
+	output, err := run(t, "capabilities", "add", "tenancy", "--target", dir, "--yes", "--json")
+	if err != nil {
+		t.Fatalf("capabilities add: %v", err)
+	}
+	value := decode(t, output)
+	result := value["result"].(map[string]any)
+	if result["applied"] != true {
+		t.Fatalf("applied = %v", result["applied"])
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "starter.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"profile": "saas"`) {
+		t.Fatalf("starter.json was not upgraded: %s", data)
+	}
+}
+
+func TestNonInteractiveGeneration(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "app")
+	if _, err := run(t, "new", "Demo", "--backend", "go", "--template", "clean", "--profile", "clean", "--database", "sqlite", "--target", dir, "--non-interactive", "--json"); err != nil {
+		t.Fatalf("new --non-interactive: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "starter.json")); err != nil {
+		t.Fatalf("starter.json: %v", err)
+	}
+}

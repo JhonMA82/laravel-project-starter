@@ -8,6 +8,7 @@
 - [review-after] Q4 — Studio visual screenshots were not re-run; Playwright specs exist, docs/verification/final-report-2026-12-04.md, T016
 - [review-after] Q5 — Spatie packages are audited but not adopted; the verified RBAC/audit/documents remain, docs/research/spatie-package-audit.md, T019
 - [review-after] Q6 — Go resource/module/dashboard generators are not implemented; the Rust generator remains, README.md, T019
+- [review-after] Q7 — Capability addition is a Studio Admin profile transition; Clean apps are refused until a verified headless overlay exists, docs/verification/capability-add-2026-12-04.md, T021
 
 ## Ledger
 
@@ -33,6 +34,7 @@
 | T018 | done | `lps verify` green in generated apps; `lps dev` `/up` 200 and cleanup |
 | T019 | done | README, research docs, compatibility matrix, final report; Spatie Go/Rust and native page/resource generators documented; Rust/Go Playwright E2E executed (Rust 9+3 skipped, Go 7 passed; PostgreSQL not executed); Inline Huh v2 TUI with 50x12 floor, accessible/NO_COLOR modes and PTY evidence; Go `users.read` authorization fixed |
 | T020 | done | CI/release config; local Linux matrix green (Admin, SaaS, Rust profiles); macOS/Windows/Postgres documented as pending |
+| T021 | done | `lps capabilities add` with preflight/rollback, Go admin→saas runtime tests, Rust admin→saas forward migration and full cargo suite; `lps profiles list`; `--non-interactive`; docs/verification/capability-add-2026-12-04.md |
 
 ## Final commit
 

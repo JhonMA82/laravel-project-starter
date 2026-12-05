@@ -6,5 +6,5 @@ import "embed"
 
 // FS contains the versioned catalog and the complete template trees.
 //
-//go:embed all:catalog all:templates all:profiles/examples
+//go:embed all:catalog all:templates all:profiles/examples all:upgrades
 var FS embed.FS

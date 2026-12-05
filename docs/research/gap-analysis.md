@@ -30,6 +30,7 @@ La clasificación describe el origen de cada capacidad. El cierre de una brecha 
 | Studio Admin SaaS | organizaciones/membresías/invitaciones + scoping | completo | Go verificado en SQLite con pruebas negativas |
 | Studio Admin Enterprise | aprobaciones, export CSV por job, webhooks entrantes y salientes firmados | completo | Go verificado en SQLite; reintentos vía cola |
 | Generadores nativos | `make-page` y `make-resource` | generador Python existente | Go verificado; module/dashboard pendientes |
+| Adición de capacidades | `lps capabilities add` con plan, preflight y rollback | idem | Implementado y verificado; transición de perfil Studio (Clean se rechaza) |
 | Spatie Permission | paquete v0.1.3 adoptado | paquete v0.1.3 con rango compatible | Go y Rust verificados con tests de roles/permisos |
 | Spatie Activitylog/Media Library/Query Builder | paquetes declaran Go 0.1.0 | rangos compatibles | No adoptado; requiere prueba de compilación |
 | Multi-plataforma | Linux amd64 verificado | Linux amd64 verificado | Windows/macOS pendientes de CI |

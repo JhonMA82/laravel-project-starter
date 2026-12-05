@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+- `lps capabilities add` para habilitar capacidades homologadas en una aplicación Studio Admin existente, con plan revisable, preflight contra ediciones concurrentes, soporte Go/Rust y migración forward-only de tenancy para Rust.
+- `lps profiles list` y el modo global `--non-interactive`.
+- `lps setup` ofrece iniciar y abrir la aplicación tras una configuración correcta; `--no-start` suprime la pregunta y `lps dev` sigue esperando `/up` antes de abrir el navegador.
 - Subsistema `upstream` con manifiesto, lock, comparación de tres vías, comandos no interactivos,
   pruebas con fixtures y workflows de monitorización/verificación.
 - CI: normalización LF con `.gitattributes` y formato del overlay Studio corregido.

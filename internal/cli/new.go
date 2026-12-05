@@ -77,6 +77,9 @@ func runNew(cmd *cobra.Command, opts *newOptions) error {
 	if opts == nil {
 		opts = &newOptions{}
 	}
+	if nonInteractiveMode {
+		opts.yes = true
+	}
 	cat, err := catalog.Load(assets.FS)
 	if err != nil {
 		return err

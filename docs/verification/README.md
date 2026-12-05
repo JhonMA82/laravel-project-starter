@@ -28,6 +28,7 @@ Then the app-specific evidence:
 ## Records
 
 - `docs/verification/final-report-2026-12-04.md` — this release's report.
+- `docs/verification/capability-add-2026-12-04.md` — `lps capabilities add` and `lps profiles list` evidence.
 - `docs/research/compatibility-matrix.md` — the matrix and its evidence.
 - `catalog/compatibility.yaml` — the executable rule the CLI enforces.
 

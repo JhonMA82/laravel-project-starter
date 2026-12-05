@@ -452,6 +452,13 @@ func writeEnv(dir string, env map[string]string) error {
 	return nil
 }
 
+// SetEnv returns text with each key replaced in place or appended once. Keys
+// that do not appear are appended in sorted order. It never drops comments or
+// unrelated values.
+func SetEnv(text string, values map[string]string) string {
+	return updateEnvLines(text, values)
+}
+
 func updateEnvLines(text string, values map[string]string) string {
 	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
 	seen := map[string]bool{}

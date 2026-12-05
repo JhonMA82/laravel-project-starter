@@ -51,8 +51,12 @@ const (
 	exitVerify      = 4
 )
 
-// jsonMode is set by the root command's persistent flag.
-var jsonMode bool
+// jsonMode and nonInteractiveMode are set by the root command's persistent
+// flags. Commands read them instead of opening a prompt.
+var (
+	jsonMode           bool
+	nonInteractiveMode bool
+)
 
 func emit(command string, payload any) {
 	if jsonMode {

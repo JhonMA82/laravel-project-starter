@@ -226,6 +226,15 @@ lps dev --target <go-studio-app> --no-browser
 
 Result: the server, queue worker and Vite started; `/up` returned 200; `/login` returned the Inertia page. The browser was not opened because `--no-browser` was used (and no visual verdict is claimed).
 
+### Setup handoff
+
+After `lps setup` completes its steps, an interactive terminal is asked
+`Start and open the application now? [Y/n]`; `y` calls the same readiness-checked
+dev runner (it opens the browser only after `/up` answers) and `n` leaves the app
+stopped. `--no-start` suppresses the question and prints the exact `lps dev`
+command. PTY evidence: `--no-start` printed `Setup complete.` with no prompt;
+answering `n` printed the question once and exited without starting a process.
+
 ### Standalone
 
 A generated application was created outside the starter repository, dependencies were installed and its checks ran without importing the creator. The generated app has its own `go.mod`/`Cargo.toml`, `.env`, `starter.json` and skills.

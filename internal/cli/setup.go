@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -18,6 +19,7 @@ func newSetupCommand() *cobra.Command {
 		skipInstall bool
 		skipMigrate bool
 		skipBuild   bool
+		noStart     bool
 	)
 	cmd := &cobra.Command{
 		Use:   "setup",
@@ -75,7 +77,11 @@ func newSetupCommand() *cobra.Command {
 				}
 			}
 			if !jsonMode {
+				if !noStart && isInteractive() && confirm("Start and open the application now?") {
+					return runDev(dir, 8000, false, 90*time.Second)
+				}
 				fmt.Println("\nSetup complete.")
+				fmt.Printf("Start it with: lps dev --target %s\n", dir)
 			}
 			return nil
 		},
@@ -84,6 +90,7 @@ func newSetupCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&skipInstall, "skip-install", false, "skip dependency installation")
 	cmd.Flags().BoolVar(&skipMigrate, "skip-migrate", false, "skip database migrations")
 	cmd.Flags().BoolVar(&skipBuild, "skip-build", false, "skip the production build")
+	cmd.Flags().BoolVar(&noStart, "no-start", false, "do not ask to start the application after setup")
 	return cmd
 }
 

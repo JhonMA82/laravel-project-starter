@@ -47,11 +47,13 @@ npm run build
 | `lps` | Inline TUI wizard (Huh v2) when a terminal is attached. |
 | `lps new [name]` | Validate, plan and compose an application. Supports `--dry-run`, `--json`, `--yes`, `--target`, `--allow-unverified`. |
 | `lps doctor [--target .] [--fix] [--deep]` | Inspect toolchains, database reachability, app files and ports. |
-| `lps setup [--target .]` | Install dependencies, migrate, seed the administrator when `STARTER_ADMIN_*` is set, and build. |
+| `lps setup [--target .]` | Install dependencies, migrate, seed the administrator when `STARTER_ADMIN_*` is set, build, and offer to start the app. |
 | `lps verify [--target .] [--fast]` | Run the backend and frontend checks of a generated app. |
-| `lps dev [--target .] [--port 8000]` | Start a generated app and open it when ready. |
+| `lps dev [--target .] [--port 8000]` | Start a generated app, wait for `/up`, and open it when ready. |
 | `lps templates list` | List built-in templates. |
 | `lps capabilities list [--backend go\|rust]` | List capabilities, profiles and compatibility rows. |
+| `lps capabilities add <capability>... --target .` | Upgrade a generated Studio Admin app to the profile that provides the capability, with a reviewable plan. |
+| `lps profiles list` | List functional profiles and their capabilities. |
 | `lps versions` | Show the creator, framework and toolchain versions. |
 | `lps update` | Check the pinned versions against published upstream tags. |
 
@@ -65,7 +67,16 @@ Exit codes: `0` success, `1` failure, `2` usage, `3` unsupported combination, `4
 
 ### Interactive TUI
 
-`lps` and `lps new` open an inline Huh v2 form when stdin is a terminal and required decisions are missing. It keeps the shell context, preselects `Laravel Go`, `Studio Admin`, `SQLite` and `Admin`, filters template/profile options by the current selection, and reviews the plan before writing. Keys: arrows or `j`/`k`, `/` filter, `Enter` advance/confirm, `Shift+Tab` back, `Esc` clears a filter and `Ctrl+C` cancels. Inline rendering adapts to the terminal width; below `50x12` it prints `terminal too small: need 50x12`. `LPS_ACCESSIBLE=1` forces Huh's line-by-line mode, `LPS_THEME=light|dark` pins the theme, and `NO_COLOR` selects the monochrome theme. `--yes`, `--json` and `LPS_NO_INTERACTIVE` never open it.
+`lps` and `lps new` open an inline Huh v2 form when stdin is a terminal and required decisions are missing. It keeps the shell context, preselects `Laravel Go`, `Studio Admin`, `SQLite` and `Admin`, filters template/profile options by the current selection, and reviews the plan before writing. Keys: arrows or `j`/`k`, `/` filter, `Enter` advance/confirm, `Shift+Tab` back, `Esc` clears a filter and `Ctrl+C` cancels. Inline rendering adapts to the terminal width; below `50x12` it prints `terminal too small: need 50x12`. `LPS_ACCESSIBLE=1` forces Huh's line-by-line mode, `LPS_THEME=light|dark` pins the theme, and `NO_COLOR` selects the monochrome theme. `--yes`, `--json`, `--non-interactive` and `LPS_NO_INTERACTIVE` never open it.
+
+### Adding a capability to an existing application
+
+```sh
+lps capabilities add tenancy --target inventory --dry-run
+lps capabilities add tenancy --target inventory --yes
+```
+
+The command reads `starter.json`, resolves the smallest Studio Admin profile that provides the requested capabilities, and plans the `.env`, `Cargo.toml` feature and forward-migration changes. It refuses Clean apps, unknown capabilities and backend-incompatible requests, and it never rewrites domain code. A plan is preflighted against the file contents it read; a concurrent edit aborts before writing. `--json` and `--non-interactive` do not prompt; `--dry-run` writes nothing. The Go upgrade is configuration-only because the Studio tree installs every migration; the Rust tenancy upgrade adds `0006_..._add_tenancy_tables.rs` because the original organization migration ran as a no-op before the feature existed.
 
 ## Supported matrix
 
