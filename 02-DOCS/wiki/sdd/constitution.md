@@ -1,101 +1,79 @@
 ---
 type: constitution
-title: rust-admin-starter — Constitution
-description: Non-negotiables for the Rust Admin Starter v1 consolidation.
+title: laravel-project-starter — Constitution
+description: Non-negotiables for the universal Laravel Go/Rust application creator.
 tags: [sdd, constitution]
-timestamp: 2026-12-02T04:00:00Z
+timestamp: 2026-12-04T20:00:00Z
 topic: sdd
 status: ratified
 version: 1.0.0
 ---
 
-# rust-admin-starter — Constitution
-
-Ratified provisionally in autopilot on 2026-12-02 from the accepted v1 consolidation brief
-(`local://paste-1.md`). Ratification is a `review-after` item for the human.
+# laravel-project-starter — Constitution
 
 ## 1. Stack canon
 
-- Laravel Rust `=0.1.4` is the foundation. Do not rebuild the framework, replace it with Axum, or fork it.
-- Rust `1.99.0` (pinned by `rust-toolchain.toml`), editions 2024.
-- Inertia 3 (`@inertiajs/react` 3.8.0, server adapter resolved by Laravel Rust), React 19, TypeScript strict.
-- Vite Plus 1.8.0 / Vite Plus Core 8.3.8001, Tailwind CSS 4.3.3.
-- Studio Admin (MIT, `arhamkhnz/next-shadcn-admin-dashboard`) is the visual system, adapted to Inertia. No Next.js or TanStack Start runtime.
-- Generated applications are ordinary Laravel Rust projects: own source, dependencies, lockfiles, modules and deployment. The starter is a launch platform, never a runtime dependency.
+- The creator is a standalone Go executable (`lps`), built with the Go standard library plus Cobra, Huh and Lip Gloss. No Python, PHP, Composer or Node is required to install or run it.
+- Generated backends use the pinned upstream versions in `upstream/upstream.lock`: Laravel Rust 0.2.0 and Laravel Go 0.2.0. A version may only move after the upstream audit and the generated-app checks pass for it.
+- Generated frontends use Inertia 3, React 19, TypeScript strict, Vite Plus and the Studio Admin shadcn/ui component set.
+- Databases: SQLite (default for single-tenant), PostgreSQL (default for SaaS/Enterprise), MySQL. A combination is supported only if it has a verified recipe in the compatibility matrix.
+- No PHP, Composer or Python may be introduced into the runtime path of a generated application.
+- Official Laravel mechanisms (packages, routes, middleware, migrations, commands, events, jobs, config) are preferred over custom infrastructure. Spatie packages are used when a verified package exists for the backend.
 
-## 2. Quality bar (the merge gate)
+## 2. Quality bar
 
-Every change must leave these green, or explicitly park the gap with evidence:
-
-- Rust: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`.
-- Frontend: `npm ci`, `npm run check`, `npm run types:check`, `npm run build`; Playwright suites where the change touches a surface.
-- Generators: `python tools/verify_generated.py` for the affected profile, including dry-run and idempotency.
-- Security: `cargo audit --file templates/base/Cargo.lock`, `npm audit` in both frontend trees.
-- CI matrix: Linux, macOS, Windows; SQLite and PostgreSQL.
-- Never delete, skip or weaken a gate to obtain green. Never replace a real integration with a mock to make a check pass.
+- A feature is done only with observed evidence: a command and its result, a test that was red and is now green, or a browser/HTTP observation. Claims without evidence are reported as unverified.
+- Every generated application must build, migrate, test and run in a temporary directory outside this repository.
+- The Go CLI must build for Linux, macOS and Windows on amd64; arm64 is claimed only when tested.
+- Generated code must pass `gofmt`/`go vet`/`go test` (Go) or `cargo fmt --check`/`cargo clippy -D warnings`/`cargo test` (Rust), plus `npm run check`, `npm run types:check` and `npm run build` (frontend).
+- No placeholder capabilities: a page, route or manifest exists only if the behaviour behind it exists.
 
 ## 3. Conventions
 
-- Upstream-first: preserve Laravel Rust conventions and public APIs. Integrated upstream code carries provenance, revision and adaptation notes.
-- Domain-first: a conventional business module needs a model, migration, policy, validation, resource descriptor and tests — not changes to the starter's internal engine.
-- Agent-native: project knowledge lives in Agent Skills and `docs/`; skills are concrete, progressive-disclosure, and generated apps keep compatibility with Codex and equivalent agents.
-- Verification-driven: a criterion without observed evidence is `pending`, never `done`.
-- Minimal accidental complexity: no speculative abstractions, no empty scaffolding, no placeholder features presented as implemented.
-- Boring, explicit code in Rust, Python and TypeScript. Server-side filtering, sorting and pagination.
+- Go: `internal/` for creator internals, `cmd/lps` for the entry point, table-driven tests, errors wrapped with context, no global mutable state.
+- Embedded assets: every template, catalog and skill ships inside the binary through `go:embed`.
+- Generated Go: packages at the root (`handlers/`, `models/`, `routes/`, `services/`, `starter/`), matching Laravel Go's documented structure.
+- Generated Rust: the existing upstream module layout (`src/`, `src/starter/`, `database/migrations/`), never forced into Go conventions.
+- Frontend: one component per file, shadcn/ui primitives reused, design tokens from the template, no parallel Next.js/TanStack server.
+- Commits: conventional, one concern, no AI authorship trailers.
 
-## 4. Branching and shipping
+## 4. Branching & shipping
 
-- This repository ships directly on `main` (open by decision).
-- Upstream Sync runs only in the starter repository; generated applications must not receive it.
-- Generated applications update Laravel Rust through official framework tooling. No `starter upgrade`, no central update service, no proprietary update protocol.
-- Outward actions (push, PR, release, repository administration) need explicit human authorization.
-- The harness, knowledge-sync and agent configuration are not product code; keep them out of product commits.
+- Work lands straight on `main` for this repository, as declared by the workspace.
+- Generated applications are independent repositories/directories; the creator never writes into them after generation except through explicit, reviewable upgrade commands.
 
-## 5. Security and privacy floor
+## 5. Security & privacy floor
 
-- Authentication, sessions, password hashing, email verification, password reset and policies use Laravel Rust primitives. No home-grown cryptography or 2FA.
-- Every tenant-owned query is scoped server-side; frontend permission checks are ergonomics, never the control.
-- Negative tests are mandatory for cross-tenant identifiers, cross-tenant relations and files, privilege escalation, revoked access, suspended organizations and quota races.
-- Secrets never enter the repository, fixtures or logs. `.env.example` documents names only.
-- Webhooks verify signatures over the raw body; API tokens are hashed, revocable and scoped.
-- Dependency and license changes are reviewed before adoption.
+- Secrets never appear in manifests, logs, templates or committed files. `.env` is generated with mode 0600 and a random APP_KEY.
+- Authentication and authorization are enforced server-side; hiding a menu is never authorization.
+- Multi-tenant data access always carries an explicit tenant scope, with negative isolation tests.
+- Uploads validate size, type and authorization; private documents are served through authorized handlers.
+- Webhooks are signed, timestamped and replay-protected.
+- Downloads used by the environment manager are verified when the upstream provides checksums/signatures; elevated operations ask for explicit authorization.
 
-## 6. UX and accessibility floor
+## 6. UX / accessibility floor
 
-- Studio Admin fidelity: tokens, presets, shell, data tables, forms, empty/error/loading states and responsive behaviour.
-- Keyboard operable, visible focus, labelled controls, semantic headings, announced errors; light and dark themes.
-- No fictional data in the functional dashboard. Demo data appears only in the optional gallery and is labelled.
-- English and Spanish are first-class locales; locale selection changes real UI text, dates and numbers, not only a stored value.
+- Studio Admin preserves light/dark themes, keyboard navigation, visible focus, semantic landmarks, responsive layouts and empty/loading/error states.
+- Every interactive page works without a mouse; command palette and dialogs trap focus correctly.
+- Generated apps ship in English and Spanish (es-MX) where the template declares locales.
 
-## 7. Performance budgets
+## 7. Performance budgets (where they matter)
 
-- List endpoints paginate, filter and sort in the database; no unbounded collection loads.
-- Generated dashboards use aggregate queries scoped by organization; no BI engine.
-- Frontend components avoid unnecessary client state; no speculative memoization.
-- Docker images and CI jobs stay reproducible from lockfiles.
+- `lps --help` and `lps versions` start in under 150 ms on the reference Linux machine.
+- Template composition of a clean app completes without network access; a Studio app adds no more than 300 files beyond the clean base.
+- Generated list endpoints paginate server-side; no unbounded table loads.
 
-## 8. Knowledge and decisions
+## 8. Knowledge & decisions
 
-- ASDD artifacts live in `02-DOCS/wiki/sdd/`; the Knowledge map is `02-DOCS/wiki/index.md`.
-- Durable decisions append to `02-DOCS/wiki/sdd/decisions.md`.
-- Upstream provenance lives in `upstream/` (machine-readable) and `docs/research/` (human-readable); both must agree.
-- Verification evidence lives in `docs/verification/` with the command, environment and result.
+- `docs/research/` holds the upstream audit, provenance and compatibility matrix; every version claim cites a source.
+- `02-DOCS/wiki/sdd/decisions.md` is append-only; significant architecture choices are recorded there.
+- Generated applications carry `AGENTS.md`, `starter.json` and capability-specific skills that describe the code that actually exists.
 
-## Definition of Done
+## Definition of Done (the merge bar `verify` runs against)
 
-A change is done when all applicable statements hold:
-
-1. It matches an approved spec and plan.
-2. The four ASDD questions are answered and every acceptance criterion has an observed check.
-3. The quality bar above is green on the touched surfaces.
-4. Security negative paths are covered for the touched authorization/tenant surface.
-5. Documentation and Agent Skills describe the shipped behaviour, not an aspiration.
-6. No proprietary update path or generated-app runtime dependency exists.
-7. Remaining gaps are recorded in the decision queue or the verification matrix — never hidden.
-
-## Amendment log (append-only)
-
-| Date | Version | Change | Why |
-|------|---------|--------|-----|
-| 2026-12-02 | draft | Draft generated by `rsc onboard`. | Initial harness install. |
-| 2026-12-02 | 1.0.0 | Ratified provisionally from the v1 consolidation brief. | Autopilot run; human reviews after the fact. |
+1. `go build ./...` and `go test ./...` green.
+2. `lps new` dry-run and real generation verified for Go clean, Rust clean, Go Studio Admin and Rust Studio Admin on SQLite.
+3. Each generated app builds its backend and frontend and applies migrations.
+4. Admin authentication, users, roles and audit checks pass; SaaS tenant isolation has a negative test.
+5. No generated file references a capability that is not installed.
+6. Documentation matches the implemented command surface and compatibility matrix.
