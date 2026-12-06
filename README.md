@@ -28,7 +28,7 @@ hidden password, or supplied through `STARTER_ADMIN_NAME`, `STARTER_ADMIN_EMAIL`
 
 `--compose-only` keeps the old file-only behavior for CI or advanced workflows and
 prints that it is not a complete installation. `lps setup` remains the idempotent
-recovery path and reruns only the stages not already recorded in `.lps/install.json`.
+recovery path and reruns only the stages not already recorded in `.lps/install.json`. A stage reruns when its lockfiles, migrations, source trees, logical database or outputs change; the journal is written atomically, save failures fail the run, and a per-project lock prevents concurrent installs.
 
 Start the application:
 
@@ -36,7 +36,7 @@ Start the application:
 ./lps dev --target inventory
 ```
 
-`lps dev` starts the backend, queue worker and Vite, waits for `/up`, then opens the browser. It never opens the browser before the application answers. If you used `--compose-only`, run `lps setup` first (or `npm ci`). Without frontend dependencies `lps dev` stops with an actionable message instead of `concurrently: command not found`.
+`lps dev` starts the backend, queue worker and Vite, waits for `/up`, then opens the browser. It never opens the browser before the application answers. If the health check does not answer before `--timeout`, it stops the process group and exits non-zero. If you used `--compose-only`, run `lps setup` first (or `npm ci`). Without frontend dependencies `lps dev` stops with an actionable message instead of `concurrently: command not found`.
 
 ## Commands
 
@@ -47,7 +47,7 @@ Start the application:
 | `lps doctor [--target .] [--backend go\|rust] [--fix] [--dry-run]` | Inspect only the selected backend, install missing user-space toolchains after consent, and re-check. |
 | `lps setup [--target .]` | Idempotent recovery: rerun only the stages not recorded, then offer to start. |
 | `lps verify [--target .] [--fast]` | Run the backend and frontend checks of a generated app. |
-| `lps dev [--target .] [--port 8000]` | Start a generated app, wait for `/up`, and open it when ready. |
+| `lps dev [--target .] [--port 8000] [--timeout 90s]` | Start a generated app, wait for `/up`, open it when ready, and stop the process group with a non-zero exit on timeout. |
 | `lps templates list` | List built-in templates. |
 | `lps capabilities list [--backend go\|rust]` | List capabilities, profiles and compatibility rows. |
 | `lps capabilities add <capability>... --target .` | Upgrade a generated Studio Admin app to the profile that provides the capability, with a reviewable plan. |

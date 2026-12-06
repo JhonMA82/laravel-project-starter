@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/JhonMA82/laravel-project-starter/internal/compose"
 )
@@ -42,6 +43,12 @@ func app(t *testing.T, backend, profile string) string {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"scripts":{"build":"x","types:check":"x"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "node_modules"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "public", "build"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return dir
@@ -125,5 +132,162 @@ func TestAdminRequiresCredentials(t *testing.T) {
 	}
 	if _, err := Run(context.Background(), options); err == nil {
 		t.Fatal("expected missing admin credentials to fail")
+	}
+}
+
+func stageStatus(result Result, name string) string {
+	for _, stage := range result.Stages {
+		if stage.Name == name {
+			return stage.Status
+		}
+	}
+	return ""
+}
+
+func TestFrontendChangeRerunsOnlyDownstream(t *testing.T) {
+	dir := app(t, "laravel-rust", "admin")
+	if err := os.MkdirAll(filepath.Join(dir, "resources", "js"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	options := Options{
+		Dir:      dir,
+		Manifest: compose.Manifest{Backend: "laravel-rust", Profile: "admin", Database: "sqlite", StarterVersion: "test"},
+		Runner:   &fakeRunner{}, Install: true, Migrate: true, Build: true, Verify: true,
+		Admin: AdminOptions{Name: "Admin", Email: "admin@example.test", Password: strings.Repeat("x", 16)},
+	}
+	if _, err := Run(context.Background(), options); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "resources", "js", "app.tsx"), []byte("export {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Run(context.Background(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"frontend", "verify"} {
+		if got := stageStatus(result, name); got != "done" {
+			t.Fatalf("%s = %s, want done", name, got)
+		}
+	}
+	for _, name := range []string{"dependencies", "backend", "migrate"} {
+		if got := stageStatus(result, name); got != "skipped" {
+			t.Fatalf("%s = %s, want skipped", name, got)
+		}
+	}
+}
+
+func TestLockfileChangeInvalidatesDependentStages(t *testing.T) {
+	dir := app(t, "laravel-go", "clean")
+	options := Options{
+		Dir:      dir,
+		Manifest: compose.Manifest{Backend: "laravel-go", Profile: "clean", Database: "sqlite", StarterVersion: "test"},
+		Runner:   &fakeRunner{}, Install: true, Migrate: true, Build: true, Verify: true,
+	}
+	if _, err := Run(context.Background(), options); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "package-lock.json"), []byte(`{"changed":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Run(context.Background(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"dependencies", "frontend", "backend", "verify"} {
+		if got := stageStatus(result, name); got != "done" {
+			t.Fatalf("%s = %s, want done", name, got)
+		}
+	}
+}
+
+func TestMissingOutputRerunsStage(t *testing.T) {
+	dir := app(t, "laravel-go", "clean")
+	options := Options{
+		Dir:      dir,
+		Manifest: compose.Manifest{Backend: "laravel-go", Profile: "clean", Database: "sqlite", StarterVersion: "test"},
+		Runner:   &fakeRunner{}, Install: true, Build: true, Verify: true,
+	}
+	if _, err := Run(context.Background(), options); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "public", "build")); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Run(context.Background(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stageStatus(result, "frontend"); got != "done" {
+		t.Fatalf("frontend = %s, want done", got)
+	}
+	if got := stageStatus(result, "verify"); got != "done" {
+		t.Fatalf("verify = %s, want done", got)
+	}
+	if got := stageStatus(result, "dependencies"); got != "skipped" {
+		t.Fatalf("dependencies = %s, want skipped", got)
+	}
+}
+
+func TestJournalSaveFailureIsReported(t *testing.T) {
+	dir := app(t, "laravel-go", "clean")
+	if err := os.MkdirAll(filepath.Join(dir, ".lps", "install.json.tmp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	options := Options{
+		Dir:      dir,
+		Manifest: compose.Manifest{Backend: "laravel-go", Profile: "clean", Database: "sqlite", StarterVersion: "test"},
+		Runner:   &fakeRunner{}, Install: true,
+	}
+	_, err := Run(context.Background(), options)
+	if err == nil || !strings.Contains(err.Error(), "journal could not be saved") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestConcurrentInstallIsRefused(t *testing.T) {
+	dir := app(t, "laravel-go", "clean")
+	if err := os.MkdirAll(filepath.Join(dir, ".lps"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	lock := filepath.Join(dir, ".lps", "install.json.lock")
+	if err := os.WriteFile(lock, []byte("1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	options := Options{
+		Dir:      dir,
+		Manifest: compose.Manifest{Backend: "laravel-go", Profile: "clean", Database: "sqlite", StarterVersion: "test"},
+		Runner:   &fakeRunner{}, Install: true,
+	}
+	if _, err := Run(context.Background(), options); err == nil || !strings.Contains(err.Error(), "another install") {
+		t.Fatalf("error = %v", err)
+	}
+	old := time.Now().Add(-7 * time.Hour)
+	if err := os.Chtimes(lock, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(context.Background(), options); err != nil {
+		t.Fatalf("stale lock was not recovered: %v", err)
+	}
+}
+
+type timeoutRunner struct{}
+
+func (timeoutRunner) Run(ctx context.Context, _, _ string, _ []string, _ []string) (string, error) {
+	<-ctx.Done()
+	return "", ctx.Err()
+}
+
+func TestCommandTimeoutFailsTheStage(t *testing.T) {
+	dir := app(t, "laravel-go", "clean")
+	options := Options{
+		Dir:      dir,
+		Manifest: compose.Manifest{Backend: "laravel-go", Profile: "clean", Database: "sqlite", StarterVersion: "test"},
+		Runner:   timeoutRunner{}, Install: true,
+		CommandTimeout: 10 * time.Millisecond,
+	}
+	_, err := Run(context.Background(), options)
+	if err == nil || !strings.Contains(err.Error(), "deadline exceeded") {
+		t.Fatalf("error = %v", err)
 	}
 }

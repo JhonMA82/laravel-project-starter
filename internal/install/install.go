@@ -10,6 +10,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -91,16 +94,178 @@ type state struct {
 
 var stages = []string{"dependencies", "services", "migrate", "admin", "frontend", "backend", "verify"}
 
+// stageDeps lists the stages whose inputs a stage depends on. A changed upstream
+// fingerprint reruns every downstream stage even when its own inputs did not move.
+var stageDeps = map[string][]string{
+	"dependencies": nil,
+	"services":     {"dependencies"},
+	"migrate":      {"services"},
+	"admin":        {"migrate"},
+	"frontend":     {"dependencies"},
+	"backend":      {"dependencies"},
+	"verify":       {"frontend", "backend", "migrate"},
+}
+
 // Fingerprint binds a stage to the inputs that affect it, so a resumable run
-// reruns only what changed.
+// reruns only what changed. It hashes the manifest, the relevant lockfiles,
+// migrations, source trees and the logical database connection, never secrets.
 func fingerprint(options Options, stage string) string {
-	value := strings.Join([]string{
+	digest := sha256.New()
+	fmt.Fprintf(digest, "stage=%s|backend=%s|template=%s|profile=%s|database=%s|starter=%s|locale=%s|theme=%s|storage=%s\n",
 		stage, options.Manifest.Backend, options.Manifest.Template, options.Manifest.Profile,
 		options.Manifest.Database, options.Manifest.StarterVersion, options.Manifest.Locale,
-		options.Manifest.Theme, options.Manifest.Storage,
-	}, "|")
-	sum := sha256.Sum256([]byte(value))
-	return hex.EncodeToString(sum[:])
+		options.Manifest.Theme, options.Manifest.Storage)
+	for _, name := range stageFiles(stage) {
+		path := filepath.Join(options.Dir, filepath.FromSlash(name))
+		if sum, ok := hashFile(path); ok {
+			fmt.Fprintf(digest, "file=%s=%s\n", name, sum)
+		}
+	}
+	for _, root := range stageTrees(stage) {
+		hashTree(digest, filepath.Join(options.Dir, filepath.FromSlash(root)), options.Dir)
+	}
+	if stage == "services" || stage == "migrate" || stage == "admin" {
+		fmt.Fprintf(digest, "database=%s|docker=%t\n", logicalDatabase(options.Dir), options.Docker)
+	}
+	if stage == "admin" {
+		if values, err := readEnv(filepath.Join(options.Dir, ".env")); err == nil {
+			fmt.Fprintf(digest, "admin=%s|%s\n", values["STARTER_ADMIN_NAME"], values["STARTER_ADMIN_EMAIL"])
+		}
+	}
+	return hex.EncodeToString(digest.Sum(nil))
+}
+
+func stageFiles(stage string) []string {
+	common := []string{"package.json", "package-lock.json", "go.mod", "go.sum", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".tool-versions"}
+	switch stage {
+	case "dependencies":
+		return common
+	case "migrate":
+		return []string{"starter.json", ".env.example"}
+	case "admin":
+		return []string{".env.example", "starter.json"}
+	case "frontend":
+		return append(common, "vite.config.ts", "vite.config.js", "vite.config.mts", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json", "components.json")
+	case "backend":
+		return []string{"go.mod", "go.sum", "Cargo.toml", "Cargo.lock", "build.rs", "main.go"}
+	case "verify":
+		return []string{"package.json", "package-lock.json", "go.mod", "go.sum", "Cargo.toml", "Cargo.lock", "tsconfig.json", ".env.example"}
+	}
+	return nil
+}
+
+func stageTrees(stage string) []string {
+	switch stage {
+	case "migrate":
+		return []string{"database/migrations"}
+	case "frontend":
+		return []string{"resources/js", "resources/css"}
+	case "backend":
+		return []string{"bootstrap", "routes", "handlers", "services", "models", "internal", "src"}
+	case "verify":
+		return []string{"tests"}
+	}
+	return nil
+}
+
+func hashFile(path string) (string, bool) {
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() {
+		return "", false
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", false
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:]), true
+}
+
+func hashTree(digest io.Writer, root, base string) {
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
+		return
+	}
+	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if entry.IsDir() {
+			switch entry.Name() {
+			case "node_modules", "target", ".git", "vendor", "build", "dist", "test-results", "playwright-report":
+				return fs.SkipDir
+			}
+			return nil
+		}
+		relative, err := filepath.Rel(base, path)
+		if err != nil {
+			return nil
+		}
+		if sum, ok := hashFile(path); ok {
+			fmt.Fprintf(digest, "tree=%s=%s\n", filepath.ToSlash(relative), sum)
+		}
+		return nil
+	})
+}
+
+// logicalDatabase returns the connection without credentials or query options,
+// so a changed password does not invalidate a migrated database.
+func logicalDatabase(dir string) string {
+	values, err := readEnv(filepath.Join(dir, ".env"))
+	if err != nil {
+		return ""
+	}
+	raw := values["DATABASE_URL"]
+	if raw == "" {
+		return values["DB_CONNECTION"]
+	}
+	if strings.HasPrefix(raw, "sqlite:") {
+		path := strings.TrimPrefix(strings.TrimPrefix(raw, "sqlite://"), "sqlite:")
+		if before, _, ok := strings.Cut(path, "?"); ok {
+			path = before
+		}
+		return "sqlite:" + path
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return values["DB_CONNECTION"]
+	}
+	parsed.User = nil
+	parsed.RawQuery = ""
+	return parsed.String()
+}
+
+// completed reports whether a stage and all its enabled upstream stages still
+// match their inputs, and that its expected output is present.
+func completed(current state, options Options, stage string) bool {
+	if current.Completed[stage] != fingerprint(options, stage) || !outputPresent(options, stage) {
+		return false
+	}
+	for _, dependency := range stageDeps[stage] {
+		if !enabled(options, dependency) {
+			continue
+		}
+		if !completed(current, options, dependency) {
+			return false
+		}
+	}
+	return true
+}
+
+func outputPresent(options Options, stage string) bool {
+	dir := options.Dir
+	switch stage {
+	case "dependencies":
+		if fileExists(filepath.Join(dir, "package.json")) {
+			info, err := os.Stat(filepath.Join(dir, "node_modules"))
+			return err == nil && info.IsDir()
+		}
+	case "frontend":
+		if fileExists(filepath.Join(dir, "package.json")) {
+			info, err := os.Stat(filepath.Join(dir, "public", "build"))
+			return err == nil && info.IsDir()
+		}
+	}
+	return true
 }
 
 func statePath(options Options) string {
@@ -133,10 +298,53 @@ func saveState(path string, current state) error {
 		return err
 	}
 	temp := path + ".tmp"
-	if err := os.WriteFile(temp, append(data, '\n'), 0o600); err != nil {
+	file, err := os.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
 		return err
 	}
-	return os.Rename(temp, path)
+	if _, err := file.Write(append(data, '\n')); err != nil {
+		file.Close()
+		os.Remove(temp)
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		file.Close()
+		os.Remove(temp)
+		return err
+	}
+	if err := file.Close(); err != nil {
+		os.Remove(temp)
+		return err
+	}
+	if err := os.Rename(temp, path); err != nil {
+		os.Remove(temp)
+		return err
+	}
+	return nil
+}
+
+// acquireLock prevents two installs from writing the same journal. A lock left
+// by a killed process is stolen after six hours; older locks are otherwise kept.
+func acquireLock(path string) (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	lock := path + ".lock"
+	for range 2 {
+		file, err := os.OpenFile(lock, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err == nil {
+			fmt.Fprintf(file, "%d\n", os.Getpid())
+			file.Close()
+			return func() { _ = os.Remove(lock) }, nil
+		}
+		info, statErr := os.Stat(lock)
+		if statErr == nil && time.Since(info.ModTime()) > 6*time.Hour {
+			_ = os.Remove(lock)
+			continue
+		}
+		return nil, fmt.Errorf("another install is running for this project (%s)", lock)
+	}
+	return nil, fmt.Errorf("could not acquire the install lock %s", lock)
 }
 
 // Run executes the selected stages in order and persists progress after each.
@@ -151,30 +359,44 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		options.CommandTimeout = 30 * time.Minute
 	}
 	path := statePath(options)
+	release, err := acquireLock(path)
+	if err != nil {
+		return Result{Target: options.Dir, Stages: []StageResult{}, State: path}, err
+	}
+	defer release()
 	current := loadState(path)
 	result := Result{Target: options.Dir, Stages: []StageResult{}, State: path}
+	ran := map[string]bool{}
 	for _, stage := range stages {
 		if !enabled(options, stage) {
 			continue
 		}
-		mark := fingerprint(options, stage)
-		if !options.Force && current.Completed[stage] == mark {
+		if !options.Force && !upstreamRan(stage, ran) && completed(current, options, stage) {
 			result.Stages = append(result.Stages, StageResult{Name: stage, Status: "skipped", Detail: "already completed"})
 			options.Progress(stage, "already completed; skipped")
 			continue
 		}
 		options.Progress(stage, "running")
+		ran[stage] = true
 		output, err := execute(ctx, options, stage)
 		if err != nil {
 			current.Failed = stage
-			_ = saveState(path, current)
+			if saveErr := saveState(path, current); saveErr != nil {
+				result.Stages = append(result.Stages, StageResult{Name: stage, Status: "failed", Detail: err.Error(), Output: output})
+				result.OK = false
+				return result, fmt.Errorf("%s: %w (and the journal could not be saved: %v)", stage, err, saveErr)
+			}
 			result.Stages = append(result.Stages, StageResult{Name: stage, Status: "failed", Detail: err.Error(), Output: output})
 			result.OK = false
 			return result, fmt.Errorf("%s: %w", stage, err)
 		}
-		current.Completed[stage] = mark
+		current.Completed[stage] = fingerprint(options, stage)
 		current.Failed = ""
-		_ = saveState(path, current)
+		if err := saveState(path, current); err != nil {
+			result.Stages = append(result.Stages, StageResult{Name: stage, Status: "failed", Detail: "the journal could not be saved", Output: output})
+			result.OK = false
+			return result, fmt.Errorf("%s finished but the journal could not be saved: %w", stage, err)
+		}
 		result.Stages = append(result.Stages, StageResult{Name: stage, Status: "done", Output: output})
 	}
 	result.OK = true
@@ -355,4 +577,15 @@ func firstNonEmpty(values ...string) string {
 func fileExists(name string) bool {
 	info, err := os.Stat(name)
 	return err == nil && !info.IsDir()
+}
+
+// upstreamRan reports whether this run already reran an upstream stage, so its
+// dependents rerun even after the upstream mark was refreshed.
+func upstreamRan(stage string, ran map[string]bool) bool {
+	for _, dependency := range stageDeps[stage] {
+		if ran[dependency] || upstreamRan(dependency, ran) {
+			return true
+		}
+	}
+	return false
 }

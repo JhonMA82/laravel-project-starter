@@ -7,8 +7,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func run(t *testing.T, args ...string) (string, error) {
@@ -327,4 +331,49 @@ func runExecute(t *testing.T, args ...string) string {
 		t.Fatalf("expected a non-zero exit code: %s", data)
 	}
 	return string(data)
+}
+
+func TestDevTimeoutStopsTheProcess(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("process-group assertions are Unix-only")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("APP_ENV=local\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "starter.json"), []byte(`{"backend":"laravel-go","template":"clean"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "node_modules", ".bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "node_modules", ".bin", "concurrently"), []byte(""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := `node -e "require('fs').writeFileSync('dev.pid', String(process.pid)); setTimeout(() => {}, 60000)"`
+	packageJSON := `{"scripts":{"dev":` + strconv.Quote(script) + `}}`
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(packageJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := run(t, "dev", "--target", dir, "--no-browser", "--timeout", "2s")
+	if err == nil || !strings.Contains(err.Error(), "health check") {
+		t.Fatalf("dev error = %v", err)
+	}
+	var data []byte
+	for range 20 {
+		if data, err = os.ReadFile(filepath.Join(dir, "dev.pid")); err == nil {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	pid, parseErr := strconv.Atoi(strings.TrimSpace(string(data)))
+	if parseErr != nil {
+		t.Fatalf("dev.pid = %q: %v", data, parseErr)
+	}
+	process, findErr := os.FindProcess(pid)
+	if findErr == nil {
+		if signalErr := process.Signal(syscall.Signal(0)); signalErr == nil {
+			t.Fatalf("development process %d survived the timeout", pid)
+		}
+	}
 }

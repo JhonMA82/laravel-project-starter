@@ -108,7 +108,12 @@ func runDev(target string, port int, noBrowser bool, timeout time.Duration) erro
 			}
 		}
 	} else {
-		fmt.Println("warning: the application did not answer /up before the timeout; the browser was not opened")
+		cancel()
+		terminateProcessGroup(command)
+		if !waitExit(exited, 10*time.Second) {
+			return exit(exitFailure, fmt.Errorf("the application did not answer the health check within %s, and the development server did not stop", timeout))
+		}
+		return exit(exitFailure, fmt.Errorf("the application did not answer the health check within %s; the development server was stopped", timeout))
 	}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
@@ -117,12 +122,16 @@ func runDev(target string, port int, noBrowser bool, timeout time.Duration) erro
 	case <-stop:
 		cancel()
 		terminateProcessGroup(command)
-		<-exited
+		if !waitExit(exited, 10*time.Second) {
+			return exit(exitFailure, errors.New("the development server did not stop after SIGTERM/SIGKILL"))
+		}
 	case <-exited:
 		return exit(exitFailure, fmt.Errorf("the development server stopped unexpectedly"))
 	case <-ctx.Done():
 		terminateProcessGroup(command)
-		<-exited
+		if !waitExit(exited, 10*time.Second) {
+			return exit(exitFailure, errors.New("the development server did not stop"))
+		}
 	}
 	return nil
 }
@@ -177,4 +186,14 @@ func openBrowser(url string) error {
 		return err
 	}
 	return command.Wait()
+}
+
+// waitExit bounds process cleanup so a wedged child never hangs the CLI.
+func waitExit(exited <-chan error, timeout time.Duration) bool {
+	select {
+	case <-exited:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
 }
