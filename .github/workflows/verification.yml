@@ -37,6 +37,10 @@ jobs:
   generated:
     needs: creator
     runs-on: ubuntu-latest
+    env:
+      STARTER_ADMIN_NAME: CI Admin
+      STARTER_ADMIN_EMAIL: admin@example.test
+      STARTER_ADMIN_PASSWORD: ci-verification-password-0001
     strategy:
       fail-fast: false
       matrix:
@@ -103,6 +107,9 @@ jobs:
           - { backend: rust, profile: saas }
     env:
       LPS_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/app
+      STARTER_ADMIN_NAME: CI Admin
+      STARTER_ADMIN_EMAIL: admin@example.test
+      STARTER_ADMIN_PASSWORD: ci-verification-password-0001
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
