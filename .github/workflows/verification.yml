@@ -134,7 +134,6 @@ jobs:
             --profile ${{ matrix.profile }} \
             --database postgres \
             --target app \
-            --allow-unverified \
             --yes --no-start
           ./lps verify --target app
 

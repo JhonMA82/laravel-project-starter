@@ -44,10 +44,16 @@ combinations:
     evidence: Generated apps for admin, saas and enterprise; cargo fmt/clippy/test, npm ci/types/build. Tenant isolation E2E was not re-run.
   - backend: laravel-rust
     template: studio-admin
-    profiles: [admin, saas, enterprise]
+    profiles: [admin, saas]
+    databases: [postgres]
+    status: verified
+    evidence: CI run 47594406748 generated, migrated, built and tested both profiles on PostgreSQL 16. Tenancy remains application-level; Rust RLS is not implemented.
+  - backend: laravel-rust
+    template: studio-admin
+    profiles: [enterprise]
     databases: [postgres]
     status: unverified
-    evidence: PostgreSQL URL support exists; no server was reachable in the homologation environment.
+    evidence: The enterprise profile has not run on PostgreSQL; Rust tenancy remains application-level.
   - backend: laravel-go
     template: studio-admin
     profiles: [admin]
@@ -58,8 +64,8 @@ combinations:
     template: studio-admin
     profiles: [admin]
     databases: [postgres]
-    status: unverified
-    evidence: The same code path uses the PostgreSQL driver; no server was reachable.
+    status: verified
+    evidence: CI run 47594406748 migrated, built and tested on PostgreSQL 16; Playwright 7/7 against PostgreSQL 18.7 locally; RLS policies on documents, notifications and audit reads.
   - backend: laravel-go
     template: studio-admin
     profiles: [saas]
@@ -70,8 +76,8 @@ combinations:
     template: studio-admin
     profiles: [saas]
     databases: [postgres]
-    status: unverified
-    evidence: The same code path uses the PostgreSQL driver; no server was reachable.
+    status: verified
+    evidence: CI run 47594406748 migrated, built and tested on PostgreSQL 16; local full install plus verify on PostgreSQL 18.7; TestPostgresRowLevelSecurityIsolatesTenantTables fails with RLS disabled and passes with it.
   - backend: laravel-go
     template: studio-admin
     profiles: [enterprise]
