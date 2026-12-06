@@ -130,3 +130,16 @@ Result: checksum mismatch and dry-run tests pass; no public release was publishe
 ## Acceptance statement
 
 The blocking install path, secret separation, Python removal, selective environment manager, Go/Rust 0.2 compilation, shared frontend and Go API/auth flows are implemented and evidenced. PostgreSQL/RLS, MySQL, Windows/macOS and visual homologation are **not** complete; they are reported as pending, not as supported.
+
+## Update 2026-12-06 (UTC) — evidence executed after this report
+
+- CI `47594406748`: all 14 jobs green, including `postgres` go/rust admin+saas,
+  portable ubuntu/macos/windows, and generated SQLite apps. PostgreSQL
+  migrations and generated tests now ran on a real server.
+- Local PostgreSQL 18.7: Go Studio Admin completed `lps new`; `go test ./...`
+  created and used `app_test_1` (28 tables).
+- Playwright without Python: Go Studio Admin 7/7 passed; Rust Studio Admin
+  9 passed, 3 skipped; desktop/tablet/mobile light and dark screenshots
+  captured.
+- Still open: RLS policies/context (AC10), MySQL, release installs, and
+  additional Spatie homologation.

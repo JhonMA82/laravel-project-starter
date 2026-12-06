@@ -33,3 +33,21 @@ Why missed — generated apps require setup, but direct `npm run dev` bypassed t
 
 - 2026-12-04: `starter:make-module` and `starter:make-dashboard` close the Go generator gap; both generate route, handler, page, permission, navigation and a feature test.
 - 2026-12-04: A dashboard counts real rows, never fixtures. On `saas`/`enterprise` profiles each table must declare its scope (`table:column`) or acknowledge a global count (`table:global`); the command refuses otherwise, so a card cannot silently aggregate another tenant's volume.
+
+## Open decision — PostgreSQL RLS (2026-12-06)
+
+- Context: AC10 requires RLS on PostgreSQL. The current generated apps enforce
+  tenancy in application code (`organization_id` / `scope_id` predicates).
+- Options:
+  1. Go only: wrap tenant requests in `db.Transaction`, run
+     `SET LOCAL app.scope_id`, add policies with `FORCE ROW LEVEL SECURITY`;
+     verify with a non-owner role. Rust keeps application-level isolation and is
+     documented as such.
+  2. Both backends: add a request-scoped transaction seam to the Rust handlers
+     so `SET LOCAL` and the policies apply there too. Larger change; every
+     tenant query path must join the request transaction.
+  3. Defer RLS out of v1, keep application-level isolation and report AC10 as
+     unverified.
+- Recommendation: option 1 for v1 (smallest correct enforcement with an
+  executed negative test); option 2 as the next architecture slice. Not
+  implemented yet; do not claim AC10.

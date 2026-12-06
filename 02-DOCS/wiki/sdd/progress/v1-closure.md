@@ -1,9 +1,10 @@
 # Progress — v1 closure
 
 - Spec: `02-DOCS/wiki/sdd/specs/v1-closure.md`
-- Status: in progress; P0 secrets, Python removal, environment manager, unified
-  install and Go foundation closed with executed evidence. PostgreSQL/RLS,
-  MySQL, Windows/macOS and visual E2E remain open or blocked by the environment.
+- Status: in progress. Secrets, Python removal, environment manager, unified
+  install, Go foundation, PostgreSQL migrations and the full SQLite/PostgreSQL
+  CI matrix are closed with executed evidence. RLS, MySQL/MySQL services and
+  release installs on Windows/macOS remain open or partial.
 
 ## Ledger
 
@@ -14,17 +15,40 @@
 | C3 Rust generators | done | `cargo clippy --locked --all-targets -- -D warnings`; generated resource migration/tests passed in a copied app |
 | C4 Environment Manager | partial | `go test ./internal/envmgr` (fake HTTP/runner, checksum, traversal, selective plan); real install not executed because both toolchains exist |
 | C5 Unified install | done (Go) | `lps new` completed dependencies→verify for Go clean; `.lps/install.json`; `lps setup --json` one envelope and skipped stages |
-| C6 Services | partial | `go test ./internal/services`; SQLite real, PostgreSQL/MySQL container path fake-tested; no Docker daemon locally |
+| C6 Services | partial | `go test ./internal/services`; SQLite real, PostgreSQL/MySQL container path fake-tested; CI PostgreSQL runs against a service container via `LPS_DATABASE_URL`, not the Docker provisioner |
 | C7 Rust 0.2 | done | `cargo check/clippy/test --locked` in Studio; `cargo check --locked` generated Clean/Studio SQLite |
 | C8 Go foundation | done | generated Go Studio `go test ./...`: auth flows, token API, RBAC, tenancy |
 | C9 Shared frontend | done | `npm ci`, `npm run types:check`, `npm run build` in generated Studio; composition test |
 | C10 Self-update | done (fake release) | `go test ./internal/selfupdate`; checksum, dry-run and atomic replace |
-| C11 PostgreSQL/RLS | blocked | no local server or Docker daemon; CI job added, not executed; RLS not implemented |
-| C12 Windows/macOS/MySQL | not run | no runners or services in this environment |
+| C11 PostgreSQL/RLS | partial | CI run `47594406748`: postgres go/rust admin+saas green; local PostgreSQL 18.7 completed `lps new` for Go admin and `go test ./...` used `app_test_1` (28 tables). RLS policies/context are **not implemented**; AC10 remains open |
+| C12 Windows/macOS/MySQL | partial | CI run `47594406748`: portable ubuntu/macos/windows green (catalog commands only); MySQL and release installs were not run |
+
+## Executed evidence (2026-12-06 UTC)
+
+- CI `47594406748` — all 14 jobs green: creator, portable
+  ubuntu/macos/windows, postgres go/rust admin+saas, generated go/rust
+  Studio Admin and Rust clean. Rust Studio now passes `cargo fmt --check`;
+  `lps verify` prints the failing command output.
+- Local PostgreSQL 18.7 (mise, port 55432): `lps new` Go Studio Admin on
+  PostgreSQL completed dependencies→verify; `app_test_1` held 28 tables, so
+  `go test ./...` ran on PostgreSQL, not SQLite.
+- Local Rust Studio Admin: `lps new` plus `lps verify` green with
+  `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
+  `cargo test --locked`, `npm run types:check` and `npm run build`.
+- Playwright without Python: Go Studio Admin **7/7 passed**; Rust Studio Admin
+  **9 passed, 3 skipped** (`otp`, `realtime`, `social-ui` are feature-gated).
+  Desktop/tablet/mobile visual tests captured light and dark screenshots in each
+  app's `test-results/`.
 
 ## Next
 
-1. Run the CI PostgreSQL matrix and implement connection-scoped RLS context.
-2. Run Windows/macOS release installs and MySQL homologue.
-3. Re-run Playwright E2E for both backends without Python and capture visuals.
-4. Homologate additional Spatie packages with real integration tests.
+1. Decide and implement PostgreSQL RLS (AC10): per-request transaction with
+   `SET LOCAL app.scope_id` plus policies on tenant tables. Go has a workable
+   `db.Transaction` seam; Rust requires a request-scoped transaction seam the
+   framework does not expose, so scope the decision before coding.
+2. Make the Go E2E runner honor `STARTER_E2E_DATABASE_URL`; today it forces
+   `sqlite://`, which fails for an app generated without the SQLite driver.
+3. Homologate MySQL and the real Docker service provisioner.
+4. Run release installs on Windows/macOS (the portable CI job only exercises
+   CLI commands).
+5. Homologate additional Spatie packages with real integration tests.
