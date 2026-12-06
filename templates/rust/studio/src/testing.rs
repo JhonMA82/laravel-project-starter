@@ -35,6 +35,8 @@ pub fn configure() -> ApplicationBuilder {
             ("BROADCAST_CONNECTION", "discard"),
             ("CACHE_STORE", "memory"),
             ("FEATURE_STORE", "memory"),
+            ("HEALTH_SECRET_TOKEN", "test-health-token"),
+            ("HEALTH_ALWAYS_SEND_FRESH_RESULTS", "true"),
             ("INERTIA_SSR", "false"),
             ("MAIL_MAILER", "log"),
             ("OTEL_SDK_DISABLED", "true"),

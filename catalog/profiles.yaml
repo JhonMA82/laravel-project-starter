@@ -9,14 +9,14 @@ profiles:
     name: Admin
     description: Account, users, RBAC, audit, documents, notifications, preferences and API tokens.
     tenancy: false
-    capabilities: [identity, users, rbac, audit, documents, notifications, preferences, api]
+    capabilities: [identity, users, rbac, audit, documents, notifications, preferences, api, health]
   - id: saas
     name: SaaS
     description: Admin plus organizations, memberships, invitations and shared-database tenancy.
     tenancy: true
-    capabilities: [identity, users, rbac, audit, documents, notifications, preferences, api, organizations, tenancy]
+    capabilities: [identity, users, rbac, audit, documents, notifications, preferences, api, health, organizations, tenancy]
   - id: enterprise
     name: Enterprise
     description: SaaS plus approvals, exports, signed webhooks and operational checks.
     tenancy: true
-    capabilities: [identity, users, rbac, audit, documents, notifications, preferences, api, organizations, tenancy, approvals, exports, webhooks, operations]
+    capabilities: [identity, users, rbac, audit, documents, notifications, preferences, api, health, organizations, tenancy, approvals, exports, webhooks, operations]

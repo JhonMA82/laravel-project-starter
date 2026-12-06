@@ -15,7 +15,7 @@ capabilities:
     description: Roles, granular permissions and server-side authorization.
     backends: [laravel-go, laravel-rust]
     status: verified
-    note: Go uses Spatie Permission Go v0.1.3; Rust uses its verified custom RBAC.
+    note: Go and Rust use Spatie Permission v0.1.3; Rust enables teams.
   - id: audit
     name: Audit log
     description: Actor, action, resource, organization and before/after changes.
@@ -70,6 +70,12 @@ capabilities:
     backends: [laravel-go, laravel-rust]
     status: verified
     note: Both backends implement signed inbound and outgoing webhooks; Go retries with queue backoff.
+  - id: health
+    name: Health checks
+    description: Database, cache and disk probes behind a token-protected health endpoint.
+    backends: [laravel-go, laravel-rust]
+    status: verified
+    note: Spatie Health Go v0.1.2 and Rust v0.1.5; token in HEALTH_SECRET_TOKEN.
   - id: operations
     name: Operations
     description: Health, readiness, structured logs and operational diagnostics.

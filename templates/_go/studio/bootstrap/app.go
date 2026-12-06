@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 
+	"github.com/spatie/laravel-health-go"
 	"github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -10,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
+	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"app/commands"
@@ -32,6 +34,9 @@ func Options() laravel.Options {
 			API:      routes.API,
 			Channels: routes.Channels,
 			Health:   "/up",
+			Bare: func(route *routing.Router, _ *config.Config) {
+				route.Get("/health", health.Simple)
+			},
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(auth.Session[models.User]{})
@@ -45,11 +50,20 @@ func Options() laravel.Options {
 		},
 		Views: resources.Views,
 
-		Packages: []laravel.Package{permission.New(func(c *permission.Config) {
-			c.Migrate = func(ctx context.Context) error {
-				return migrations.CreatePermissionTables(ctx, c.Tables, c.Columns)
-			}
-		})},
+		Packages: []laravel.Package{
+			permission.New(func(c *permission.Config) {
+				c.Migrate = func(ctx context.Context) error {
+					return migrations.CreatePermissionTables(ctx, c.Tables, c.Columns)
+				}
+			}),
+			health.New(func(c *health.Config) {
+				c.Checks = []health.Registration{
+					health.Register("Database", health.DatabaseCheck{}),
+					health.Register("Cache", health.CacheCheck{}),
+					health.Register("Disk", health.UsedDiskSpaceCheck{WarnAbove: 80, FailAbove: 95}),
+				}
+			}),
+		},
 
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,

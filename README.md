@@ -103,6 +103,7 @@ The matrix is enforced by `catalog/compatibility.yaml` and mirrors it. A combina
 - Per-user locale, theme and timezone.
 - API credentials with hashed storage, revocation, a bearer-authenticated `/api/v1` (identity and documents), rate limits and an OpenAPI contract in `docs/api/openapi.yaml`.
 - Light/dark themes, command palette, responsive navigation, empty/loading/error states.
+- Health checks (database, cache, disk) at `/health` and authorized `/health/results`, protected by a per-project `HEALTH_SECRET_TOKEN`.
 
 The Rust Studio Admin additionally ships outgoing webhook retries and its native resource generator. The Go template ships approvals, exports and signed inbound webhooks for the Enterprise profile.
 

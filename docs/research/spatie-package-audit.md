@@ -6,11 +6,11 @@ Corte: 2026-12-04. Fuentes: GitHub API de `spatie/*`, `README.md`, `go.mod` y `C
 
 | Paquete | Go | Rust | Compatibilidad declarada | Adoptado |
 | --- | --- | --- | --- | --- |
-| Permission | `v0.1.3` | `v0.1.3` | Go exige `go.laravel.com v0.2.0`; Rust `>=0.1.0,<1.0` | **Go adoptado**; Rust no |
+| Permission | `v0.1.3` | `v0.1.3` | Go exige `go.laravel.com v0.2.0`; Rust `>=0.1.0,<1.0` | **Go y Rust adoptados** |
 | Activitylog | `v0.1.2` | `v0.2.2` | Go exige `go.laravel.com v0.1.0`; Rust `>=0.1.0,<1.0` | No |
 | Media Library | `v0.1.1` | `v0.1.6` | Go exige `go.laravel.com v0.1.0`; Rust `>=0.1.0,<1.0` | No |
 | Query Builder | `v0.1.0` | `v0.1.1` | Go exige `go.laravel.com v0.1.0`; Rust `>=0.1.0,<1.0` | No |
-| Health | `v0.1.2` | `v0.1.4` | Go exige `go.laravel.com v0.2.0`; Rust `>=0.1.0,<1.0` | No |
+| Health | `v0.1.2` | `v0.1.5` | Go exige `go.laravel.com v0.2.0`; Rust `>=0.1.0,<1.0` | **Go y Rust adoptados** |
 | Backup | `v0.1.2` | `v0.1.3` | Sin lock común verificado | No |
 | PDF | `v0.1.2` | `v0.1.3` | Sin lock común verificado | No |
 | Suspicious Login | `v0.1.1` | `v0.1.2` | Sin lock común verificado | No |
@@ -43,3 +43,49 @@ curl -sL https://raw.githubusercontent.com/spatie/laravel-permission-rust/main/C
 ```
 
 Los enlaces y versiones se actualizan en `catalog/capabilities.yaml` y en la matriz de compatibilidad cuando se adopte un paquete.
+
+## Corte 2026-12-06
+
+Se adoptó **Health** en ambos backends con checks reales:
+
+- Go `github.com/spatie/laravel-health-go v0.1.2`: `Database`, `Cache` y
+  `UsedDiskSpace` (warn 80, fail 95) registrados en `bootstrap/app.go`. La ruta
+  `GET /health` (bare) devuelve `{"healthy":true}` o 503 y exige
+  `X-Secret-Token`; el token es aleatorio por proyecto en `.env`
+  (`HEALTH_SECRET_TOKEN`). El comando `health:check` queda registrado.
+- Rust `spatie-laravel-health v0.1.5`: `Database` (LaravelDatabase) y
+  `UsedDiskSpace`, store en memoria, `.without_migrations()`; rutas
+  `GET /health` y `GET /health/results`, ambas con el mismo token.
+- Pruebas: `TestHealthEndpointRequiresTheTokenAndRunsChecks` (Go) exige 403 sin
+  token, 200 con token y 503 al sustituir `Database` por un check fallido.
+  `the_health_endpoint_requires_its_token` (Rust) exige 403/200 en SQLite.
+- El token se genera en `compose` solo para Studio Admin y aparece como
+  `APP_HEALTH_TOKEN` en `.env.example`.
+
+### Matriz de decisión
+
+| Paquete | Go | Rust | Decisión |
+| --- | --- | --- | --- |
+| Permission | 0.1.3 | 0.1.3 | Adoptado y probado (sin cambios) |
+| Health | 0.1.2 | 0.1.5 | **Adoptado y probado** |
+| Activitylog | 0.1.2 compila con go.laravel.com 0.2.0 (`go build`, exit 0) | 0.2.3 declara `laravel >=0.1.0,<1.0` | No seleccionado: el audit nativo ya cubre tenant, redacción, correlación y RLS; sustituirlo duplicaría contratos |
+| Media Library | 0.1.1 compila con 0.2.0 (tras resolver sus sums) | 0.1.6 declara rango compatible | No seleccionado: `documents` nativo conserva discos privados, autorización, cuotas y aislamiento; las conversiones de imagen no son un requisito |
+| Query Builder | 0.1.0 compila con 0.2.0 | 0.1.1 declara rango compatible | No seleccionado: el query builder del framework y `#[laravel::query]`/parámetros tipados ya cubren filtros, orden y paginación |
+| Webhooks, Backup, PDF, Schedule Monitor, Response Cache, CSP, Honeypot, Suspicious Login | ports publicados | ports publicados | Pendientes de una necesidad de producto y de una prueba de integración; el starter ya cubre webhooks firmados y CSV |
+
+Criterio para reconsiderar Activitylog, Media Library o Query Builder: que una
+aplicación real requiera una capacidad que el sistema nativo no pueda cubrir sin
+duplicar contratos, y que una prueba de integración en ambos motores la valide.
+
+### Evidencia reproducible
+
+```sh
+# Go: los tres ports compilan contra el framework fijado
+cd /tmp/app && go build github.com/spatie/laravel-activitylog-go
+go build github.com/spatie/laravel-query-builder-go
+go build github.com/spatie/laravel-medialibrary-go
+
+# Health
+go test ./tests/feature -run TestHealthEndpointRequiresTheTokenAndRunsChecks -v
+cargo test --locked --test health
+```

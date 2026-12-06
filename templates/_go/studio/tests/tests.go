@@ -25,6 +25,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"SESSION_DRIVER":       "memory",
 			"SMS_SENDER":           "log",
 			"WORKFLOW_STORE":       "memory",
+			"HEALTH_SECRET_TOKEN":  "test-health-token",
 		}),
 		laraveltest.RefreshDatabase,
 	}, with...)

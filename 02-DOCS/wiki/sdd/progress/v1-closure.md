@@ -26,6 +26,7 @@
 | C14 PostgreSQL remaining combos | done | PostgreSQL 17.12 local: `lps new` + `lps verify` for Go Clean (9 tables), Rust Clean (9), Go Enterprise (27) and Rust Enterprise (34); tests ran in `lps_pg_*` test slots; HTTP 200 on `/up`, `/login`, `/api/version` for both enterprise apps. All 24 backend/profile/database combinations are verified |
 | C15 Tenancy activation preflight | done | `lps capabilities add tenancy` counts rows with `organization_id` (Go) or `scope_id` (Rust) at 0 across SQLite, PostgreSQL and MySQL; it refuses with the table counts and only plans after assignment. Evidence: SQLite 2 rows, PostgreSQL 17.12 3 rows, MySQL 8.0.33 4 rows refused; re-run passed after the update; `go test ./internal/upgrade ./internal/cli` |
 | C17 Journal and dev runner | done | Stage fingerprints hash manifest, lockfiles, migrations, source trees and the logical database; upstream invalidation and output checks. Journal is atomic with surfaced errors and a per-project lock. `lps dev` fails on timeout, stops the process group and bounds cleanup. Tests cover invalidation, missing output, save failure, concurrent/stale lock, command timeout and a real dev timeout with PID cleanup |
+| C18 Spatie Health | done | Health Go 0.1.2 and Rust 0.1.5 adopted in Studio with Database/Cache/Disk checks, per-project `HEALTH_SECRET_TOKEN`, and token-protected `/health` (`/health/results` on Rust). Go test covers 403/200/503; Rust test covers 403/200. Permission remains adopted; Activitylog/Media/Query Builder compile on Go but stay unselected to avoid duplicating native tenancy/audit/documents/query contracts |
 | C16 Signed self-update | done (local signed bundle); no public release | Ed25519 signature over `checksums.txt` with embedded trust anchors, pinned release URLs, semver downgrade guard and no unsigned fallback. Tests cover valid, tampered, wrong signer, missing signature, empty anchor, bad hash, downgrade, dry-run and write failure; a local signed bundle updated a test binary and negative bundles were refused. GoReleaser signs via `lps-sign`; the release workflow verifies and attests provenance |
 
 ## Executed evidence (2026-12-06 UTC)
@@ -133,6 +134,13 @@
   missing `public/build` output, a journal save failure, a concurrent lock and
   stale-lock recovery, a command timeout, and a real `lps dev` timeout that
   killed the child PID (2s readiness window) and returned a non-zero error.
+- Spatie Health (2026-12-06): a generated Go Studio app ran `go test` green
+  including `TestHealthEndpointRequiresTheTokenAndRunsChecks` (403 without the
+  token, 200 with it, 503 after faking the Database check); the Rust template
+  test `the_health_endpoint_requires_its_token` passed on SQLite. `go build`
+  compiled the Activitylog, Query Builder and Media Library Go ports against
+  go.laravel.com 0.2.0; those ports stay unselected because the native audit,
+  documents and query layers already carry the tenant and contract behavior.
 
 ## Next
 

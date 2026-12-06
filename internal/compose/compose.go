@@ -364,6 +364,9 @@ func buildEnv(res catalog.Resolution, req catalog.Request) (map[string]string, [
 		env["FILESYSTEM_DISK"] = req.Storage
 	}
 	secrets := []SecretRef{{Key: "APP_KEY", Kind: "generated"}}
+	if res.Template.ID == "studio-admin" {
+		secrets = append(secrets, SecretRef{Key: "HEALTH_SECRET_TOKEN", Kind: "generated"})
+	}
 	if req.Database != "sqlite" {
 		secrets = append(secrets, SecretRef{Key: "DATABASE_URL", Kind: "generated"})
 	}
@@ -431,6 +434,12 @@ func materializeSecrets(plan *Plan) (map[string]string, error) {
 				return nil, err
 			}
 			values["DATABASE_URL"] = databaseURL(req.Database, creds)
+		case "HEALTH_SECRET_TOKEN":
+			token, err := randomHex(32)
+			if err != nil {
+				return nil, err
+			}
+			values["HEALTH_SECRET_TOKEN"] = token
 		default:
 			return nil, fmt.Errorf("compose: unknown secret %q", secret.Key)
 		}
@@ -456,6 +465,8 @@ func ExampleEnv(plan *Plan) map[string]string {
 		switch secret.Key {
 		case "APP_KEY":
 			values["APP_KEY"] = ""
+		case "HEALTH_SECRET_TOKEN":
+			values["HEALTH_SECRET_TOKEN"] = "APP_HEALTH_TOKEN"
 		case "DATABASE_URL":
 			switch plan.Resolution.Request.Database {
 			case "postgres":
