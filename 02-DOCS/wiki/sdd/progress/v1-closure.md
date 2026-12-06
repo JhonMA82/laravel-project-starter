@@ -20,7 +20,7 @@
 | C8 Go foundation | done | generated Go Studio `go test ./...`: auth flows, token API, RBAC, tenancy |
 | C9 Shared frontend | done | `npm ci`, `npm run types:check`, `npm run build` in generated Studio; composition test |
 | C10 Self-update | done (fake release) | `go test ./internal/selfupdate`; checksum, dry-run and atomic replace |
-| C11 PostgreSQL/RLS | done (Go RLS; Rust app-level) | CI run `47597016872`: postgres go/rust admin+saas green; local PostgreSQL 18.7 completed `lps new` for Go admin. Migration `0006` applies `FORCE ROW LEVEL SECURITY` to documents, notifications and audit reads (inserts stay open); forward-only `0007` extends the same policy to approvals, exports and the webhook inbox/endpoints/deliveries, so existing apps receive it on update. `starter_api_tokens` stays application-scoped because auth resolves it before the tenant. `tenant.WithDBTenant` covers web requests, bearer API calls, the export job and the webhook delivery job. `TestPostgresRowLevelSecurityIsolatesTenantTables` proves counts and cross-tenant writes with a non-owner role; it fails with RLS disabled. Rust keeps application-level scope by decision |
+| C11 PostgreSQL/RLS | done (Go and Rust RLS) | CI run `47597016872`: postgres go/rust admin+saas green; local PostgreSQL completed `lps new` for Go admin. Go migration `0006` applies `FORCE ROW LEVEL SECURITY` to documents, notifications and audit reads; forward-only `0007` extends it to approvals, exports and the webhook inbox/endpoints/deliveries. Rust migration `0008` protects every table with a `scope_id` column, the `tenant_scope` middleware opens a request transaction with `app.scope_id`, and bearer/webhook paths set the same scope. Generated resource migrations call `protect_postgres`. `starter_api_tokens` stays application-scoped in both because auth resolves it before the tenant. Tests prove counts and cross-tenant writes with a non-owner role; the Go test fails with RLS disabled |
 | C12 Windows/macOS platforms | partial | CI runs `47597016872` (portable) and `47601555796` (MySQL matrix green for Go clean, Go Studio admin/saas/enterprise and Rust clean). Release installs on Windows/macOS were not run |
 | C13 Rust Studio MySQL | done | MySQL 8.0.33 local: `lps new` + `lps verify` for admin (30 tables), saas (34) and enterprise (34); suites ran in `app_rust_studio*_test_1` slots (31-35 tables); HTTP `/up`, `/login`, `/api/version` returned 200; `cargo clippy --all-targets -D warnings` green |
 | C14 PostgreSQL remaining combos | done | PostgreSQL 17.12 local: `lps new` + `lps verify` for Go Clean (9 tables), Rust Clean (9), Go Enterprise (27) and Rust Enterprise (34); tests ran in `lps_pg_*` test slots; HTTP 200 on `/up`, `/login`, `/api/version` for both enterprise apps. All 24 backend/profile/database combinations are verified |
@@ -98,6 +98,18 @@
   the suite refreshed `lps_pg_go_rls_test_1`. The same template also generated
   and verified a Go Enterprise SQLite app. `starter_api_tokens` remains outside
   RLS by design; see the tenancy docs.
+- Rust RLS (PostgreSQL 17.12, 2026-12-06): migration `0008` marked
+  `starter_documents`, `starter_notifications`, `starter_approvals`,
+  `starter_exports`, `starter_webhook_inbox`, `audit_events` and the generated
+  `admin_invoices` table with `relrowsecurity`/`relforcerowsecurity`; the
+  session check returned the scope inside the transaction and an empty value
+  after `COMMIT`. The template RLS test passes with a non-owner role (reads and
+  cross-tenant writes); a generated Rust Enterprise app passed `lps verify`
+  (fmt, clippy, test, types, build) on PostgreSQL; the generated resource
+  migration called `protect_postgres` and its two tests passed. SQLite and MySQL
+  full suites passed, and clippy `-D warnings` stayed green. `customers` was
+  removed from the RLS test because the Enterprise composition omits that
+  optional table.
 
 ## Next
 

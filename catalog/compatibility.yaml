@@ -47,13 +47,13 @@ combinations:
     profiles: [admin, saas]
     databases: [postgres]
     status: verified
-    evidence: CI run 47597016872 generated, migrated, built and tested both profiles on PostgreSQL 16. Tenancy remains application-level; Rust RLS is not implemented.
+    evidence: CI run 47597016872 generated, migrated, built and tested both profiles on PostgreSQL 16. Local PostgreSQL 17.12 (2026-12-06) ran migration 0008, the tenant_scope middleware and the RLS negative test pass; API tokens stay application-scoped.
   - backend: laravel-rust
     template: studio-admin
     profiles: [enterprise]
     databases: [postgres]
     status: verified
-    evidence: Local PostgreSQL 17.12 on 2026-12-06, lps new + lps verify; cargo test ran in lps_pg_rust_enterprise_test_1 and _2 (34 tables); HTTP /up, /login and /api/version returned 200. Tenancy remains application-level; Rust RLS is not implemented.
+    evidence: Local PostgreSQL 17.12 on 2026-12-06, lps new + lps verify; cargo test ran in lps_pg_rust_enterprise_test_1 and _2 (34 tables); HTTP /up, /login and /api/version returned 200. Migration 0008, tenant_scope and the API/webhook scope pass the RLS negative test; API tokens stay application-scoped.
   - backend: laravel-go
     template: studio-admin
     profiles: [admin]

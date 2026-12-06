@@ -16,7 +16,7 @@ description: Implement and verify organization isolation across queries, actions
 
 ## Checklist for a new tenant-owned feature
 
-1. Add `organization_id` with a foreign key and an index.
+1. Add `scope_id` with an index (and a composite key for relations).
 2. Scope reads, writes, deletes, relations, aggregates and exports.
 3. Scope file paths (`organizations/<id>/...`) and private downloads.
 4. Scope cache keys and notification channels.
@@ -33,6 +33,18 @@ description: Implement and verify organization isolation across queries, actions
 - File download from another tenant.
 - Quota race with two concurrent creations.
 - Export/job for a tenant the worker no longer has access to.
+
+## PostgreSQL row-level security
+
+- Migration `0008_01_01_000000_add_postgres_row_level_security` protects every table with a
+  `scope_id` column with `FORCE ROW LEVEL SECURITY`. `audit_events` scopes reads and keeps inserts
+  open; `starter_api_tokens` stays outside because auth resolves the token before the tenant.
+- `tenant_scope` wraps each authenticated web request in a transaction and sets `app.scope_id`
+  with `set_config(..., true)`. Bearer API calls and the inbound webhook transaction call
+  `tenancy::set_database_scope` themselves.
+- Generated resource migrations call `tenancy::protect_postgres(tx, "table")`.
+- RLS is a second defense: keep `scope.query` on every tenant-owned table and keep the negative
+  tests. `tests/rls.rs` proves cross-tenant reads and writes with a non-owner role.
 
 ## Rules
 

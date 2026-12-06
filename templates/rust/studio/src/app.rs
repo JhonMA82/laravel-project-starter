@@ -2,7 +2,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 use spatie_permission::{PermissionConfig, TeamRole, service_provider};
 
-use crate::http::middleware::{HandleInertiaRequests, request_context};
+use crate::http::middleware::{HandleInertiaRequests, request_context, tenant_scope};
 use crate::models::User;
 use crate::{routes, starter::account};
 
@@ -41,7 +41,8 @@ pub fn configure() -> ApplicationBuilder {
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))
                     .append(request_context)
-                    .append(account::require_active);
+                    .append(account::require_active)
+                    .append(tenant_scope);
             });
         });
     #[cfg(debug_assertions)]

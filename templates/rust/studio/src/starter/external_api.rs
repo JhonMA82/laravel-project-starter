@@ -204,8 +204,12 @@ async fn documents_payload(request: &Request, query: PageQuery) -> laravel::Resu
         .or_abort(401)?;
     let user = User::find(owner_id).await?.or_abort(401)?;
     let scope = tenancy::authorize_stored(&user, scope_id).await?;
-    access::require(&user, scope, "documents.read").await?;
-    let list = documents::list(scope, query.page.unwrap_or(1)).await?;
+    let list = db::transaction(async |tx| {
+        tenancy::set_database_scope(tx, scope.key()).await?;
+        access::require(&user, scope, "documents.read").await?;
+        documents::list(scope, query.page.unwrap_or(1)).await
+    })
+    .await?;
     Ok((
         StatusCode::OK,
         json!({
@@ -291,6 +295,7 @@ async fn receive_event(request: &Request, id: &str) -> laravel::Result<(StatusCo
     access::require(&user, scope, "enterprise.read").await?;
     let body_sha256 = digest(content);
     let inserted = db::transaction(async |tx| {
+        tenancy::set_database_scope(tx, scope.key()).await?;
         let inserted = db::table(INBOX)
             .insert_or_ignore(values! {
                 "scope_id": scope_id, "token_id": id, "event_id": &event.event_id,

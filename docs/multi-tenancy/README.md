@@ -36,4 +36,4 @@ los predicados de aplicación.
 
 `tenancy::authorize` verifica membresía y organización activa. `Scope::query` aplica el predicado de alcance. `authorize_stored` vuelve a validar la membresía de jobs y credenciales externas. Usa claves foráneas compuestas de alcance para relaciones entre recursos. Archivos, notificaciones y exportaciones conservan ese mismo límite.
 
-Rust mantiene el aislamiento en el código de aplicación y sus claves compuestas; RLS en PostgreSQL no está implementado en este backend.
+Rust mantiene el aislamiento en el código de aplicación y sus claves compuestas, y añade RLS en PostgreSQL: la migración `0008` protege toda tabla con `scope_id`, el middleware `tenant_scope` abre una transacción por petición y fija `app.scope_id`, y las rutas bearer y el webhook entrante fijan el mismo ajuste en su transacción. `starter_api_tokens` queda fuera porque la autenticación resuelve el token antes del tenant. `tests/rls.rs` prueba lecturas y escrituras cruzadas con un rol no propietario.

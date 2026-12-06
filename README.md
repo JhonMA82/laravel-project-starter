@@ -180,7 +180,7 @@ The generated-app checks run in a directory outside this repository. See `docs/v
 These are verified gaps, not promises:
 
 - **Outgoing webhook retries** are implemented through the queue; the Go test suite covers signing and tenant scoping, while a long-running retry schedule is a production-queue behavior.
-- **MySQL and PostgreSQL** are verified across all 24 backend/profile/database combinations (PostgreSQL 17.12 and MySQL 8.0.33 locally, plus CI). PostgreSQL RLS protects Go documents, notifications, approvals, exports and the webhook tables; API tokens stay application-scoped because auth resolves them before the organization is known. Rust tenancy still relies on application-level filters.
+- **MySQL and PostgreSQL** are verified across all 24 backend/profile/database combinations (PostgreSQL 17.12 and MySQL 8.0.33 locally, plus CI). PostgreSQL RLS protects both backends: Go covers documents, notifications, approvals, exports and the webhook tables; Rust covers every `scope_id` table through migration `0008`, the request middleware and the API/webhook transaction seam. API tokens stay application-scoped in both because auth resolves them before the organization is known.
 - **macOS and Windows** binaries are not claimed as verified by this environment. The CI matrix is the place to prove them.
 - **Rust** uses the official 0.2.0 framework and skeleton; the upgrade was recompiled, linted and tested for both templates.
 - **Spatie Permission Go and Rust** are adopted for RBAC. Rust uses the package schema (`roles`, `permissions`, teams), its migration, registrar and tests; the old custom `access_*` tables were removed. Activitylog/Media Library and the rest remain audited but not adopted. See `docs/research/spatie-package-audit.md`.

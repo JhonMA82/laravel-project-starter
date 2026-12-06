@@ -393,7 +393,9 @@ fn migration(resource: &Resource) -> String {
             writeln!(out, "            table.foreign([\"scope_id\", {}])\n                .references({}, [\"scope_id\", \"id\"])\n                .name({})\n                .restrict_on_delete();", rust_string(&field.name), rust_string(&field.table), rust_string(&sql_index(&resource.table(), &field.name, "f"))).unwrap();
         }
     }
-    out.push_str("        })\n        .await\n}\n");
+    out.push_str("        })\n        .await?;\n    crate::starter::tenancy::protect_postgres(tx, ");
+    out.push_str(&rust_string(&resource.table()));
+    out.push_str(").await\n}\n");
     out
 }
 
