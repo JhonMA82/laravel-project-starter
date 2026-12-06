@@ -25,6 +25,7 @@
 | C13 Rust Studio MySQL | done | MySQL 8.0.33 local: `lps new` + `lps verify` for admin (30 tables), saas (34) and enterprise (34); suites ran in `app_rust_studio*_test_1` slots (31-35 tables); HTTP `/up`, `/login`, `/api/version` returned 200; `cargo clippy --all-targets -D warnings` green |
 | C14 PostgreSQL remaining combos | done | PostgreSQL 17.12 local: `lps new` + `lps verify` for Go Clean (9 tables), Rust Clean (9), Go Enterprise (27) and Rust Enterprise (34); tests ran in `lps_pg_*` test slots; HTTP 200 on `/up`, `/login`, `/api/version` for both enterprise apps. All 24 backend/profile/database combinations are verified |
 | C15 Tenancy activation preflight | done | `lps capabilities add tenancy` counts rows with `organization_id` (Go) or `scope_id` (Rust) at 0 across SQLite, PostgreSQL and MySQL; it refuses with the table counts and only plans after assignment. Evidence: SQLite 2 rows, PostgreSQL 17.12 3 rows, MySQL 8.0.33 4 rows refused; re-run passed after the update; `go test ./internal/upgrade ./internal/cli` |
+| C16 Signed self-update | done (local signed bundle); no public release | Ed25519 signature over `checksums.txt` with embedded trust anchors, pinned release URLs, semver downgrade guard and no unsigned fallback. Tests cover valid, tampered, wrong signer, missing signature, empty anchor, bad hash, downgrade, dry-run and write failure; a local signed bundle updated a test binary and negative bundles were refused. GoReleaser signs via `lps-sign`; the release workflow verifies and attests provenance |
 
 ## Executed evidence (2026-12-06 UTC)
 
@@ -117,6 +118,14 @@
   updating the rows to organization 1, the same command produced the plan.
   `--dry-run` performed the same read-only check and wrote nothing.
   `go test ./internal/upgrade ./internal/cli` stayed green.
+- Signed self-update (2026-12-06): a test `lps` built with an embedded Ed25519
+  public key updated itself from a local signed bundle (`update --check` →
+  `update-available`; `--yes` replaced the executable). A signature over
+  different bytes was rejected and the executable stayed unchanged; an unsigned
+  release was reported as `unknown`; a build without a trust anchor refused the
+  update; `lps-sign` rejected a mismatched `--expect-public`. `go test
+  ./internal/selfupdate ./internal/releasesign ./internal/cli` is green. No
+  public release was published.
 
 ## Next
 

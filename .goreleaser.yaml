@@ -12,6 +12,7 @@ builds:
       - -X github.com/JhonMA82/laravel-project-starter/internal/version.Version={{.Version}}
       - -X github.com/JhonMA82/laravel-project-starter/internal/version.Commit={{.Commit}}
       - -X github.com/JhonMA82/laravel-project-starter/internal/version.Date={{.Date}}
+      - -X github.com/JhonMA82/laravel-project-starter/internal/version.ReleasePublicKeys={{ .Env.LPS_RELEASE_PUBLIC_KEY }}
 archives:
   - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     formats: [tar.gz]
@@ -26,3 +27,18 @@ changelog:
   sort: asc
   filters:
     exclude: ["^docs:", "^test:", "^chore:"]
+signs:
+  - id: checksums
+    cmd: go
+    args:
+      - run
+      - ./cmd/lps-sign
+      - sign
+      - --in
+      - "${artifact}"
+      - --out
+      - "${signature}"
+      - --expect-public
+      - "{{ .Env.LPS_RELEASE_PUBLIC_KEY }}"
+    artifacts: checksum
+    signature: "${artifact}.sig"

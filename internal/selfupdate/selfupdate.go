@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -19,8 +20,11 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/JhonMA82/laravel-project-starter/internal/releasesign"
 )
 
 // Asset is one release artifact.
@@ -42,12 +46,18 @@ type Info struct {
 	Status  string `json:"status"` // current, update-available, unknown
 	Asset   string `json:"asset,omitempty"`
 	Error   string `json:"error,omitempty"`
+
+	Tag          string `json:"-"`
+	AssetURL     string `json:"-"`
+	ChecksumsURL string `json:"-"`
+	SignatureURL string `json:"-"`
 }
 
 // Client fetches release metadata and assets.
 type Client struct {
-	HTTP    *http.Client
-	APIBase string
+	HTTP        *http.Client
+	APIBase     string
+	TrustedKeys []string
 }
 
 func (c Client) http() *http.Client {
@@ -90,7 +100,7 @@ func (c Client) Latest(ctx context.Context) (Release, error) {
 	return release, nil
 }
 
-// Check compares current with the latest release and selects an asset.
+// Check compares current with the latest release and selects a signed asset.
 func Check(ctx context.Context, client Client, current, goos, goarch string) (Info, error) {
 	info := Info{Current: current, Status: "unknown"}
 	release, err := client.Latest(ctx)
@@ -99,20 +109,41 @@ func Check(ctx context.Context, client Client, current, goos, goarch string) (In
 		return info, nil
 	}
 	info.Latest = strings.TrimPrefix(release.Tag, "v")
-	if sameSemver(current, info.Latest) {
+	order, ok := compareSemver(current, info.Latest)
+	if !ok {
+		info.Error = fmt.Sprintf("cannot compare versions %q and %q", current, info.Latest)
+		return info, nil
+	}
+	if order >= 0 {
 		info.Status = "current"
 		return info, nil
 	}
-	asset := AssetName(info.Latest, goos, goarch)
-	for _, candidate := range release.Assets {
-		if candidate.Name == asset {
-			info.Asset = candidate.Name
-			info.Status = "update-available"
-			return info, nil
+	name := AssetName(info.Latest, goos, goarch)
+	var archive, checksums, signature *Asset
+	for index := range release.Assets {
+		switch release.Assets[index].Name {
+		case name:
+			archive = &release.Assets[index]
+		case "checksums.txt":
+			checksums = &release.Assets[index]
+		case "checksums.txt.sig":
+			signature = &release.Assets[index]
 		}
 	}
-	info.Status = "unknown"
-	info.Error = "no release asset for " + asset
+	if archive == nil {
+		info.Error = "no release asset for " + name
+		return info, nil
+	}
+	if checksums == nil || signature == nil {
+		info.Error = "release has no signed checksums.txt; refusing it"
+		return info, nil
+	}
+	info.Asset = archive.Name
+	info.Tag = release.Tag
+	info.AssetURL = archive.URL
+	info.ChecksumsURL = checksums.URL
+	info.SignatureURL = signature.URL
+	info.Status = "update-available"
 	return info, nil
 }
 
@@ -125,36 +156,131 @@ func AssetName(version, goos, goarch string) string {
 	return fmt.Sprintf("lps_%s_%s_%s%s", strings.TrimPrefix(version, "v"), goos, goarch, extension)
 }
 
-func sameSemver(a, b string) bool {
-	return strings.TrimPrefix(a, "v") == strings.TrimPrefix(b, "v")
+func compareSemver(a, b string) (int, bool) {
+	parse := func(value string) ([]int, []string, bool) {
+		value = strings.TrimPrefix(value, "v")
+		if before, _, ok := strings.Cut(value, "+"); ok {
+			value = before
+		}
+		core := value
+		var pre []string
+		if before, after, ok := strings.Cut(value, "-"); ok {
+			core = before
+			pre = strings.Split(after, ".")
+			for _, identifier := range pre {
+				if identifier == "" {
+					return nil, nil, false
+				}
+			}
+		}
+		parts := strings.Split(core, ".")
+		if len(parts) != 3 {
+			return nil, nil, false
+		}
+		numbers := make([]int, 3)
+		for index, part := range parts {
+			if part == "" || (len(part) > 1 && part[0] == '0') {
+				return nil, nil, false
+			}
+			for _, character := range part {
+				if character < '0' || character > '9' {
+					return nil, nil, false
+				}
+			}
+			number, err := strconv.Atoi(part)
+			if err != nil {
+				return nil, nil, false
+			}
+			numbers[index] = number
+		}
+		return numbers, pre, true
+	}
+	left, leftPre, ok := parse(a)
+	if !ok {
+		return 0, false
+	}
+	right, rightPre, ok := parse(b)
+	if !ok {
+		return 0, false
+	}
+	for index := range left {
+		if left[index] != right[index] {
+			if left[index] < right[index] {
+				return -1, true
+			}
+			return 1, true
+		}
+	}
+	switch {
+	case len(leftPre) == 0 && len(rightPre) == 0:
+		return 0, true
+	case len(leftPre) == 0:
+		return 1, true
+	case len(rightPre) == 0:
+		return -1, true
+	}
+	for index := 0; index < len(leftPre) && index < len(rightPre); index++ {
+		leftID, rightID := leftPre[index], rightPre[index]
+		leftNumber, leftErr := strconv.Atoi(leftID)
+		rightNumber, rightErr := strconv.Atoi(rightID)
+		switch {
+		case leftErr == nil && rightErr == nil:
+			if leftNumber != rightNumber {
+				if leftNumber < rightNumber {
+					return -1, true
+				}
+				return 1, true
+			}
+		case leftErr == nil:
+			return -1, true
+		case rightErr == nil:
+			return 1, true
+		default:
+			if leftID != rightID {
+				if leftID < rightID {
+					return -1, true
+				}
+				return 1, true
+			}
+		}
+	}
+	if len(leftPre) != len(rightPre) {
+		if len(leftPre) < len(rightPre) {
+			return -1, true
+		}
+		return 1, true
+	}
+	return 0, true
 }
 
-// Apply downloads, verifies and installs the release over executable.
+// Apply downloads, verifies and installs the release over executable. The
+// checked release is pinned: Apply never re-fetches "latest".
 func Apply(ctx context.Context, client Client, info Info, executable string, dryRun bool) error {
 	if info.Status != "update-available" {
 		return fmt.Errorf("no update available (status %s)", info.Status)
 	}
-	release, err := client.Latest(ctx)
+	if order, ok := compareSemver(info.Current, info.Latest); !ok || order >= 0 {
+		return fmt.Errorf("refusing to replace %s with %s", info.Current, info.Latest)
+	}
+	if info.AssetURL == "" || info.ChecksumsURL == "" || info.SignatureURL == "" {
+		return errors.New("update check did not pin the release; rerun lps update")
+	}
+	keys, err := trustedKeys(client.TrustedKeys)
 	if err != nil {
 		return err
 	}
-	var archiveAsset, checksumAsset *Asset
-	for index := range release.Assets {
-		switch release.Assets[index].Name {
-		case info.Asset:
-			archiveAsset = &release.Assets[index]
-		case "checksums.txt":
-			checksumAsset = &release.Assets[index]
-		}
+	if len(keys) == 0 {
+		return errors.New("this lps build has no release trust anchor; refusing an unsigned update")
 	}
-	if archiveAsset == nil {
-		return fmt.Errorf("release %s has no asset %s", release.Tag, info.Asset)
-	}
-	if checksumAsset == nil {
-		return errors.New("release has no checksums.txt; refusing an unverified update")
-	}
-	checksums, err := client.download(ctx, checksumAsset.URL)
+	checksums, err := client.downloadLimit(ctx, info.ChecksumsURL, 1<<20)
 	if err != nil {
+		return err
+	}
+	signature, err := client.downloadLimit(ctx, info.SignatureURL, 8<<10)
+	if err != nil {
+		return err
+	}
+	if err := releasesign.Verify(keys, checksums, strings.TrimSpace(string(signature))); err != nil {
 		return err
 	}
 	expected := ""
@@ -167,7 +293,7 @@ func Apply(ctx context.Context, client Client, info Info, executable string, dry
 	if expected == "" {
 		return fmt.Errorf("checksums.txt has no entry for %s", info.Asset)
 	}
-	archive, err := client.download(ctx, archiveAsset.URL)
+	archive, err := client.downloadLimit(ctx, info.AssetURL, 256<<20)
 	if err != nil {
 		return err
 	}
@@ -197,7 +323,19 @@ func Apply(ctx context.Context, client Client, info Info, executable string, dry
 	return replaceExecutable(executable, binary)
 }
 
-func (c Client) download(ctx context.Context, url string) ([]byte, error) {
+func trustedKeys(encoded []string) ([]ed25519.PublicKey, error) {
+	keys := make([]ed25519.PublicKey, 0, len(encoded))
+	for _, value := range encoded {
+		key, err := releasesign.DecodePublic(strings.TrimSpace(value))
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, key)
+	}
+	return keys, nil
+}
+
+func (c Client) downloadLimit(ctx context.Context, url string, limit int64) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -211,7 +349,7 @@ func (c Client) download(ctx context.Context, url string) ([]byte, error) {
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("download %s: HTTP %d", url, response.StatusCode)
 	}
-	return io.ReadAll(io.LimitReader(response.Body, 256<<20))
+	return io.ReadAll(io.LimitReader(response.Body, limit))
 }
 
 func binaryFromTarGz(data []byte, name string) ([]byte, error) {

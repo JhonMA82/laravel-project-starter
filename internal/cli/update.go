@@ -17,15 +17,16 @@ func newUpdateCommand() *cobra.Command {
 		checkOnly bool
 		dryRun    bool
 		yes       bool
+		apiBase   string
 	)
 	cmd := &cobra.Command{
 		Use:   "update",
 		Short: "Check for and install a verified lps release",
 		Long: "Update the lps executable from a signed release checklist: semver comparison, " +
-			"OS/arch asset, checksums.txt verification and atomic replacement. It never updates generated applications. " +
+			"OS/arch asset, Ed25519 checksums.txt signature, checksum verification and atomic replacement. It never updates generated applications. " +
 			"Use `lps upstream check` for framework and package releases.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			client := selfupdate.Client{APIBase: os.Getenv("LPS_UPDATE_API")}
+			client := selfupdate.Client{APIBase: apiBase, TrustedKeys: version.ReleaseKeys()}
 			info, err := selfupdate.Check(context.Background(), client, version.Version, runtimeGOOS(), runtimeGOARCH())
 			if err != nil {
 				return err
@@ -75,5 +76,6 @@ func newUpdateCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&checkOnly, "check", false, "only check for a newer release")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "download and verify but do not replace the executable")
 	cmd.Flags().BoolVar(&yes, "yes", false, "install without an interactive confirmation")
+	cmd.Flags().StringVar(&apiBase, "api-base", "", "release API base (mirrors; the signature is still required)")
 	return cmd
 }

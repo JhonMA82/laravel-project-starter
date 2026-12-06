@@ -275,12 +275,13 @@ func TestUpdateCheckJSON(t *testing.T) {
 			"tag_name": "v0.2.0",
 			"assets": []map[string]string{
 				{"name": "lps_0.2.0_" + runtimeGOOS() + "_" + runtimeGOARCH() + ".tar.gz", "browser_download_url": "http://" + request.Host + "/a"},
+				{"name": "checksums.txt", "browser_download_url": "http://" + request.Host + "/checksums"},
+				{"name": "checksums.txt.sig", "browser_download_url": "http://" + request.Host + "/signature"},
 			},
 		})
 	}))
 	defer server.Close()
-	t.Setenv("LPS_UPDATE_API", server.URL)
-	output, err := run(t, "update", "--check", "--json")
+	output, err := run(t, "update", "--check", "--json", "--api-base", server.URL)
 	if err != nil {
 		t.Fatalf("update: %v", err)
 	}

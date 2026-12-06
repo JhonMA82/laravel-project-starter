@@ -53,7 +53,7 @@ Start the application:
 | `lps capabilities add <capability>... --target .` | Upgrade a generated Studio Admin app to the profile that provides the capability, with a reviewable plan. |
 | `lps profiles list` | List functional profiles and their capabilities. |
 | `lps versions` | Show the creator, framework and toolchain versions. |
-| `lps update` | Check the pinned versions against published upstream tags. |
+| `lps update [--check] [--yes] [--dry-run]` | Verify and install a signed lps release over the current binary; never touches generated apps. |
 
 Every command accepts `--json` and returns a stable envelope:
 
@@ -195,3 +195,11 @@ These are verified gaps, not promises:
 ## License
 
 MIT. See `LICENSE` and the per-template notices under `licenses/` and `docs/research/upstream-provenance.md`.
+
+## Signed releases
+
+Official release builds embed an Ed25519 public key. `lps update` verifies
+`checksums.txt.sig` over the release checksums with that anchor before it trusts
+the archive hash, and refuses unsigned releases, unknown keys, downgrades and
+missing trust anchors. Key generation, rotation and the test bundle are in
+[docs/security/release-signing.md](docs/security/release-signing.md).

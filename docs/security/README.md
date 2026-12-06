@@ -70,3 +70,10 @@ login fails closed instead of signing the user in. The reset-password and social
 login flows are separate entry points; social logins are also challenged by the
 email code when the policy is enabled. `STARTER_EMAIL_OTP` defaults
 to `false` so local development without a mail transport keeps working.
+
+## Distribución
+
+`lps update` instala solo releases firmadas: verifica `checksums.txt.sig` con la
+clave Ed25519 embebida y después el SHA-256 del archivo. Sin firma, sin ancla de
+confianza o con una clave desconocida se rechaza la actualización. La rotación y
+revocación están documentadas en [release-signing.md](release-signing.md).
