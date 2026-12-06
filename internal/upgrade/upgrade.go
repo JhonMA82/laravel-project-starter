@@ -211,7 +211,28 @@ func Build(cat *catalog.Catalog, dir string, requested []string) (*Plan, error) 
 		))
 	}
 	if targetProfile.Tenancy && !manifest.Tenancy {
-		plan.Warnings = append(plan.Warnings, "tenancy is installed as schema only: existing rows are not assigned to an organization. Review ownership and isolation before enabling multi-tenant access.")
+		inventory, err := dataInspector(target, manifest)
+		if err != nil {
+			return nil, &catalog.Error{
+				Code:    "conflict",
+				Message: "cannot verify existing rows before enabling tenancy",
+				Details: []string{err.Error()},
+				Hint:    "start the application database and keep the credentials in .env reachable, then rerun",
+			}
+		}
+		if inventory.Total > 0 {
+			details := make([]string, 0, len(inventory.Tables))
+			for _, table := range inventory.Tables {
+				details = append(details, fmt.Sprintf("%s: %d rows", table.Table, table.Rows))
+			}
+			return nil, &catalog.Error{
+				Code:    "conflict",
+				Message: fmt.Sprintf("tenancy cannot be enabled while %d rows have no organization", inventory.Total),
+				Details: details,
+				Hint:    "assign ownership with a reviewed forward data migration (organization_id or scope_id plus stored file paths), then rerun lps capabilities add tenancy",
+			}
+		}
+		plan.Warnings = append(plan.Warnings, "tenancy preflight found no rows without an organization")
 	}
 
 	envPath := filepath.Join(target, ".env")

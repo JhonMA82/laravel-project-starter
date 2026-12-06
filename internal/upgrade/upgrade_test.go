@@ -2,6 +2,7 @@ package upgrade_test
 
 import (
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -14,6 +15,8 @@ import (
 	"github.com/JhonMA82/laravel-project-starter/internal/catalog"
 	"github.com/JhonMA82/laravel-project-starter/internal/compose"
 	"github.com/JhonMA82/laravel-project-starter/internal/upgrade"
+
+	_ "modernc.org/sqlite"
 )
 
 func loadCatalog(t *testing.T) *catalog.Catalog {
@@ -71,7 +74,7 @@ func TestAddTenancyToGoAdmin(t *testing.T) {
 	if !contains(plan.Added, "tenancy") || !contains(plan.Added, "organizations") {
 		t.Fatalf("added = %v", plan.Added)
 	}
-	if len(plan.Warnings) != 1 || !strings.Contains(plan.Warnings[0], "existing rows") {
+	if len(plan.Warnings) != 1 || !strings.Contains(plan.Warnings[0], "preflight found no rows") {
 		t.Fatalf("warnings = %v", plan.Warnings)
 	}
 	for _, change := range plan.Changes {
@@ -272,6 +275,63 @@ func TestConcurrentEditAbortsBeforeWriting(t *testing.T) {
 	manifest := manifestOf(t, dir)
 	if manifest.Profile != "admin" {
 		t.Fatalf("manifest changed after a refused upgrade: %#v", manifest)
+	}
+}
+
+func TestTenancyPreflightRefusesUnownedRows(t *testing.T) {
+	cat := loadCatalog(t)
+	dir := generate(t, cat, "go", "studio-admin", "admin", "sqlite")
+	envBytes, err := os.ReadFile(filepath.Join(dir, ".env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dsn := ""
+	for _, line := range strings.Split(string(envBytes), "\n") {
+		if value, ok := strings.CutPrefix(strings.TrimSpace(line), "DATABASE_URL="); ok {
+			dsn = strings.Trim(value, `"'`)
+		}
+	}
+	if dsn == "" {
+		t.Fatalf(".env has no DATABASE_URL:\n%s", envBytes)
+	}
+	path := strings.TrimPrefix(strings.TrimPrefix(dsn, "sqlite://"), "sqlite:")
+	if before, _, ok := strings.Cut(path, "?"); ok {
+		path = before
+	}
+	path = filepath.Join(dir, filepath.FromSlash(path))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`create table starter_notifications (id integer primary key, organization_id integer not null default 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`insert into starter_notifications (organization_id) values (0)`); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = upgrade.Build(cat, dir, []string{"tenancy"})
+	var typed *catalog.Error
+	if !errors.As(err, &typed) || typed.Code != "conflict" {
+		t.Fatalf("error = %#v", err)
+	}
+	if !strings.Contains(strings.Join(typed.Details, " "), "starter_notifications") {
+		t.Fatalf("details = %v", typed.Details)
+	}
+
+	if _, err := db.Exec(`update starter_notifications set organization_id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := upgrade.Build(cat, dir, []string{"tenancy"})
+	if err != nil {
+		t.Fatalf("expected assigned rows to pass: %v", err)
+	}
+	if len(plan.Warnings) == 0 || !strings.Contains(plan.Warnings[0], "preflight found no rows") {
+		t.Fatalf("warnings = %v", plan.Warnings)
 	}
 }
 

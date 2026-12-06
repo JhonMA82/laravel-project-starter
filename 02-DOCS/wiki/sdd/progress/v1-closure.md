@@ -24,6 +24,7 @@
 | C12 Windows/macOS platforms | partial | CI runs `47597016872` (portable) and `47601555796` (MySQL matrix green for Go clean, Go Studio admin/saas/enterprise and Rust clean). Release installs on Windows/macOS were not run |
 | C13 Rust Studio MySQL | done | MySQL 8.0.33 local: `lps new` + `lps verify` for admin (30 tables), saas (34) and enterprise (34); suites ran in `app_rust_studio*_test_1` slots (31-35 tables); HTTP `/up`, `/login`, `/api/version` returned 200; `cargo clippy --all-targets -D warnings` green |
 | C14 PostgreSQL remaining combos | done | PostgreSQL 17.12 local: `lps new` + `lps verify` for Go Clean (9 tables), Rust Clean (9), Go Enterprise (27) and Rust Enterprise (34); tests ran in `lps_pg_*` test slots; HTTP 200 on `/up`, `/login`, `/api/version` for both enterprise apps. All 24 backend/profile/database combinations are verified |
+| C15 Tenancy activation preflight | done | `lps capabilities add tenancy` counts rows with `organization_id` (Go) or `scope_id` (Rust) at 0 across SQLite, PostgreSQL and MySQL; it refuses with the table counts and only plans after assignment. Evidence: SQLite 2 rows, PostgreSQL 17.12 3 rows, MySQL 8.0.33 4 rows refused; re-run passed after the update; `go test ./internal/upgrade ./internal/cli` |
 
 ## Executed evidence (2026-12-06 UTC)
 
@@ -110,6 +111,12 @@
   full suites passed, and clippy `-D warnings` stayed green. `customers` was
   removed from the RLS test because the Enterprise composition omits that
   optional table.
+- Tenancy preflight (2026-12-06): `lps capabilities add tenancy` read `.env`
+  and counted unowned rows. SQLite (2 rows), PostgreSQL 17.12 (3) and MySQL
+  8.0.33 (4) returned `conflict` with `starter_notifications: N rows`; after
+  updating the rows to organization 1, the same command produced the plan.
+  `--dry-run` performed the same read-only check and wrote nothing.
+  `go test ./internal/upgrade ./internal/cli` stayed green.
 
 ## Next
 
