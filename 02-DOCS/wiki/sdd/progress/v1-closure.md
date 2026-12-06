@@ -39,6 +39,9 @@
   **9 passed, 3 skipped** (`otp`, `realtime`, `social-ui` are feature-gated).
   Desktop/tablet/mobile visual tests captured light and dark screenshots in each
   app's `test-results/`.
+- Go Playwright on PostgreSQL: **7/7 passed** against `app_e2e` after
+  `tools/e2e-server.mjs` learned `STARTER_E2E_DATABASE_URL` (SQLite remains the
+  default).
 
 ## Next
 
@@ -46,9 +49,7 @@
    `SET LOCAL app.scope_id` plus policies on tenant tables. Go has a workable
    `db.Transaction` seam; Rust requires a request-scoped transaction seam the
    framework does not expose, so scope the decision before coding.
-2. Make the Go E2E runner honor `STARTER_E2E_DATABASE_URL`; today it forces
-   `sqlite://`, which fails for an app generated without the SQLite driver.
-3. Homologate MySQL and the real Docker service provisioner.
-4. Run release installs on Windows/macOS (the portable CI job only exercises
+2. Homologate MySQL and the real Docker service provisioner.
+3. Run release installs on Windows/macOS (the portable CI job only exercises
    CLI commands).
-5. Homologate additional Spatie packages with real integration tests.
+4. Homologate additional Spatie packages with real integration tests.

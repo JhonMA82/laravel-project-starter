@@ -140,6 +140,7 @@ The blocking install path, secret separation, Python removal, selective environm
   created and used `app_test_1` (28 tables).
 - Playwright without Python: Go Studio Admin 7/7 passed; Rust Studio Admin
   9 passed, 3 skipped; desktop/tablet/mobile light and dark screenshots
-  captured.
+  captured. The Go suite also passed 7/7 against PostgreSQL after the E2E
+  runner learned `STARTER_E2E_DATABASE_URL`.
 - Still open: RLS policies/context (AC10), MySQL, release installs, and
   additional Spatie homologation.
