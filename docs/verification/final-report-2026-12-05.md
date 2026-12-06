@@ -146,4 +146,9 @@ The blocking install path, secret separation, Python removal, selective environm
   documents and notifications, tenant-scoped audit reads, and `SET LOCAL`
   inside a per-request transaction. The non-owner-role test passes and fails
   when RLS is disabled. Rust keeps application-level isolation by decision.
-- Still open: MySQL, release installs, and additional Spatie homologation.
+- MySQL 8.0.33: Go clean, Go Studio Admin/SaaS/Enterprise and Rust clean passed
+  `lps new` + `lps verify`; tests used real MySQL databases. Rust Studio MySQL
+  stays in progress because its raw SQL uses PostgreSQL
+  `ON CONFLICT`/`RETURNING`.
+- Still open: Rust Studio MySQL, release installs, and additional Spatie
+  homologation.

@@ -23,7 +23,8 @@ PostgreSQL añade una frontera de base de datos:
   queda sujeto a las políticas.
 
 Conecta la aplicación con un rol que no sea superusuario: PostgreSQL siempre
-salta RLS para superusuarios. Las tablas enterprise (`starter_approvals`,
+salta RLS para superusuarios. SQLite y MySQL no tienen RLS: se apoyan solo en
+los predicados de aplicación. Las tablas enterprise (`starter_approvals`,
 `starter_exports`, endpoints y entregas de webhooks, tokens de API y bandeja de
 webhooks) siguen apoyándose en los predicados de aplicación y las claves
 compuestas en v1.

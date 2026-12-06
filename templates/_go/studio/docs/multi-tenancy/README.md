@@ -22,7 +22,8 @@ PostgreSQL adds a database boundary on top of the application predicates:
   policies too.
 
 Connect the application with a non-superuser role: PostgreSQL superusers always
-bypass row-level security. Enterprise tables (`starter_approvals`,
+bypass row-level security. SQLite and MySQL have no RLS and rely on the
+application predicates alone. Enterprise tables (`starter_approvals`,
 `starter_exports`, webhook endpoints and deliveries, API tokens and the webhook
 inbox) still rely on the application predicates and composite keys in v1.
 
