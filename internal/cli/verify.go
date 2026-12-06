@@ -39,6 +39,11 @@ func newVerifyCommand() *cobra.Command {
 					"status":  status,
 					"output":  tail(output, 4000),
 				})
+				if err != nil && !jsonMode {
+					if detail := strings.TrimSpace(tail(output, 8000)); detail != "" {
+						fmt.Fprintln(os.Stderr, detail)
+					}
+				}
 				if err != nil && !fast {
 					break
 				}
