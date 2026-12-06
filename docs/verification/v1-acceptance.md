@@ -4,9 +4,9 @@ Repository: `https://github.com/JhonMA82/laravel-project-starter`
 Initial HEAD: `37f15700dec901b8f5ee2d987b0ced11d62cfbfc`
 Code HEAD: `14b5488` (13 commits on top of the initial HEAD; this report is the following commit)
 Verdict: **v1.0 pendiente de aceptación**. The clean installer, the real Docker
-provisioner, the 24-combination matrix and release installs on Windows/macOS now
-have executed CI evidence. The visual comparison, the per-OS dev-loop smoke test
-and the full journal failure matrix remain open.
+provisioner, the 24-combination matrix, release installs on Windows/macOS and the
+visual comparison now have executed evidence. The per-OS dev-loop smoke test and
+the full journal failure matrix remain open.
 
 ## 1. What changed
 
@@ -38,7 +38,7 @@ Diff: 76 files, +3680/−337 against the initial HEAD.
 | G09 Secrets | **PASS** | Existing secret/redaction tests green; health token generated per project, `.env` 0600, no value in plans/JSON/logs |
 | G10 Spatie | **PASS** | Permission Go/Rust; Health Go/Rust adopted and tested; Activitylog/Media/Query Builder Go compile but are not selected (native systems already carry tenancy and contracts); audit updated |
 | G11 Foundation | **PASS** | Previous identity/email/API/audit/documents evidence; new Health checks |
-| G12 Inertia / UI | **BLOCKED** | Contract tests, typecheck and builds green; Playwright evidence from earlier runs; visual fidelity comparison for this HEAD was not executed |
+| G12 Inertia / UI | **PASS** | Generated Go Studio Admin (SQLite): Playwright 7/7 — desktop access/account/preferences/visual, tablet and mobile visual; Rust Studio Admin: 9 passed, 3 feature-gated skipped; light/dark screenshots at 1440x900, 820x1180 and Pixel 7; no horizontal overflow, theme toggle and keyboard focus work; evidence in `docs/verification/evidence/g12` |
 | G13 Generators | **PASS** | Rust `starter:make-resource` generated a tenant table with `protect_postgres`, migration and 2 tests; Go generators from the previous evidence |
 | G14 Skills | **PASS** | Tenancy skills and RLS documentation updated to real files/APIs; external model evaluations were **NOT RUN** |
 | G15 Journal | **BLOCKED** | Invalidation, output loss, write failure, lock and command-timeout tests green; real disk-full, network interruption and cancellation were **NOT RUN** |
@@ -104,6 +104,11 @@ lps verify --target demo
 HOME=/tmp/clean-home PATH=/tmp/empty lps doctor --fix --yes --backend go
 HOME=/tmp/clean-home PATH=/tmp/empty lps doctor --backend go
 
+# Visual (generated from this HEAD, SQLite)
+cd /home/you/lps-g12/go   && npx playwright test   # 7 passed
+cd /home/you/lps-g12/rust && npx playwright test   # 9 passed, 3 feature-gated skipped
+# screenshots: docs/verification/evidence/g12/{go,rust}/{desktop,tablet,mobile}
+
 # RLS
 go test ./tests/feature -run 'TestPostgresRowLevelSecurity|TestOutgoingWebhook' -v
 cargo test --locked --test rls                                # non-owner role, cross-tenant writes
@@ -120,22 +125,18 @@ lps update --yes   --api-base http://127.0.0.1:18090          # replaced the tes
 
 ## 6. Residual risks
 
-The clean-environment installer, the real Docker provisioner and the
-Windows/macOS installs are closed by CI `47620108115`; the empty HOME/PATH run
-also found the installed Go and Node on the second invocation. The gates that
-remain open:
+The clean-environment installer, the real Docker provisioner, the Windows/macOS
+installs and the visual comparison are closed. The gates that remain open:
 
-1. **Visual fidelity**: no fresh desktop/tablet/mobile light/dark comparison for
-   this HEAD. G12 stays BLOCKED.
-2. **Journal failure matrix**: disk-full, network interruption and cancellation
+1. **Journal failure matrix**: disk-full, network interruption and cancellation
    were not simulated; only write failure, locks, invalidation and timeouts. G15
    stays BLOCKED.
-3. **Per-OS dev loop**: `lps dev` and browser opening were only smoke-tested on
+2. **Per-OS dev loop**: `lps dev` and browser opening were only smoke-tested on
    Linux. G16 stays BLOCKED.
-4. **Spatie breadth**: only Health was newly adopted. Activitylog, Media Library
+3. **Spatie breadth**: only Health was newly adopted. Activitylog, Media Library
    and Query Builder are compatible but duplicate native contracts; backup, PDF
    and the remaining packages have no demonstrated product need yet.
-5. **Release channel**: no public release was published (authorization required).
+4. **Release channel**: no public release was published (authorization required).
    The signing workflow and local signed-bundle evidence are ready.
 
 ## 7. How to reproduce the clean-room case
@@ -161,10 +162,9 @@ remain open:
 
 The 24 data combinations, both RLS implementations, the clean installer in
 Ubuntu containers, the real Docker provisioner, the Windows/macOS release
-installs, the tenancy preflight, the signed update path and the Spatie Health
-integration have executed evidence. The visual comparison (G12), the full journal
-failure matrix (G15) and the per-OS dev-loop smoke test (G16) are **NOT RUN**.
-Therefore:
+installs, the visual comparison, the tenancy preflight, the signed update path
+and the Spatie Health integration have executed evidence. The full journal failure
+matrix (G15) and the per-OS dev-loop smoke test (G16) are **NOT RUN**. Therefore:
 
-**v1.0 pendiente de aceptación.** Do not publish a v1.0 tag until G12, G15 and G16
-have executed evidence or the owner approves a reduced scope in writing.
+**v1.0 pendiente de aceptación.** Do not publish a v1.0 tag until G15 and G16 have
+executed evidence or the owner approves a reduced scope in writing.

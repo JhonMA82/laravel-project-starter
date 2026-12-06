@@ -1,10 +1,10 @@
 # Progress — v1 closure
 
 - Spec: `02-DOCS/wiki/sdd/specs/v1-closure.md`
-- Status: v1 gates closed except visual fidelity, the full journal failure
-  matrix and the per-OS dev-loop smoke test. The clean installer, real Docker
-  provisioner, all 24 data combinations and release installs on Windows/macOS
-  have executed CI evidence. No public release has been published.
+- Status: v1 gates closed except the full journal failure matrix and the per-OS
+  dev-loop smoke test. The clean installer, real Docker provisioner, all 24 data
+  combinations, release installs on Windows/macOS and the visual comparison have
+  executed evidence. No public release has been published.
 
 ## Ledger
 
@@ -28,6 +28,7 @@
 | C17 Journal and dev runner | done | Stage fingerprints hash manifest, lockfiles, migrations, source trees and the logical database; upstream invalidation and output checks. Journal is atomic with surfaced errors and a per-project lock. `lps dev` fails on timeout, stops the process group and bounds cleanup. Tests cover invalidation, missing output, save failure, concurrent/stale lock, command timeout and a real dev timeout with PID cleanup |
 | C18 Spatie Health | done | Health Go 0.1.2 and Rust 0.1.5 adopted in Studio with Database/Cache/Disk checks, per-project `HEALTH_SECRET_TOKEN`, and token-protected `/health` (`/health/results` on Rust). Go test covers 403/200/503; Rust test covers 403/200. Permission remains adopted; Activitylog/Media/Query Builder compile on Go but stay unselected to avoid duplicating native tenancy/audit/documents/query contracts |
 | C16 Signed self-update | done (local signed bundle); no public release | Ed25519 signature over `checksums.txt` with embedded trust anchors, pinned release URLs, semver downgrade guard and no unsigned fallback. Tests cover valid, tampered, wrong signer, missing signature, empty anchor, bad hash, downgrade, dry-run and write failure; a local signed bundle updated a test binary and negative bundles were refused. GoReleaser signs via `lps-sign`; the release workflow verifies and attests provenance |
+| C19 Visual fidelity | done | Generated from `14b5488` on SQLite: Go Studio Admin Playwright 7/7; Rust Studio Admin 9 passed, 3 feature-gated skipped; desktop/tablet/mobile light+dark screenshots reviewed (no overflow, theme/keyboard work); `docs/verification/evidence/g12` |
 
 ## Executed evidence (2026-12-06 UTC)
 
@@ -160,12 +161,10 @@
 
 ## Next
 
-1. Run the Playwright visual comparison for this HEAD (desktop/tablet/mobile,
-   light/dark) and record the screenshots; G12 in the acceptance report.
-2. Simulate disk-full, network interruption and process cancellation for the
+1. Simulate disk-full, network interruption and process cancellation for the
    journal; G15.
-3. Smoke-test `lps dev` on Windows/macOS (browser opening and per-OS paths);
+2. Smoke-test `lps dev` on Windows/macOS (browser opening and per-OS paths);
    G16.
-4. Publish a signed release only after explicit owner authorization; then
+3. Publish a signed release only after explicit owner authorization; then
    verify installed-binary update/downgrade on Windows/macOS.
-5. Homologate additional Spatie packages only where a product need exists.
+4. Homologate additional Spatie packages only where a product need exists.
