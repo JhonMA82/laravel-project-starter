@@ -17,7 +17,7 @@ combinations:
     profiles: [clean]
     databases: [mysql]
     status: verified
-    evidence: Local MySQL 8.0.33, lps new + lps verify; go test used app_go_clean_test_1 with 10 tables.
+    evidence: Local MySQL 8.0.33 and CI run 47601555796, lps new + lps verify; go test used app_go_clean_test_1 with 10 tables.
   - backend: laravel-rust
     template: clean
     profiles: [clean]
@@ -35,7 +35,7 @@ combinations:
     profiles: [clean]
     databases: [mysql]
     status: verified
-    evidence: Local MySQL 8.0.33, lps new + lps verify; refresh_database used app_rust_clean_1 with 10 tables.
+    evidence: Local MySQL 8.0.33 and CI run 47601555796, lps new + lps verify; refresh_database used app_rust_clean_1 with 10 tables.
   - backend: laravel-rust
     template: studio-admin
     profiles: [admin, saas, enterprise]
@@ -95,7 +95,7 @@ combinations:
     profiles: [admin, saas, enterprise]
     databases: [mysql]
     status: verified
-    evidence: Local MySQL 8.0.33, admin, saas and enterprise completed lps new + lps verify; tests used app_<profile>_test_1. The Spatie pivot index is named explicitly to fit MySQL's 64-character limit.
+    evidence: Local MySQL 8.0.33 and CI run 47601555796, admin, saas and enterprise completed lps new + lps verify; tests used app_<profile>_test_1. The Spatie pivot index is named explicitly to fit MySQL's 64-character limit.
   - backend: laravel-rust
     template: studio-admin
     profiles: [admin, saas, enterprise]

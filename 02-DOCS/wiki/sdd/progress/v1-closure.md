@@ -22,7 +22,7 @@
 | C9 Shared frontend | done | `npm ci`, `npm run types:check`, `npm run build` in generated Studio; composition test |
 | C10 Self-update | done (fake release) | `go test ./internal/selfupdate`; checksum, dry-run and atomic replace |
 | C11 PostgreSQL/RLS | done (Go RLS; Rust app-level) | CI run `47597016872`: postgres go/rust admin+saas green; local PostgreSQL 18.7 completed `lps new` for Go admin and `go test ./...` used `app_test_1` (28 tables). RLS migration + `tenant.WithDBTenant` on documents/notifications and audit reads; `TestPostgresRowLevelSecurityIsolatesTenantTables` passes and fails with RLS disabled. Rust keeps application-level scope by decision |
-| C12 Windows/macOS/MySQL | partial | CI run `47597016872`: portable ubuntu/macos/windows green (catalog commands only). MySQL 8.0.33 local: Go clean, Go Studio admin/saas/enterprise and Rust clean verified; Rust Studio MySQL stays `in-progress` because its raw SQL uses PostgreSQL `ON CONFLICT`/`RETURNING`. Release installs were not run |
+| C12 Windows/macOS/MySQL | partial | CI runs `47597016872` (portable) and `47601555796` (MySQL matrix green for Go clean, Go Studio admin/saas/enterprise and Rust clean). Local MySQL 8.0.33 also verified. Rust Studio MySQL stays `in-progress` because its raw SQL uses PostgreSQL `ON CONFLICT`/`RETURNING`. Release installs were not run |
 
 ## Executed evidence (2026-12-06 UTC)
 
@@ -65,8 +65,9 @@
   `resources.rs` contain PostgreSQL-only `ON CONFLICT`/`RETURNING` SQL. The
   catalog and the matrix record the limitation; a generated app stops at
   `starter:admin` until those queries become dialect-aware.
-- The MySQL CI job was added (Go clean, Go Studio admin/saas/enterprise, Rust
-  clean) with a `mysql:8.4` service container and no `--allow-unverified`.
+- CI run `47601555796`: the MySQL job passed for Go clean, Go Studio
+  admin/saas/enterprise and Rust clean with a `mysql:8.4` service container and
+  no `--allow-unverified`.
 
 ## Next
 

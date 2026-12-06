@@ -4,11 +4,11 @@ Corte: 2026-12-06. La fuente ejecutable es `catalog/compatibility.yaml`; esta ta
 
 | Backend | Plantilla | Perfil | SQLite | PostgreSQL | MySQL | Evidencia |
 | --- | --- | --- | --- | --- | --- | --- |
-| Laravel Go 0.2.0 | clean | clean | verificado | no verificado | **verificado** | SQLite: esqueleto oficial, `go build ./...`, `go test ./...`. MySQL 8.0.33: instalación y `go test` con `app_go_clean_test_1` (10 tablas) |
-| Laravel Go 0.2.0 | studio-admin | admin | **verificado** | **verificado** | **verificado** | SQLite y PostgreSQL: CI 47597016872, Playwright 7/7 en PostgreSQL local. MySQL 8.0.33: instalación y `lps verify`; tests en `app_test_1`; índice Spatie acortado |
-| Laravel Go 0.2.0 | studio-admin | saas | **verificado** | **verificado** | **verificado** | SQLite y PostgreSQL: CI 47597016872, RLS con rol no propietario. MySQL 8.0.33: instalación, `lps verify` y tests de tenancy en `app_saas_test_1` |
-| Laravel Go 0.2.0 | studio-admin | enterprise | **verificado** | no verificado | **verificado** | SQLite: aprobaciones, export CSV por job, webhooks firmados con replay. MySQL 8.0.33: instalación y `lps verify`; tests en `app_enterprise_test_1`. PostgreSQL: pendiente |
-| Laravel Rust 0.2.0 | clean | clean | verificado | no verificado | **verificado** | SQLite: `cargo check`, `cargo test`. MySQL 8.0.33: instalación y `cargo test` con `app_rust_clean_1` (10 tablas) |
+| Laravel Go 0.2.0 | clean | clean | verificado | no verificado | **verificado** | SQLite: esqueleto oficial, `go build ./...`, `go test ./...`. MySQL 8.0.33 (CI 47601555796): instalación y `go test` con `app_go_clean_test_1` (10 tablas) |
+| Laravel Go 0.2.0 | studio-admin | admin | **verificado** | **verificado** | **verificado** | SQLite y PostgreSQL: CI 47597016872, Playwright 7/7 en PostgreSQL local. MySQL 8.0.33 (CI 47601555796): instalación y `lps verify`; tests en `app_test_1`; índice Spatie acortado |
+| Laravel Go 0.2.0 | studio-admin | saas | **verificado** | **verificado** | **verificado** | SQLite y PostgreSQL: CI 47597016872, RLS con rol no propietario. MySQL 8.0.33 (CI 47601555796): instalación, `lps verify` y tests de tenancy en `app_saas_test_1` |
+| Laravel Go 0.2.0 | studio-admin | enterprise | **verificado** | no verificado | **verificado** | SQLite: aprobaciones, export CSV por job, webhooks firmados con replay. MySQL 8.0.33 (CI 47601555796): instalación y `lps verify`; tests en `app_enterprise_test_1`. PostgreSQL: pendiente |
+| Laravel Rust 0.2.0 | clean | clean | verificado | no verificado | **verificado** | SQLite: `cargo check`, `cargo test`. MySQL 8.0.33 (CI 47601555796): instalación y `cargo test` con `app_rust_clean_1` (10 tablas) |
 | Laravel Rust 0.2.0 | studio-admin | admin, saas | **verificado** | **verificado** | en progreso | SQLite y PostgreSQL: `cargo fmt/clippy/test --locked`; CI 47597016872 en PostgreSQL. MySQL bloqueado: SQL Postgres (`ON CONFLICT`/`RETURNING`) en `access.rs`, `customers.rs` y `resources.rs` |
 | Laravel Rust 0.2.0 | studio-admin | enterprise | **verificado** | no verificado | en progreso | SQLite verificado; PostgreSQL pendiente. MySQL bloqueado por el mismo SQL Postgres embebido |
 
