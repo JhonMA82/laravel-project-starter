@@ -36,10 +36,18 @@ async fn spatie_roles_and_permissions_are_enforced(_app: Application) {
     .await
     .unwrap();
 
-    let role_id = db::query!("INSERT INTO roles (team_id, name, guard_name, created_at, updated_at) VALUES (NULL, 'Reader', 'web', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id")
-        .insert_returning_id()
+    let role_id = db::table("roles")
+        .insert_get_id(
+            db::values! {
+                team_id: Option::<i64>::None,
+                name: "Reader",
+                guard_name: "web",
+                created_at: laravel::now(),
+                updated_at: laravel::now(),
+            },
+            "id",
+        )
         .await
-        .unwrap()
         .unwrap();
     db::query!("INSERT INTO permissions (name, guard_name, created_at, updated_at) VALUES ('documents.read', 'web', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)").insert().await.unwrap();
     let permission_id = db::query!("SELECT id FROM permissions WHERE name = 'documents.read' AND guard_name = 'web'")
@@ -164,10 +172,23 @@ async fn tenant_roles_are_scoped_by_spatie_team_id(app: Application) {
     .await
     .unwrap();
 
-    let organization_id = db::query!("INSERT INTO organizations (owner_id, name, slug, suspended, timezone, locale, plan_key, subscription_state, created_at, updated_at) VALUES ({admin.id}, 'Acme', 'acme', false, 'UTC', 'es-MX', 'starter', 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id")
-        .insert_returning_id()
+    let organization_id = db::table("organizations")
+        .insert_get_id(
+            db::values! {
+                owner_id: admin.id,
+                name: "Acme",
+                slug: "acme",
+                suspended: false,
+                timezone: "UTC",
+                locale: "es-MX",
+                plan_key: "starter",
+                subscription_state: "active",
+                created_at: laravel::now(),
+                updated_at: laravel::now(),
+            },
+            "id",
+        )
         .await
-        .unwrap()
         .unwrap();
     for user_id in [admin.id, member.id] {
         db::query!("INSERT INTO organization_memberships (organization_id, user_id, created_at) VALUES ({organization_id}, {user_id}, CURRENT_TIMESTAMP)")

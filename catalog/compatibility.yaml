@@ -10,8 +10,8 @@ combinations:
     template: clean
     profiles: [clean]
     databases: [postgres]
-    status: unverified
-    evidence: Driver and docs exist; no PostgreSQL server was reachable in the homologation environment.
+    status: verified
+    evidence: Local PostgreSQL 17.12 on 2026-12-06, lps new + lps verify; go test ran in lps_pg_go_clean_test_1; the app held 9 public tables.
   - backend: laravel-go
     template: clean
     profiles: [clean]
@@ -28,8 +28,8 @@ combinations:
     template: clean
     profiles: [clean]
     databases: [postgres]
-    status: unverified
-    evidence: Driver exists; no PostgreSQL server was reachable.
+    status: verified
+    evidence: Local PostgreSQL 17.12 on 2026-12-06, lps new + lps verify; cargo test refreshed lps_pg_rust_clean_1 with 10 tables.
   - backend: laravel-rust
     template: clean
     profiles: [clean]
@@ -52,8 +52,8 @@ combinations:
     template: studio-admin
     profiles: [enterprise]
     databases: [postgres]
-    status: unverified
-    evidence: The enterprise profile has not run on PostgreSQL; Rust tenancy remains application-level.
+    status: verified
+    evidence: Local PostgreSQL 17.12 on 2026-12-06, lps new + lps verify; cargo test ran in lps_pg_rust_enterprise_test_1 and _2 (34 tables); HTTP /up, /login and /api/version returned 200. Tenancy remains application-level; Rust RLS is not implemented.
   - backend: laravel-go
     template: studio-admin
     profiles: [admin]
@@ -88,8 +88,8 @@ combinations:
     template: studio-admin
     profiles: [enterprise]
     databases: [postgres]
-    status: unverified
-    evidence: The same code path uses the PostgreSQL driver; no server was reachable.
+    status: verified
+    evidence: Local PostgreSQL 17.12 on 2026-12-06, lps new + lps verify; go test ran in lps_pg_go_enterprise_test_1 (27 tables); HTTP /up, /login and /api/version returned 200. RLS covers documents, notifications and audit reads; enterprise tables keep application-level filters.
   - backend: laravel-go
     template: studio-admin
     profiles: [admin, saas, enterprise]
@@ -100,5 +100,5 @@ combinations:
     template: studio-admin
     profiles: [admin, saas, enterprise]
     databases: [mysql]
-    status: in-progress
-    evidence: Raw SQL in access.rs, customers.rs and resources.rs uses PostgreSQL ON CONFLICT/RETURNING; MySQL needs dialect-aware queries. Rust Studio MySQL is not supported in v1.
+    status: verified
+    evidence: Local MySQL 8.0.33 on 2026-12-06, lps new + lps verify for admin, saas and enterprise; cargo fmt/clippy/test and npm types/build green in the generated apps; refresh_database ran the suites in app_rust_studio*_test_1 slots with 31-35 tables; HTTP /up, /login and /api/version returned 200. Raw ON CONFLICT/RETURNING SQL was replaced with the portable query builder.

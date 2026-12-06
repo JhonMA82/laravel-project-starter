@@ -18,6 +18,8 @@ pub fn configure() -> ApplicationBuilder {
     });
     let driver = if testing_db.starts_with("sqlite:") {
         "sqlite"
+    } else if testing_db.starts_with("mysql:") || testing_db.starts_with("mariadb:") {
+        "mysql"
     } else {
         "postgres"
     };

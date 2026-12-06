@@ -80,14 +80,15 @@ The command reads `starter.json`, resolves the smallest Studio Admin profile tha
 
 | Backend | Template | Profiles | SQLite | PostgreSQL | MySQL |
 | --- | --- | --- | --- | --- | --- |
-| Laravel Go 0.2.0 | Clean | clean | verified | unverified | unverified |
-| Laravel Go 0.2.0 | Studio Admin | admin | **verified** | unverified | unsupported |
-| Laravel Go 0.2.0 | Studio Admin | saas | **verified** | unverified | unsupported |
-| Laravel Go 0.2.0 | Studio Admin | enterprise | **verified** | unverified | unsupported |
-| Laravel Rust 0.2.0 | Clean | clean | verified | unverified | unverified |
-| Laravel Rust 0.2.0 | Studio Admin | admin, saas, enterprise | **verified** | unverified | unverified |
+| Laravel Go 0.2.0 | Clean | clean | verified | **verified** | **verified** |
+| Laravel Go 0.2.0 | Studio Admin | admin | **verified** | **verified** | **verified** |
+| Laravel Go 0.2.0 | Studio Admin | saas | **verified** | **verified** | **verified** |
+| Laravel Go 0.2.0 | Studio Admin | enterprise | **verified** | **verified** | **verified** |
+| Laravel Rust 0.2.0 | Clean | clean | verified | **verified** | **verified** |
+| Laravel Rust 0.2.0 | Studio Admin | admin, saas | **verified** | **verified** | **verified** |
+| Laravel Rust 0.2.0 | Studio Admin | enterprise | **verified** | **verified** | **verified** |
 
-The matrix is enforced by `catalog/compatibility.yaml`. A combination marked `unverified` requires `--allow-unverified` and prints a warning; `in-progress` and `unsupported` are refused. No combination is declared supported because a URL changed.
+The matrix is enforced by `catalog/compatibility.yaml` and mirrors it. A combination marked `unverified` requires `--allow-unverified` and prints a warning; `unsupported` is refused. No combination is declared supported because a URL changed.
 
 ### What Studio Admin includes
 
@@ -179,7 +180,7 @@ The generated-app checks run in a directory outside this repository. See `docs/v
 These are verified gaps, not promises:
 
 - **Outgoing webhook retries** are implemented through the queue; the Go test suite covers signing and tenant scoping, while a long-running retry schedule is a production-queue behavior.
-- **MySQL** is implemented in Laravel but no MySQL server was available for the homologation run; it is `unverified`.
+- **MySQL and PostgreSQL** are verified across all 24 backend/profile/database combinations (PostgreSQL 17.12 and MySQL 8.0.33 locally, plus CI). PostgreSQL RLS protects Go documents, notifications and audit reads; Rust tenancy and the Go enterprise tables still rely on application-level filters.
 - **macOS and Windows** binaries are not claimed as verified by this environment. The CI matrix is the place to prove them.
 - **Rust** uses the official 0.2.0 framework and skeleton; the upgrade was recompiled, linted and tested for both templates.
 - **Spatie Permission Go and Rust** are adopted for RBAC. Rust uses the package schema (`roles`, `permissions`, teams), its migration, registrar and tests; the old custom `access_*` tables were removed. Activitylog/Media Library and the rest remain audited but not adopted. See `docs/research/spatie-package-audit.md`.

@@ -2,10 +2,9 @@
 
 - Spec: `02-DOCS/wiki/sdd/specs/v1-closure.md`
 - Status: in progress. Secrets, Python removal, environment manager, unified
-  install, Go foundation, PostgreSQL migrations/RLS and MySQL for Go Studio and
-  clean templates are closed with executed evidence. Rust Studio MySQL, the real
-  Docker provisioner and release installs on Windows/macOS remain open or
-  partial.
+  install, Go foundation, PostgreSQL migrations/RLS and MySQL for Go Clean/Studio
+  plus Rust Clean/Studio are closed with executed evidence. The real Docker
+  provisioner and release installs on Windows/macOS remain open or partial.
 
 ## Ledger
 
@@ -22,7 +21,9 @@
 | C9 Shared frontend | done | `npm ci`, `npm run types:check`, `npm run build` in generated Studio; composition test |
 | C10 Self-update | done (fake release) | `go test ./internal/selfupdate`; checksum, dry-run and atomic replace |
 | C11 PostgreSQL/RLS | done (Go RLS; Rust app-level) | CI run `47597016872`: postgres go/rust admin+saas green; local PostgreSQL 18.7 completed `lps new` for Go admin and `go test ./...` used `app_test_1` (28 tables). RLS migration + `tenant.WithDBTenant` on documents/notifications and audit reads; `TestPostgresRowLevelSecurityIsolatesTenantTables` passes and fails with RLS disabled. Rust keeps application-level scope by decision |
-| C12 Windows/macOS/MySQL | partial | CI runs `47597016872` (portable) and `47601555796` (MySQL matrix green for Go clean, Go Studio admin/saas/enterprise and Rust clean). Local MySQL 8.0.33 also verified. Rust Studio MySQL stays `in-progress` because its raw SQL uses PostgreSQL `ON CONFLICT`/`RETURNING`. Release installs were not run |
+| C12 Windows/macOS platforms | partial | CI runs `47597016872` (portable) and `47601555796` (MySQL matrix green for Go clean, Go Studio admin/saas/enterprise and Rust clean). Release installs on Windows/macOS were not run |
+| C13 Rust Studio MySQL | done | MySQL 8.0.33 local: `lps new` + `lps verify` for admin (30 tables), saas (34) and enterprise (34); suites ran in `app_rust_studio*_test_1` slots (31-35 tables); HTTP `/up`, `/login`, `/api/version` returned 200; `cargo clippy --all-targets -D warnings` green |
+| C14 PostgreSQL remaining combos | done | PostgreSQL 17.12 local: `lps new` + `lps verify` for Go Clean (9 tables), Rust Clean (9), Go Enterprise (27) and Rust Enterprise (34); tests ran in `lps_pg_*` test slots; HTTP 200 on `/up`, `/login`, `/api/version` for both enterprise apps. All 24 backend/profile/database combinations are verified |
 
 ## Executed evidence (2026-12-06 UTC)
 
@@ -61,20 +62,38 @@
   `app_rust_clean_1` (10–28 tables each). The Go Spatie pivot index and the Rust
   documents index now have explicit names that fit MySQL's 64-character limit;
   Rust foreign keys use `foreign_id` so they match the unsigned `id` columns.
-- Rust Studio Admin MySQL is `in-progress`: `access.rs`, `customers.rs` and
-  `resources.rs` contain PostgreSQL-only `ON CONFLICT`/`RETURNING` SQL. The
-  catalog and the matrix record the limitation; a generated app stops at
-  `starter:admin` until those queries become dialect-aware.
+- Rust Studio MySQL was previously blocked by PostgreSQL-only
+  `ON CONFLICT`/`RETURNING` SQL in `access.rs`, `customers.rs` and
+  `resources.rs`; the rewrite below removed that blocker.
 - CI run `47601555796`: the MySQL job passed for Go clean, Go Studio
   admin/saas/enterprise and Rust clean with a `mysql:8.4` service container and
   no `--allow-unverified`.
 
+- Rust Studio MySQL (local 8.0.33 on 127.0.0.1:3307, 2026-12-06):
+  `lps new` completed dependencies→verify for **admin**, **saas** and
+  **enterprise**; the databases held 30/34/34 tables and the bootstrap created
+  one admin, one platform role and the Spatie grants. `lps verify` (with
+  `STARTER_TEST_DATABASE_URL=mysql://…/app_rust_studio*_test`) ran
+  `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
+  `cargo test --locked`, `npm run types:check` and `npm run build` green; the
+  framework leased `app_rust_studio*_test_1` slots (31-35 tables).
+  Template suites on MySQL: 14 tests passed. HTTP smoke on the generated admin
+  app: `/up` 200, `/login` 200, `/api/version` 200 `{"laravel":"0.2.0"}`;
+  enterprise app also returned `/up`, `/login` and `/api/version` 200.
+- PostgreSQL 17.12 (127.0.0.1:5432, 2026-12-06): `lps new` + `lps verify`
+  completed for **Go Clean**, **Rust Clean**, **Go Enterprise** and
+  **Rust Enterprise**. The databases held 9, 9, 27 and 34 public tables; the
+  suites refreshed `lps_pg_go_clean_test_1`, `lps_pg_go_enterprise_test_1`,
+  `lps_pg_rust_clean_1` and `lps_pg_rust_enterprise_test_1/2`. HTTP smoke on
+  both enterprise apps returned 200 for `/up`, `/login` and `/api/version`
+  (`{"laravel":"0.2.0"}` on Rust). This closes the 24-combination matrix; RLS
+  scope in Go and Rust tenancy remain application-level outside the documented
+  policies.
+
 ## Next
 
-1. Make Rust Studio MySQL dialect-aware (replace raw `ON CONFLICT`/`RETURNING`)
-   or keep the combination out of v1.
-2. Run the real Docker provisioner for PostgreSQL/MySQL (Docker daemon
+1. Run the real Docker provisioner for PostgreSQL/MySQL (Docker daemon
    unavailable locally; CI uses service containers).
-3. Run release installs on Windows/macOS (the portable CI job only exercises
+2. Run release installs on Windows/macOS (the portable CI job only exercises
    CLI commands).
-4. Homologate additional Spatie packages with real integration tests.
+3. Homologate additional Spatie packages with real integration tests.

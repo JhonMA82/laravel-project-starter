@@ -2,6 +2,7 @@ package catalog_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	assets "github.com/JhonMA82/laravel-project-starter"
@@ -74,6 +75,20 @@ func TestSaaSRequiresTenancy(t *testing.T) {
 
 func TestUnverifiedCombinationNeedsExplicitOptIn(t *testing.T) {
 	cat := load(t)
+	// Every real combination is verified now; mark one unverified in this
+	// copy so the opt-in gate stays covered.
+	found := false
+	for i := range cat.Combinations {
+		combo := &cat.Combinations[i]
+		if combo.Backend == "laravel-go" && combo.Template == "studio-admin" &&
+			slices.Contains(combo.Profiles, "enterprise") && slices.Contains(combo.Databases, "postgres") {
+			combo.Status = "unverified"
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("catalog has no Go enterprise PostgreSQL combination to exercise the gate")
+	}
 	_, err := cat.Resolve(catalog.Request{
 		Name: "Demo", Backend: "go", Template: "studio-admin", Profile: "enterprise", Database: "postgres",
 	})

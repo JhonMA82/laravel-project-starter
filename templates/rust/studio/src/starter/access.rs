@@ -133,24 +133,59 @@ pub async fn remove_assignments(scope_key: i64, user_id: i64) -> laravel::Result
 
 pub async fn bootstrap(name: &str, email: &str, password: Password) -> laravel::Result<()> {
     db::transaction(async |_tx| {
-        let inserted = db::query!("INSERT INTO roles (team_id, name, guard_name, created_at, updated_at) VALUES (NULL, {PLATFORM_ADMIN}, 'web', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING RETURNING id")
-            .insert_returning_id()
+        // A unique index treats NULL team ids as distinct, so an upsert cannot detect a
+        // repeated global role. Check it explicitly before inserting.
+        let configured = db::table("roles")
+            .filter(col("team_id").is_null() & col("name").eq(PLATFORM_ADMIN) & col("guard_name").eq("web"))
+            .exists()
             .await?;
-        let Some(role_id) = inserted else {
+        if configured {
             return Err(std::io::Error::other("The initial administrator has already been configured.").into());
-        };
+        }
         if User::query().filter(User::email.eq(email)).exists().await? {
             return Err(std::io::Error::other("The administrator email already exists.").into());
         }
-        let user = create!(User { name, email, password, email_verified_at: laravel::now() }).await?;
+        let user = create!(User {
+            name,
+            email,
+            password,
+            email_verified_at: laravel::now()
+        })
+        .await?;
         let user_id = user.id;
-        db::query!("INSERT INTO permissions (name, guard_name, created_at, updated_at) VALUES ({WILDCARD}, 'web', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING").insert().await?;
-        let permission_id = db::query!("SELECT id FROM permissions WHERE name = {WILDCARD} AND guard_name = 'web'").scalar::<i64>().await?
+        let role_id = db::table("roles")
+            .insert_get_id(
+                db::values! {
+                    team_id: Option::<i64>::None,
+                    name: PLATFORM_ADMIN,
+                    guard_name: "web",
+                    created_at: laravel::now(),
+                    updated_at: laravel::now(),
+                },
+                "id",
+            )
+            .await?;
+        db::table("permissions")
+            .insert_or_ignore(db::values! {
+                name: WILDCARD,
+                guard_name: "web",
+                created_at: laravel::now(),
+                updated_at: laravel::now(),
+            })
+            .await?;
+        let permission_id = db::query!("SELECT id FROM permissions WHERE name = {WILDCARD} AND guard_name = 'web'")
+            .scalar::<i64>()
+            .await?
             .ok_or_else(|| std::io::Error::other("The wildcard permission was not returned."))?;
-        db::query!("INSERT INTO role_has_permissions (role_id, permission_id) VALUES ({role_id}, {permission_id}) ON CONFLICT DO NOTHING").insert().await?;
-        db::query!("INSERT INTO model_has_roles (team_id, role_id, model_id, model_type) VALUES (0, {role_id}, {user_id}, 'user') ON CONFLICT DO NOTHING").insert().await?;
+        db::table("role_has_permissions")
+            .insert_or_ignore(db::values! { role_id: role_id, permission_id: permission_id })
+            .await?;
+        db::table("model_has_roles")
+            .insert_or_ignore(db::values! { team_id: 0_i64, role_id: role_id, model_id: user_id, model_type: "user" })
+            .await?;
         Ok(())
-    }).await
+    })
+    .await
 }
 
 #[derive(db::FromRow, Serialize)]
@@ -293,26 +328,35 @@ async fn role_edit(actor: &User, scope: Scope, id: Option<i64>, form: RoleInput)
                 .delete()
                 .await?;
             role_id
-        } else if key == 0 {
-            db::query!("INSERT INTO roles (team_id, name, guard_name, created_at, updated_at) VALUES (NULL, {form.name}, 'web', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id")
-                .insert_returning_id()
-                .await?
-                .ok_or_else(|| std::io::Error::other("A role ID was not returned."))?
         } else {
-            db::query!("INSERT INTO roles (team_id, name, guard_name, created_at, updated_at) VALUES ({key}, {form.name}, 'web', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id")
-                .insert_returning_id()
+            let team_id = if key == 0 { None } else { Some(key) };
+            db::table("roles")
+                .insert_get_id(
+                    db::values! {
+                        team_id: team_id,
+                        name: form.name.as_str(),
+                        guard_name: "web",
+                        created_at: laravel::now(),
+                        updated_at: laravel::now(),
+                    },
+                    "id",
+                )
                 .await?
-                .ok_or_else(|| std::io::Error::other("A role ID was not returned."))?
         };
 
         for permission in &grants {
-            db::query!("INSERT INTO permissions (name, guard_name, created_at, updated_at) VALUES ({permission}, 'web', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING")
-                .insert()
+            db::table("permissions")
+                .insert_or_ignore(db::values! {
+                    name: permission.as_str(),
+                    guard_name: "web",
+                    created_at: laravel::now(),
+                    updated_at: laravel::now(),
+                })
                 .await?;
             let permission_id = db::query!("SELECT id FROM permissions WHERE name = {permission} AND guard_name = 'web'").scalar::<i64>().await?
                 .ok_or_else(|| std::io::Error::other("A permission ID was not returned."))?;
-            db::query!("INSERT INTO role_has_permissions (role_id, permission_id) VALUES ({role_id}, {permission_id}) ON CONFLICT DO NOTHING")
-                .insert()
+            db::table("role_has_permissions")
+                .insert_or_ignore(db::values! { role_id: role_id, permission_id: permission_id })
                 .await?;
         }
         let action = if id.is_some() { "role.updated" } else { "role.created" };
@@ -688,7 +732,9 @@ async fn assign_roles(actor: &User, scope: Scope, target: i64, input: AssignRole
             db::query!("DELETE FROM model_has_roles WHERE team_id = {key} AND model_id = {target} AND role_id = {role_id} AND model_type = 'user'").delete().await?;
         }
         for role_id in proposed.difference(&existing) {
-            db::query!("INSERT INTO model_has_roles (team_id, role_id, model_id, model_type) VALUES ({key}, {role_id}, {target}, 'user') ON CONFLICT DO NOTHING").insert().await?;
+            db::table("model_has_roles")
+                .insert_or_ignore(db::values! { team_id: key, role_id: *role_id, model_id: target, model_type: "user" })
+                .await?;
         }
         write_audit(tx, actor, scope, "user.roles_updated", "user", target, serde_json::json!({"roles": proposed})).await?;
         Ok(())

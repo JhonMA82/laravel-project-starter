@@ -129,17 +129,14 @@ struct ContactForm {
 
 pub(super) async fn lock_customer(tx: &mut AnyTransaction<'_>, scope: Scope, id: i64) -> laravel::Result<()> {
     let scope_id = scope.key();
-    let row = if matches!(tx.driver(), db::Driver::Postgres) {
-        db::query!(
-            tx,
-            "SELECT id FROM customers WHERE scope_id = {scope_id} AND id = {id} FOR UPDATE"
-        )
-        .select_one()
-        .await?
+    let row = if matches!(tx.driver(), db::Driver::Sqlite) {
+        db::query!(tx, "SELECT id FROM customers WHERE scope_id = {scope_id} AND id = {id}")
+            .select_one()
+            .await?
     } else {
         db::query!(
             tx,
-            "UPDATE customers SET id = id WHERE scope_id = {scope_id} AND id = {id} RETURNING id"
+            "SELECT id FROM customers WHERE scope_id = {scope_id} AND id = {id} FOR UPDATE"
         )
         .select_one()
         .await?

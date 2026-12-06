@@ -469,11 +469,6 @@ fn columns(resource: &Resource, input: &Map<String, Value>) -> laravel::Result<V
     }
 }
 
-fn parameter(index: usize) -> String {
-    // PostgreSQL and SQLite both accept numbered dollar parameters.
-    format!("${index}")
-}
-
 async fn save(resource: &Resource, user: &User, request: &Request, id: Option<i64>) -> laravel::Result<Redirect> {
     let action = if id.is_some() { "update" } else { "create" };
     let scope = resource.authorize(request, user, action).await?;
@@ -492,14 +487,11 @@ async fn save(resource: &Resource, user: &User, request: &Request, id: Option<i6
                     .get(field.name)
                     .is_none_or(|value| value.is_null() || value.as_str().is_some_and(|s| s.trim().is_empty()))
                 {
-                    let sql = format!("SELECT id FROM \"{table}\" WHERE scope_id = $1 AND id = $2");
-                    let linked = tx
-                        .query(AssertSqlSafe(sql))
-                        .bind(scope.key())
-                        .bind(value.clone())
-                        .select_one()
+                    let linked = db::table(table)
+                        .filter(col("scope_id").eq(scope.key()) & col("id").eq(value.clone()))
+                        .exists()
                         .await?;
-                    if linked.is_none() {
+                    if !linked {
                         return Err(InvalidInput::new()
                             .with(field.name, "The linked record is unavailable.")
                             .into());
@@ -526,7 +518,7 @@ async fn save(resource: &Resource, user: &User, request: &Request, id: Option<i6
 }
 
 async fn write(
-    tx: &mut AnyTransaction<'_>,
+    _tx: &mut AnyTransaction<'_>,
     resource: &Resource,
     scope: Scope,
     id: Option<i64>,
@@ -534,71 +526,55 @@ async fn write(
 ) -> laravel::Result<i64> {
     let table = resource.table;
     let changed_at = laravel::now();
-    let index = values.len() + 1;
-    let mut query = if let Some(id) = id {
-        let assignments = values
-            .iter()
-            .enumerate()
-            .map(|(i, (name, _))| format!("\"{name}\" = {}", parameter(i + 1)))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let sql = format!(
-            "UPDATE \"{table}\" SET {assignments}, updated_at = {} WHERE scope_id = {} AND id = {} RETURNING id",
-            parameter(index),
-            parameter(index + 1),
-            parameter(index + 2)
-        );
-        let mut query = tx.query(AssertSqlSafe(sql));
-        for (_, value) in values {
-            query = query.bind(value.clone());
+    let mut changes = db::Values::new();
+    for (name, value) in values {
+        changes = changes.set(*name, value.clone());
+    }
+    let result: laravel::Result<i64> = if let Some(id) = id {
+        match db::table(table)
+            .filter(col("scope_id").eq(scope.key()) & col("id").eq(id))
+            .update(changes.set("updated_at", changed_at))
+            .await
+        {
+            Ok(0) => Err(laravel::abort(404)),
+            Ok(_) => Ok(id),
+            Err(error) => Err(error),
         }
-        query.bind(changed_at).bind(scope.key()).bind(id)
     } else {
-        let names = values
-            .iter()
-            .map(|(name, _)| format!("\"{name}\""))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let placeholders = (1..=index + 2).map(parameter).collect::<Vec<_>>().join(", ");
-        let sql = format!(
-            "INSERT INTO \"{table}\" ({names}, scope_id, created_at, updated_at) VALUES ({placeholders}) RETURNING id"
-        );
-        let mut query = tx.query(AssertSqlSafe(sql));
-        for (_, value) in values {
-            query = query.bind(value.clone());
-        }
-        query.bind(scope.key()).bind(changed_at.clone()).bind(changed_at)
+        let row = changes
+            .set("scope_id", scope.key())
+            .set("created_at", changed_at.clone())
+            .set("updated_at", changed_at);
+        db::table(table).insert_get_id(row, "id").await
     };
-    query = query.use_write_connection();
-    let result = query.select_one().await;
-    if let Err(error) = &result {
-        if db::is_unique_violation(error) {
-            let mut errors = InvalidInput::new();
-            for field in resource.fields.iter().filter(|field| field.unique) {
-                errors.add(field.name, "Check that the value is unique.");
+    match result {
+        Ok(id) => Ok(id),
+        Err(error) => {
+            if db::is_unique_violation(&error) {
+                let mut errors = InvalidInput::new();
+                for field in resource.fields.iter().filter(|field| field.unique) {
+                    errors.add(field.name, "Check that the value is unique.");
+                }
+                return Err(errors.into());
             }
-            return Err(errors.into());
-        }
-        if db::is_foreign_key_violation(error) {
-            return Err(laravel::abort(409));
+            if db::is_foreign_key_violation(&error) {
+                return Err(laravel::abort(409));
+            }
+            Err(error)
         }
     }
-    result?.or_abort(404)?.try_get("id")
 }
 
 async fn remove(resource: &Resource, user: &User, request: &Request, ids: BTreeSet<i64>) -> laravel::Result<Redirect> {
     let scope = resource.authorize(request, user, "delete").await?;
     db::transaction(async |tx| {
-        let sql = format!("DELETE FROM \"{}\" WHERE scope_id = $1 AND id = $2", resource.table);
         for id in ids {
             #[cfg(feature = "customers")]
             if resource.key == "customers" {
                 super::customers::ensure_deletable(tx, scope, id).await?;
             }
-            let affected = tx
-                .query(AssertSqlSafe(sql.clone()))
-                .bind(scope.key())
-                .bind(id)
+            let affected = db::table(resource.table)
+                .filter(col("scope_id").eq(scope.key()) & col("id").eq(id))
                 .delete()
                 .await;
             if affected.as_ref().is_err_and(db::is_foreign_key_violation) {
