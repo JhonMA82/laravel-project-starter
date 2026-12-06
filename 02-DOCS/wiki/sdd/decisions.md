@@ -51,3 +51,5 @@ Why missed — generated apps require setup, but direct `npm run dev` bypassed t
 - Recommendation: option 1 for v1 (smallest correct enforcement with an
   executed negative test); option 2 as the next architecture slice. Not
   implemented yet; do not claim AC10.
+
+- 2026-12-06: AC10 is enforced in Go only for v1. PostgreSQL RLS uses `FORCE ROW LEVEL SECURITY` on `starter_documents` and `starter_notifications`, tenant-scoped `audit_events` reads with open inserts, and `SET LOCAL app.organization_id` inside a per-request transaction. Rust keeps application-level tenancy and is documented as such. Evidence: RLS test with a non-owner role passes on PostgreSQL 18.7 and fails (`alpha documents = 3`) when RLS is disabled; generated Go SaaS on PostgreSQL and SQLite pass `lps verify`.

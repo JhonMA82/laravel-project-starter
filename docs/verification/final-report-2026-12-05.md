@@ -142,5 +142,8 @@ The blocking install path, secret separation, Python removal, selective environm
   9 passed, 3 skipped; desktop/tablet/mobile light and dark screenshots
   captured. The Go suite also passed 7/7 against PostgreSQL after the E2E
   runner learned `STARTER_E2E_DATABASE_URL`.
-- Still open: RLS policies/context (AC10), MySQL, release installs, and
-  additional Spatie homologation.
+- PostgreSQL RLS (AC10) is implemented in Go: `FORCE ROW LEVEL SECURITY` on
+  documents and notifications, tenant-scoped audit reads, and `SET LOCAL`
+  inside a per-request transaction. The non-owner-role test passes and fails
+  when RLS is disabled. Rust keeps application-level isolation by decision.
+- Still open: MySQL, release installs, and additional Spatie homologation.

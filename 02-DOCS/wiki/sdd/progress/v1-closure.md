@@ -2,9 +2,9 @@
 
 - Spec: `02-DOCS/wiki/sdd/specs/v1-closure.md`
 - Status: in progress. Secrets, Python removal, environment manager, unified
-  install, Go foundation, PostgreSQL migrations and the full SQLite/PostgreSQL
-  CI matrix are closed with executed evidence. RLS, MySQL/MySQL services and
-  release installs on Windows/macOS remain open or partial.
+  install, Go foundation, PostgreSQL migrations/RLS and the full
+  SQLite/PostgreSQL CI matrix are closed with executed evidence. MySQL/services
+  and release installs on Windows/macOS remain open or partial.
 
 ## Ledger
 
@@ -20,7 +20,7 @@
 | C8 Go foundation | done | generated Go Studio `go test ./...`: auth flows, token API, RBAC, tenancy |
 | C9 Shared frontend | done | `npm ci`, `npm run types:check`, `npm run build` in generated Studio; composition test |
 | C10 Self-update | done (fake release) | `go test ./internal/selfupdate`; checksum, dry-run and atomic replace |
-| C11 PostgreSQL/RLS | partial | CI run `47594406748`: postgres go/rust admin+saas green; local PostgreSQL 18.7 completed `lps new` for Go admin and `go test ./...` used `app_test_1` (28 tables). RLS policies/context are **not implemented**; AC10 remains open |
+| C11 PostgreSQL/RLS | done (Go RLS; Rust app-level) | CI run `47594406748`: postgres go/rust admin+saas green; local PostgreSQL 18.7 completed `lps new` for Go admin and `go test ./...` used `app_test_1` (28 tables). RLS migration + `tenant.WithDBTenant` on documents/notifications and audit reads; `TestPostgresRowLevelSecurityIsolatesTenantTables` passes and fails with RLS disabled. Rust keeps application-level scope by decision |
 | C12 Windows/macOS/MySQL | partial | CI run `47594406748`: portable ubuntu/macos/windows green (catalog commands only); MySQL and release installs were not run |
 
 ## Executed evidence (2026-12-06 UTC)
@@ -42,14 +42,22 @@
 - Go Playwright on PostgreSQL: **7/7 passed** against `app_e2e` after
   `tools/e2e-server.mjs` learned `STARTER_E2E_DATABASE_URL` (SQLite remains the
   default).
+- Go PostgreSQL RLS: migration `0006` enables `FORCE ROW LEVEL SECURITY` on
+  `starter_documents` and `starter_notifications` (tenant isolation) and scopes
+  `audit_events` reads while keeping inserts open. `tenant.WithDBTenant` sets
+  `app.organization_id` with `SET LOCAL` inside a transaction for web requests,
+  bearer API calls and the export job. Generated SaaS on PostgreSQL:
+  `lps verify` green; `TestPostgresRowLevelSecurityIsolatesTenantTables` passes
+  with a non-owner role and fails (`alpha documents = 3`) when RLS is disabled.
+- Generated Go SaaS on SQLite: `lps new` plus `lps verify` green; the RLS test
+  skips as PostgreSQL-only.
+- Catalog: Go admin/saas and Rust admin/saas `postgres` are `verified` from CI
+  `47594406748`; enterprise/clean `postgres` stay `unverified`. Dry-runs confirm
+  admin/saas resolve without `--allow-unverified` and enterprise is refused.
 
 ## Next
 
-1. Decide and implement PostgreSQL RLS (AC10): per-request transaction with
-   `SET LOCAL app.scope_id` plus policies on tenant tables. Go has a workable
-   `db.Transaction` seam; Rust requires a request-scoped transaction seam the
-   framework does not expose, so scope the decision before coding.
-2. Homologate MySQL and the real Docker service provisioner.
-3. Run release installs on Windows/macOS (the portable CI job only exercises
+1. Homologate MySQL and the real Docker service provisioner.
+2. Run release installs on Windows/macOS (the portable CI job only exercises
    CLI commands).
-4. Homologate additional Spatie packages with real integration tests.
+3. Homologate additional Spatie packages with real integration tests.
