@@ -89,7 +89,7 @@ combinations:
     profiles: [enterprise]
     databases: [postgres]
     status: verified
-    evidence: Local PostgreSQL 17.12 on 2026-12-06, lps new + lps verify; go test ran in lps_pg_go_enterprise_test_1 (27 tables); HTTP /up, /login and /api/version returned 200. RLS covers documents, notifications and audit reads; enterprise tables keep application-level filters.
+    evidence: Local PostgreSQL 17.12 on 2026-12-06, lps new + lps verify; go test ran in lps_pg_go_enterprise_test_1 (27 tables); HTTP /up, /login and /api/version returned 200. RLS covers documents, notifications, approvals, exports and the webhook tables; api tokens stay application-scoped because auth resolves them before the organization is known.
   - backend: laravel-go
     template: studio-admin
     profiles: [admin, saas, enterprise]

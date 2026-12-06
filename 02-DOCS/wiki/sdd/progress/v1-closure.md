@@ -20,7 +20,7 @@
 | C8 Go foundation | done | generated Go Studio `go test ./...`: auth flows, token API, RBAC, tenancy |
 | C9 Shared frontend | done | `npm ci`, `npm run types:check`, `npm run build` in generated Studio; composition test |
 | C10 Self-update | done (fake release) | `go test ./internal/selfupdate`; checksum, dry-run and atomic replace |
-| C11 PostgreSQL/RLS | done (Go RLS; Rust app-level) | CI run `47597016872`: postgres go/rust admin+saas green; local PostgreSQL 18.7 completed `lps new` for Go admin and `go test ./...` used `app_test_1` (28 tables). RLS migration + `tenant.WithDBTenant` on documents/notifications and audit reads; `TestPostgresRowLevelSecurityIsolatesTenantTables` passes and fails with RLS disabled. Rust keeps application-level scope by decision |
+| C11 PostgreSQL/RLS | done (Go RLS; Rust app-level) | CI run `47597016872`: postgres go/rust admin+saas green; local PostgreSQL 18.7 completed `lps new` for Go admin. Migration `0006` applies `FORCE ROW LEVEL SECURITY` to documents, notifications and audit reads (inserts stay open); forward-only `0007` extends the same policy to approvals, exports and the webhook inbox/endpoints/deliveries, so existing apps receive it on update. `starter_api_tokens` stays application-scoped because auth resolves it before the tenant. `tenant.WithDBTenant` covers web requests, bearer API calls, the export job and the webhook delivery job. `TestPostgresRowLevelSecurityIsolatesTenantTables` proves counts and cross-tenant writes with a non-owner role; it fails with RLS disabled. Rust keeps application-level scope by decision |
 | C12 Windows/macOS platforms | partial | CI runs `47597016872` (portable) and `47601555796` (MySQL matrix green for Go clean, Go Studio admin/saas/enterprise and Rust clean). Release installs on Windows/macOS were not run |
 | C13 Rust Studio MySQL | done | MySQL 8.0.33 local: `lps new` + `lps verify` for admin (30 tables), saas (34) and enterprise (34); suites ran in `app_rust_studio*_test_1` slots (31-35 tables); HTTP `/up`, `/login`, `/api/version` returned 200; `cargo clippy --all-targets -D warnings` green |
 | C14 PostgreSQL remaining combos | done | PostgreSQL 17.12 local: `lps new` + `lps verify` for Go Clean (9 tables), Rust Clean (9), Go Enterprise (27) and Rust Enterprise (34); tests ran in `lps_pg_*` test slots; HTTP 200 on `/up`, `/login`, `/api/version` for both enterprise apps. All 24 backend/profile/database combinations are verified |
@@ -89,6 +89,15 @@
   (`{"laravel":"0.2.0"}` on Rust). This closes the 24-combination matrix; RLS
   scope in Go and Rust tenancy remain application-level outside the documented
   policies.
+- Enterprise RLS (2026-12-06, PostgreSQL 17.12): a fresh Go Enterprise app ran
+  `lps new` green with forward-only migration `0007` and the new job context. Verbose run:
+  `TestPostgresRowLevelSecurityIsolatesTenantTables`,
+  `TestAnotherTenantCannotSeeEnterpriseRecords`,
+  `TestOutgoingWebhookIsSignedAndDelivered` and
+  `TestOutgoingWebhookIsTenantScoped` all PASS (`go test ./tests/feature -v`);
+  the suite refreshed `lps_pg_go_rls_test_1`. The same template also generated
+  and verified a Go Enterprise SQLite app. `starter_api_tokens` remains outside
+  RLS by design; see the tenancy docs.
 
 ## Next
 

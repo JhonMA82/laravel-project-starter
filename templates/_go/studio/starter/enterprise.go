@@ -21,6 +21,7 @@ import (
 
 	"app/jobs"
 	"app/models"
+	"app/tenant"
 )
 
 func ShowEnterprise(r *web.Request) *web.Response {
@@ -282,11 +283,14 @@ func ReceiveWebhook(r *web.Request) *web.Response {
 	if !hmac.Equal([]byte(expected), []byte(signature)) {
 		return web.Abort(401)
 	}
-	if err := db.Table("starter_webhook_inbox").Insert(r, db.Values{
-		"organization_id": token.OrganizationID, "token_id": token.ID, "event_id": eventID,
-		"topic": topic, "event": topic, "payload": string(body), "signature": signature,
-		"received_at": time.Now().UTC(), "created_at": time.Now().UTC(),
-	}); err != nil {
+	err = tenant.WithDBTenant(r, token.OrganizationID, func(txCtx context.Context) error {
+		return db.Table("starter_webhook_inbox").Insert(txCtx, db.Values{
+			"organization_id": token.OrganizationID, "token_id": token.ID, "event_id": eventID,
+			"topic": topic, "event": topic, "payload": string(body), "signature": signature,
+			"received_at": time.Now().UTC(), "created_at": time.Now().UTC(),
+		})
+	})
+	if err != nil {
 		if db.IsUniqueViolation(err) {
 			return web.Abort(409)
 		}
@@ -386,7 +390,7 @@ func DispatchWebhook(ctx context.Context, organizationID int64, topic string, pa
 		if err != nil {
 			return err
 		}
-		if _, err := queue.Dispatch(ctx, jobs.DeliverWebhook{DeliveryID: deliveryID}); err != nil {
+		if _, err := queue.Dispatch(ctx, jobs.DeliverWebhook{DeliveryID: deliveryID, OrganizationID: organizationID}); err != nil {
 			return err
 		}
 	}

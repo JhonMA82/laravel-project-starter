@@ -9,25 +9,28 @@ token. Cada consulta con alcance lleva además su predicado explícito de
 
 PostgreSQL añade una frontera de base de datos:
 
-- `starter_documents` y `starter_notifications` usan una política
-  `tenant_isolation` para lectura y escritura.
+- `starter_documents`, `starter_notifications`, `starter_approvals`,
+  `starter_exports`, `starter_webhook_inbox`, `starter_webhook_endpoints` y
+  `starter_webhook_deliveries` usan una política `tenant_isolation` para lectura
+  y escritura.
 - `audit_events` limita las lecturas a la organización activa pero mantiene
   abiertas las inserciones, porque crear o cambiar de organización y las
   acciones de plataforma auditan otra organización. La tabla sigue siendo
   append-only.
+- `starter_api_tokens` queda fuera de RLS: las peticiones bearer y de webhooks
+  deben resolver el token antes de conocer la organización. El hash
+  inadivinable acota esa búsqueda y solo aporta el tenant de las consultas
+  posteriores.
 - La organización activa viaja en el ajuste `app.organization_id`.
   `tenant.WithDBTenant` abre una transacción, lo fija con `SET LOCAL` y ejecuta
-  dentro la petición, la llamada API o el job de exportación. Las conexiones del
-  pool nunca conservan el ajuste.
+  dentro la petición web, la llamada API, el job de exportación y el job de
+  entrega de webhooks. Las conexiones del pool nunca conservan el ajuste.
 - Las tablas usan `FORCE ROW LEVEL SECURITY`, así que el propietario también
   queda sujeto a las políticas.
 
 Conecta la aplicación con un rol que no sea superusuario: PostgreSQL siempre
 salta RLS para superusuarios. SQLite y MySQL no tienen RLS: se apoyan solo en
-los predicados de aplicación. Las tablas enterprise (`starter_approvals`,
-`starter_exports`, endpoints y entregas de webhooks, tokens de API y bandeja de
-webhooks) siguen apoyándose en los predicados de aplicación y las claves
-compuestas en v1.
+los predicados de aplicación.
 
 ## Rust
 

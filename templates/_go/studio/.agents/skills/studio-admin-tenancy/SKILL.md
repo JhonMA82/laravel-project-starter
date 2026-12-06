@@ -28,8 +28,9 @@ Membership roles:
 
 ## PostgreSQL row-level security
 
-- Migration `0006_01_01_000000_add_postgres_row_level_security` enables `FORCE ROW LEVEL SECURITY` on `starter_documents` and `starter_notifications`, and scopes `audit_events` reads while keeping inserts open.
-- `tenant.WithDBTenant(ctx, organizationID, fn)` sets `app.organization_id` with `SET LOCAL` inside a transaction. Web requests, bearer API calls and `jobs.ExportDocuments` use it; scope 0 is the global scope.
+- Migration `0006_01_01_000000_add_postgres_row_level_security` enables `FORCE ROW LEVEL SECURITY` on `starter_documents` and `starter_notifications`, and scopes `audit_events` reads while keeping inserts open. Forward-only `0007_01_01_000000_extend_enterprise_row_level_security` extends the same policy to `starter_approvals`, `starter_exports`, `starter_webhook_inbox`, `starter_webhook_endpoints` and `starter_webhook_deliveries`, so existing apps get it on update. `starter_api_tokens` stays application-scoped because bearer and webhook requests must resolve the token before the organization is known.
+- `tenant.WithDBTenant` covers web requests, bearer API calls, the export job and the webhook delivery job.
+- `tenant.WithDBTenant` sets `app.organization_id` with `SET LOCAL` inside a transaction; scope 0 is the global scope and runs without opening one.
 - Connect the app with a non-superuser role: PostgreSQL superusers bypass RLS. `TestPostgresRowLevelSecurityIsolatesTenantTables` proves the boundary with a temporary non-owner role.
 
 ## Invitations

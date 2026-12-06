@@ -43,6 +43,53 @@ func TestPostgresRowLevelSecurityIsolatesTenantTables(t *testing.T) {
 		}
 	}
 
+	now := time.Now().UTC()
+	type orgFixture struct {
+		organizationID int64
+		userID         int64
+		suffix         string
+	}
+	tenantRows := func(f orgFixture, endpointID int64) map[string]db.Values {
+		return map[string]db.Values{
+			"starter_approvals": {
+				"organization_id": f.organizationID, "requested_by": f.userID,
+				"subject": "rls approval " + f.suffix, "status": "pending", "created_at": now,
+			},
+			"starter_exports": {
+				"organization_id": f.organizationID, "user_id": f.userID,
+				"resource": "documents", "status": "completed", "path": "",
+				"row_count": int64(0), "truncated": false, "created_at": now, "updated_at": now,
+			},
+			"starter_webhook_deliveries": {
+				"endpoint_id": endpointID, "organization_id": f.organizationID,
+				"event_id": "delivery-" + f.suffix, "topic": "rls.test", "payload": "{}",
+				"status": "delivered", "attempts": int64(1), "last_error": "", "created_at": now,
+			},
+			"starter_webhook_inbox": {
+				"organization_id": f.organizationID, "token_id": "token-" + f.suffix,
+				"event_id": "inbox-" + f.suffix, "topic": "rls.test", "event": "rls.test",
+				"payload": "{}", "signature": "sig-" + f.suffix, "received_at": now, "created_at": now,
+			},
+		}
+	}
+	fixtures := []orgFixture{{alpha.ID, userA.ID, "alpha"}, {bravo.ID, userB.ID, "bravo"}}
+	rows := make(map[string]map[string]db.Values, len(fixtures))
+	for _, f := range fixtures {
+		endpointID, err := db.Table("starter_webhook_endpoints").InsertGetID(ctx, db.Values{
+			"organization_id": f.organizationID, "url": "https://" + f.suffix + ".example.test/hook",
+			"secret": "secret-" + f.suffix, "active": true, "created_at": now, "updated_at": now,
+		})
+		if err != nil {
+			t.Fatalf("create %s webhook endpoint: %v", f.suffix, err)
+		}
+		rows[f.suffix] = tenantRows(f, endpointID)
+		for table, values := range rows[f.suffix] {
+			if err := db.Table(table).Insert(ctx, values); err != nil {
+				t.Fatalf("create %s %s: %v", f.suffix, table, err)
+			}
+		}
+	}
+
 	role := fmt.Sprintf("lps_rls_%d", time.Now().UnixNano())
 	if _, err := db.Unprepared(ctx, "create role "+role+" nologin"); err != nil {
 		t.Skipf("cannot create a probe role: %v", err)
@@ -54,7 +101,7 @@ func TestPostgresRowLevelSecurityIsolatesTenantTables(t *testing.T) {
 	if _, err := db.Unprepared(ctx, "grant usage on schema public to "+role); err != nil {
 		t.Fatalf("grant schema: %v", err)
 	}
-	if _, err := db.Unprepared(ctx, "grant select, insert on starter_documents, starter_notifications, audit_events to "+role); err != nil {
+	if _, err := db.Unprepared(ctx, "grant select, insert on starter_documents, starter_notifications, audit_events, starter_approvals, starter_exports, starter_webhook_inbox, starter_webhook_endpoints, starter_webhook_deliveries to "+role); err != nil {
 		t.Fatalf("grant tables: %v", err)
 	}
 	if _, err := db.Unprepared(ctx, "grant usage, select on all sequences in schema public to "+role); err != nil {
@@ -106,6 +153,20 @@ func TestPostgresRowLevelSecurityIsolatesTenantTables(t *testing.T) {
 	if got := count(0, "starter_documents"); got != 0 {
 		t.Fatalf("unset scope documents = %d, want 0", got)
 	}
+	for _, table := range []string{
+		"starter_approvals", "starter_exports", "starter_webhook_endpoints",
+		"starter_webhook_deliveries", "starter_webhook_inbox",
+	} {
+		if got := count(alpha.ID, table); got != 1 {
+			t.Fatalf("alpha %s = %d, want 1", table, got)
+		}
+		if got := count(bravo.ID, table); got != 1 {
+			t.Fatalf("bravo %s = %d, want 1", table, got)
+		}
+	}
+	if got := count(0, "starter_approvals"); got != 0 {
+		t.Fatalf("unset scope approvals = %d, want 0", got)
+	}
 
 	err := inProbe(alpha.ID, func(txCtx context.Context) error {
 		err := db.Table("starter_documents").Insert(txCtx, db.Values{
@@ -116,6 +177,33 @@ func TestPostgresRowLevelSecurityIsolatesTenantTables(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("cross-tenant document insert succeeded under RLS")
+	}
+
+	nonce := strconv.FormatInt(time.Now().UnixNano(), 10)
+	for table, values := range rows["bravo"] {
+		values := values
+		switch table {
+		case "starter_webhook_deliveries":
+			values["event_id"] = "cross-" + nonce
+		case "starter_webhook_inbox":
+			values["token_id"] = "cross-" + nonce
+			values["event_id"] = "cross-" + nonce
+			values["signature"] = "cross-" + nonce
+		}
+		if err := inProbe(alpha.ID, func(txCtx context.Context) error {
+			return db.Table(table).Insert(txCtx, values)
+		}); err == nil {
+			t.Fatalf("cross-tenant %s insert succeeded under RLS", table)
+		}
+	}
+	if err := inProbe(alpha.ID, func(txCtx context.Context) error {
+		_, err := db.Table("starter_webhook_endpoints").InsertGetID(txCtx, db.Values{
+			"organization_id": bravo.ID, "url": "https://cross-" + nonce + ".example.test/hook",
+			"secret": "cross", "active": true, "created_at": now, "updated_at": now,
+		})
+		return err
+	}); err == nil {
+		t.Fatal("cross-tenant webhook endpoint insert succeeded under RLS")
 	}
 
 	if err := inProbe(alpha.ID, func(txCtx context.Context) error {

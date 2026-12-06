@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/models"
+	"app/tenant"
 )
 
 const maxWebhookAttempts = 5
@@ -25,10 +26,15 @@ const maxWebhookAttempts = 5
 // backoff. The receiver verifies X-Webhook-Signature over
 // timestamp + "." + raw body.
 type DeliverWebhook struct {
-	DeliveryID int64
+	DeliveryID     int64
+	OrganizationID int64
 }
 
 func (j DeliverWebhook) Handle(ctx context.Context) error {
+	return tenant.WithDBTenant(ctx, j.OrganizationID, j.handle)
+}
+
+func (j DeliverWebhook) handle(ctx context.Context) error {
 	delivery, err := db.Table("starter_webhook_deliveries").Find[models.WebhookDelivery](ctx, j.DeliveryID)
 	if err != nil {
 		return nil // deleted endpoint or delivery; nothing to retry
