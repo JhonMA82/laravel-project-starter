@@ -105,6 +105,48 @@ func TestPostgresStartsIsolatedContainerAndRewritesEnv(t *testing.T) {
 	}
 }
 
+func TestMySQLStartsIsolatedContainerAndWaitsForQueries(t *testing.T) {
+	dir := writeApp(t, "mysql://app_user:secret@127.0.0.1:59999/app_db")
+	runner := &fakeRunner{}
+	result, err := Ensure(context.Background(), Options{
+		Dir: dir, Identifier: "demo-app", Database: "mysql", Docker: true, Runner: runner,
+		Wait: func(address string) error {
+			if strings.HasSuffix(address, ":59999") {
+				return os.ErrDeadlineExceeded
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Created || !strings.HasPrefix(result.Container, "lps-demo-app-mysql") {
+		t.Fatalf("result = %#v", result)
+	}
+	if len(runner.calls) != 2 || runner.calls[0][1] != "run" || runner.calls[1][1] != "exec" {
+		t.Fatalf("calls = %#v", runner.calls)
+	}
+	run := strings.Join(runner.calls[0], " ")
+	for _, expected := range []string{"mysql:8.4", "MYSQL_USER=app_user", "MYSQL_PASSWORD=secret", "MYSQL_DATABASE=app_db"} {
+		if !strings.Contains(run, expected) {
+			t.Fatalf("docker args missing %q: %s", expected, run)
+		}
+	}
+	probe := strings.Join(runner.calls[1], " ")
+	for _, expected := range []string{"--protocol=tcp", "-u app_user", "-psecret", "select 1", "app_db"} {
+		if !strings.Contains(probe, expected) {
+			t.Fatalf("readiness probe missing %q: %s", expected, probe)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(dir, ".env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "59999") || !strings.Contains(string(data), "mysql://app_user:secret@127.0.0.1:") {
+		t.Fatalf(".env was not rewritten: %s", data)
+	}
+}
+
 func TestPostgresWithoutDockerFailsActionably(t *testing.T) {
 	dir := writeApp(t, "postgres://app_user:secret@127.0.0.1:59999/app_db")
 	_, err := Ensure(context.Background(), Options{

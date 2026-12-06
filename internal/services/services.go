@@ -181,6 +181,11 @@ func ensureServer(ctx context.Context, options Options, envPath string) (Result,
 	if err := waitUntil(ctx, options.Wait, newAddress, 60*time.Second); err != nil {
 		return Result{}, fmt.Errorf("%s container did not become ready at %s: %w", options.Database, newAddress, err)
 	}
+	if options.Database == "mysql" {
+		if err := waitMySQL(ctx, options.Runner, options.Dir, name, userFrom(dsn), passwordFrom(parsed), databaseFrom(parsed)); err != nil {
+			return Result{}, fmt.Errorf("mysql container did not accept queries: %w", err)
+		}
+	}
 	parsed.Host = newAddress
 	values["DATABASE_URL"] = parsed.String()
 	if err := options.WriteEnv(envPath, values); err != nil {
@@ -213,6 +218,29 @@ func waitUntil(ctx context.Context, wait func(string) error, address string, tim
 	}
 	if last == nil {
 		last = errors.New("timeout")
+	}
+	return last
+}
+
+// waitMySQL waits until the container accepts an authenticated query for the
+// application's database. An open port alone is not readiness: MySQL accepts
+// TCP before the entrypoint has created the user and database.
+func waitMySQL(ctx context.Context, runner Runner, dir, container, user, password, database string) error {
+	deadline := time.Now().Add(60 * time.Second)
+	var last error
+	for time.Now().Before(deadline) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		output, err := runner.Run(ctx, dir, "docker", []string{
+			"exec", container, "mysql", "--protocol=tcp", "-h", "127.0.0.1",
+			"-u", user, "-p" + password, "-e", "select 1", database,
+		})
+		if err == nil {
+			return nil
+		}
+		last = fmt.Errorf("%v: %s", err, strings.TrimSpace(output))
+		time.Sleep(500 * time.Millisecond)
 	}
 	return last
 }
