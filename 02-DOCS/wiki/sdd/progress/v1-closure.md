@@ -1,10 +1,10 @@
 # Progress — v1 closure
 
 - Spec: `02-DOCS/wiki/sdd/specs/v1-closure.md`
-- Status: in progress. Secrets, Python removal, environment manager, unified
-  install, Go foundation, PostgreSQL migrations/RLS and MySQL for Go Clean/Studio
-  plus Rust Clean/Studio are closed with executed evidence. The real Docker
-  provisioner and release installs on Windows/macOS remain open or partial.
+- Status: v1 gates closed except visual fidelity, the full journal failure
+  matrix and the per-OS dev-loop smoke test. The clean installer, real Docker
+  provisioner, all 24 data combinations and release installs on Windows/macOS
+  have executed CI evidence. No public release has been published.
 
 ## Ledger
 
@@ -13,15 +13,15 @@
 | C1 secrets | done | `go test ./internal/compose ./internal/redact`; plans/JSON have no secret; `.env` 0600; two projects differ |
 | C2 Python removal | done | `go run ./cmd/legacy-check --root .`; `git ls-files '*.py'` empty; `go test ./internal/upstream`; `node --check` both E2E runners |
 | C3 Rust generators | done | `cargo clippy --locked --all-targets -- -D warnings`; generated resource migration/tests passed in a copied app |
-| C4 Environment Manager | partial | `go test ./internal/envmgr` (fake HTTP/runner, checksum, traversal, selective plan); real install not executed because both toolchains exist |
-| C5 Unified install | done (Go) | `lps new` completed dependencies→verify for Go clean; `.lps/install.json`; `lps setup --json` one envelope and skipped stages |
-| C6 Services | partial | `go test ./internal/services`; SQLite and local MySQL 8.0.33 real; MySQL container path now waits for an authenticated `select 1` via `docker exec`; CI uses service containers via `LPS_DATABASE_URL`, so the real Docker provisioner was not executed |
+| C4 Environment Manager | done | `go test ./internal/envmgr`; CI `47620108115` clean `ubuntu:24.04`: installed Go 1.27.4, Rust 1.99.0 and Node 24.11.0; an empty HOME/PATH run installed Go/Node and the second invocation found them |
+| C5 Unified install | done | `lps new` completed dependencies→verify for Go and Rust Clean in clean containers; `.lps/install.json`; `lps setup --json` one envelope and skipped stages; toolchain preflight runs inside `lps new`/`setup` |
+| C6 Services | done | `go test ./internal/services`; SQLite, local PostgreSQL 17.12 and MySQL 8.0.33 real; CI `47620108115` `docker-provisioner` started a real Postgres container through `lps new`, provisioned it and verified the app |
 | C7 Rust 0.2 | done | `cargo check/clippy/test --locked` in Studio; `cargo check --locked` generated Clean/Studio SQLite |
 | C8 Go foundation | done | generated Go Studio `go test ./...`: auth flows, token API, RBAC, tenancy |
 | C9 Shared frontend | done | `npm ci`, `npm run types:check`, `npm run build` in generated Studio; composition test |
 | C10 Self-update | done (fake release) | `go test ./internal/selfupdate`; checksum, dry-run and atomic replace |
 | C11 PostgreSQL/RLS | done (Go and Rust RLS) | CI run `47597016872`: postgres go/rust admin+saas green; local PostgreSQL completed `lps new` for Go admin. Go migration `0006` applies `FORCE ROW LEVEL SECURITY` to documents, notifications and audit reads; forward-only `0007` extends it to approvals, exports and the webhook inbox/endpoints/deliveries. Rust migration `0008` protects every table with a `scope_id` column, the `tenant_scope` middleware opens a request transaction with `app.scope_id`, and bearer/webhook paths set the same scope. Generated resource migrations call `protect_postgres`. `starter_api_tokens` stays application-scoped in both because auth resolves it before the tenant. Tests prove counts and cross-tenant writes with a non-owner role; the Go test fails with RLS disabled |
-| C12 Windows/macOS platforms | partial | CI runs `47597016872` (portable) and `47601555796` (MySQL matrix green for Go clean, Go Studio admin/saas/enterprise and Rust clean). Release installs on Windows/macOS were not run |
+| C12 Windows/macOS platforms | done | CI `47620108115`: the cross-built release binary created and verified Go and Rust Clean apps on `windows-latest` and `macos-latest`; `windows-latest` also exposed and fixed the SQLite test URL, `macos-latest` passed both backends |
 | C13 Rust Studio MySQL | done | MySQL 8.0.33 local: `lps new` + `lps verify` for admin (30 tables), saas (34) and enterprise (34); suites ran in `app_rust_studio*_test_1` slots (31-35 tables); HTTP `/up`, `/login`, `/api/version` returned 200; `cargo clippy --all-targets -D warnings` green |
 | C14 PostgreSQL remaining combos | done | PostgreSQL 17.12 local: `lps new` + `lps verify` for Go Clean (9 tables), Rust Clean (9), Go Enterprise (27) and Rust Enterprise (34); tests ran in `lps_pg_*` test slots; HTTP 200 on `/up`, `/login`, `/api/version` for both enterprise apps. All 24 backend/profile/database combinations are verified |
 | C15 Tenancy activation preflight | done | `lps capabilities add tenancy` counts rows with `organization_id` (Go) or `scope_id` (Rust) at 0 across SQLite, PostgreSQL and MySQL; it refuses with the table counts and only plans after assignment. Evidence: SQLite 2 rows, PostgreSQL 17.12 3 rows, MySQL 8.0.33 4 rows refused; re-run passed after the update; `go test ./internal/upgrade ./internal/cli` |
@@ -142,10 +142,30 @@
   go.laravel.com 0.2.0; those ports stay unselected because the native audit,
   documents and query layers already carry the tenant and contract behavior.
 
+- Installer and clean environment (2026-12-06): CI `47620108115` ran
+  `lps new` for Go Clean and Rust Clean inside `ubuntu:24.04` containers with
+  only build tools, `curl`, `git`, `pkg-config`, `tar`, `tzdata` and `unzip`
+- no Go, Rust or Node. The installer downloaded Go 1.27.4, Rust 1.99.0 and
+  Node 24.11.0, built, migrated and verified both apps. An empty HOME/PATH run
+  on this host installed Go/Node and the second invocation discovered them.
+- Docker and platforms (2026-12-06): CI `47620108115` `docker-provisioner`
+  started a real Postgres container through `lps new` and verified the app;
+  `platform-install` created and verified Go and Rust Clean apps on
+  `windows-latest` and `macos-latest`. The Windows Rust job first exposed the
+  SQLite in-memory URL; the Clean template now uses a per-process file.
+- Full matrix (2026-12-06): CI `47620107834` on `14b5488` passed every job,
+  including the 24 backend/profile/database combinations. The first fixed run
+  `47619356284` exposed the missing `tzdata` in the clean Rust container and the
+  Windows SQLite issue; `14b5488` fixes both.
+
 ## Next
 
-1. Run the real Docker provisioner for PostgreSQL/MySQL (Docker daemon
-   unavailable locally; CI uses service containers).
-2. Run release installs on Windows/macOS (the portable CI job only exercises
-   CLI commands).
-3. Homologate additional Spatie packages with real integration tests.
+1. Run the Playwright visual comparison for this HEAD (desktop/tablet/mobile,
+   light/dark) and record the screenshots; G12 in the acceptance report.
+2. Simulate disk-full, network interruption and process cancellation for the
+   journal; G15.
+3. Smoke-test `lps dev` on Windows/macOS (browser opening and per-OS paths);
+   G16.
+4. Publish a signed release only after explicit owner authorization; then
+   verify installed-binary update/downgrade on Windows/macOS.
+5. Homologate additional Spatie packages only where a product need exists.

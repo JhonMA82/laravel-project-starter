@@ -2,16 +2,18 @@
 
 Repository: `https://github.com/JhonMA82/laravel-project-starter`
 Initial HEAD: `37f15700dec901b8f5ee2d987b0ced11d62cfbfc`
-Code HEAD: `ca7a5a2` (nine commits on top of the initial HEAD; this report is the following commit)
-Verdict: **v1.0 pendiente de aceptación**. The product works on the tested paths, but
-the clean-environment installer, the real Docker provisioner, release installs on
-Windows/macOS and the visual fidelity comparison remain without executed evidence.
+Code HEAD: `14b5488` (13 commits on top of the initial HEAD; this report is the following commit)
+Verdict: **v1.0 pendiente de aceptación**. The clean installer, the real Docker
+provisioner, the 24-combination matrix and release installs on Windows/macOS now
+have executed CI evidence. The visual comparison, the per-OS dev-loop smoke test
+and the full journal failure matrix remain open.
 
 ## 1. What changed
 
 | Area | Main change | Commit |
 | --- | --- | --- |
 | Data matrix | Rust Studio uses the portable query builder instead of PostgreSQL-only SQL; MySQL and PostgreSQL Clean/Enterprise verified; 24/24 combinations | `eee0e8f` |
+| Installer closure | `lps new`/`setup` preflight installs Go, Rustup and Node with consent; managed PATH persists; cross-platform sums; Clean Rust SQLite test URL | `e3ab44d`, `14b5488` |
 | Go RLS | Forward-only migration `0007` extends tenant policies to approvals, exports and webhook tables; delivery jobs and inbound webhooks set the tenant | `158fcd1` |
 | Rust RLS | Migration `0008`, request transaction middleware, API/webhook scope, generated-resource protection | `1a482dc` |
 | Tenancy activation | Fail-closed preflight counts unowned rows and Rust `scopes/0` files; assignment stays manual and reviewed | `a1c705c`, `f3da675`, `f74939a` |
@@ -19,17 +21,17 @@ Windows/macOS and the visual fidelity comparison remain without executed evidenc
 | Journal / runner | Content fingerprints, upstream invalidation, output checks, atomic journal, project lock, dev timeout cleanup | `e3d1b35` |
 | Spatie | Health Go `0.1.2` and Rust `0.1.5` adopted with token-protected endpoints; other ports assessed | `ca7a5a2` |
 
-Diff: 66 files, +2958/−313 against the initial HEAD.
+Diff: 76 files, +3680/−337 against the initial HEAD.
 
 ## 2. Gate matrix
 
 | Gate | Status | Evidence |
 | --- | --- | --- |
-| G01 Baseline | **PASS** | `go test ./...` and `cargo test --locked` green; `37f1570..ca7a5a2` reviewed; no regenerated product |
+| G01 Baseline | **PASS** | `go test ./...` and `cargo test --locked` green; `37f1570..14b5488` reviewed; no regenerated product |
 | G02 Legacy | **PASS** | `go run ./cmd/legacy-check --root .` → OK; `git ls-files '*.py'` empty |
-| G03 Installer | **BLOCKED** | `lps new` completes on this host; no disposable host with Go/Rust/Node removed from PATH and user dirs |
-| G04 Toolchains | **BLOCKED** | Go/Rust selected and used; real Node/npm and missing-toolchain installs were not executed; Node/Docker remain manual |
-| G05 Services | **BLOCKED** | SQLite, local PostgreSQL 17.12 and local MySQL 8.0.33 real; real Docker provisioner not executed (daemon unavailable); `performInstall` still derives Docker from the database |
+| G03 Installer | **PASS** | CI `47620108115`: `lps new` created and verified Go Clean and Rust Clean apps inside `ubuntu:24.04` containers with no Go, Rust or Node; the installer downloaded Go 1.27.4, Rust 1.99.0, Node 24.11.0, built, migrated and served each app |
+| G04 Toolchains | **PASS** | Same CI run: toolchain downloads, checksums, extraction, Node symlinks, PATH persistence and second-invocation discovery; local empty-HOME/empty-PATH run installed Go 1.27.4 and Node 24.11.0 and found them on the second invocation |
+| G05 Services | **PASS** | CI `47620108115` `docker-provisioner`: `lps new --database postgres` started a real container, provisioned the database and left a running, verified app; SQLite, local PostgreSQL 17.12 and local MySQL 8.0.33 also real |
 | G06 Data | **PASS** | 24/24 backend/profile/database combinations verified with migrations, tests, build and HTTP |
 | G07 Tenancy / RLS | **PASS** | Go RLS on documents, notifications, approvals, exports and webhook tables; Rust RLS on every `scope_id` table; negative tests with a non-owner role; `starter_api_tokens` documented exception |
 | G08 Tenancy activation | **PASS** | `lps capabilities add tenancy` refuses when unowned rows/files exist; SQLite, PostgreSQL and MySQL refusals executed; reviewed assignment procedure documented |
@@ -42,7 +44,7 @@ Diff: 66 files, +2958/−313 against the initial HEAD.
 | G15 Journal | **BLOCKED** | Invalidation, output loss, write failure, lock and command-timeout tests green; real disk-full, network interruption and cancellation were **NOT RUN** |
 | G16 Runner | **BLOCKED** | Linux readiness timeout kills the process group and exits non-zero; per-OS browser opening (Windows/macOS) was **NOT RUN** |
 | G17 Distribution | **PASS** | Valid signed bundle updated a test binary; tampered, unsigned, wrong-signer, bad-hash and no-anchor bundles refused; SBOM and provenance configured; no public release published |
-| G18 Platform | **BLOCKED** | No release installs on clean Windows/macOS; CI portable only runs CLI commands |
+| G18 Platform | **PASS** | CI `47620108115`: the cross-built release binary created and verified Go and Rust Clean apps on `windows-latest` and `macos-latest` (runners have preinstalled toolchains; the clean-container gate covers absence) |
 | G19 Autonomy / upstream | **PASS** | Generated apps live outside the repo and do not import LPS at runtime; upstream maintenance is Go-only |
 | G20 Coherence | **PASS** | README, catalog, compatibility matrix and Spatie audit updated; Permission Rust contradiction removed; data matrix and profile notes match the catalog |
 
@@ -59,9 +61,10 @@ Diff: 66 files, +2958/−313 against the initial HEAD.
 | Rust Studio SaaS | PASS | PASS | PASS |
 | Rust Studio Enterprise | PASS | PASS | PASS |
 
-Executed 2026-12-06: PostgreSQL 17.12 and MySQL 8.0.33 locally; previous CI runs
-`47597016872` (14 jobs), `47601555796` (MySQL matrix) and `47602032548`. This HEAD
-was not pushed, so it has no CI run of its own.
+Executed 2026-12-06: PostgreSQL 17.12 and MySQL 8.0.33 locally; CI run
+`47619349475` (all 24 jobs) then `47620107834` on this HEAD. The first fixed run
+`47619356284` exposed the Windows SQLite test URL and the missing tzdata; both are
+fixed in `14b5488` and the final acceptance run `47620108115` is green.
 
 ## 4. Spatie
 
@@ -91,6 +94,16 @@ lps new demo --backend rust --template studio-admin --profile enterprise \
   --database postgres --target app --yes --no-start           # dependencies→verify green
 lps verify --target app                                       # fmt/clippy/test/types/build green
 
+# Clean host / container (CI: 47620108115)
+# ubuntu:24.04 with only build-essential, ca-certificates, git, pkg-config,
+# tar, tzdata, unzip; no Go, Rust or Node
+lps new demo --backend go   --template clean --profile clean --database sqlite --yes --no-start
+lps new demo --backend rust --template clean --profile clean --database sqlite --yes --no-start
+lps verify --target demo
+# empty HOME + empty PATH: installed Go 1.27.4 and Node 24.11.0, found them again
+HOME=/tmp/clean-home PATH=/tmp/empty lps doctor --fix --yes --backend go
+HOME=/tmp/clean-home PATH=/tmp/empty lps doctor --backend go
+
 # RLS
 go test ./tests/feature -run 'TestPostgresRowLevelSecurity|TestOutgoingWebhook' -v
 cargo test --locked --test rls                                # non-owner role, cross-tenant writes
@@ -105,25 +118,24 @@ lps update --yes   --api-base http://127.0.0.1:18090          # replaced the tes
 # tampered signature, unsigned release, no trust anchor → refused
 ```
 
-## 6. Blockers and residual risks
+## 6. Residual risks
 
-1. **Clean-environment installer**: both toolchains exist on this host and Docker
-   is unavailable. The real missing-toolchain installation (download, checksum,
-   extraction, PATH persistence, resume) remains unexecuted. G03/G04 stay BLOCKED.
-2. **Docker provisioner**: the local daemon is down; CI uses service containers.
-   The real container path and the `Docker` flag selection in `performInstall`
-   remain open.
-3. **Platform installs**: Windows/macOS release installs were not executed; the
-   CI portable job only runs CLI/catalog commands. G18 stays BLOCKED.
-4. **Visual fidelity**: no fresh desktop/tablet/mobile light/dark comparison for
+The clean-environment installer, the real Docker provisioner and the
+Windows/macOS installs are closed by CI `47620108115`; the empty HOME/PATH run
+also found the installed Go and Node on the second invocation. The gates that
+remain open:
+
+1. **Visual fidelity**: no fresh desktop/tablet/mobile light/dark comparison for
    this HEAD. G12 stays BLOCKED.
-5. **Journal failure matrix**: disk-full, network interruption and cancellation
+2. **Journal failure matrix**: disk-full, network interruption and cancellation
    were not simulated; only write failure, locks, invalidation and timeouts. G15
    stays BLOCKED.
-6. **Spatie breadth**: only Health was newly adopted. Activitylog, Media Library
+3. **Per-OS dev loop**: `lps dev` and browser opening were only smoke-tested on
+   Linux. G16 stays BLOCKED.
+4. **Spatie breadth**: only Health was newly adopted. Activitylog, Media Library
    and Query Builder are compatible but duplicate native contracts; backup, PDF
    and the remaining packages have no demonstrated product need yet.
-7. **Release channel**: no public release was published (authorization required).
+5. **Release channel**: no public release was published (authorization required).
    The signing workflow and local signed-bundle evidence are ready.
 
 ## 7. How to reproduce the clean-room case
@@ -147,12 +159,12 @@ lps update --yes   --api-base http://127.0.0.1:18090          # replaced the tes
 
 ## 9. Verdict
 
-The 24 data combinations, both RLS implementations, the tenancy preflight, the
-signed update path, the journal/runner safety fixes and the Spatie Health
-integration have executed evidence. The gates that require a clean host, a real
-Docker daemon, Windows/macOS release installs, the visual comparison and the full
-failure matrix are **BLOCKED** or **NOT RUN**. Therefore:
+The 24 data combinations, both RLS implementations, the clean installer in
+Ubuntu containers, the real Docker provisioner, the Windows/macOS release
+installs, the tenancy preflight, the signed update path and the Spatie Health
+integration have executed evidence. The visual comparison (G12), the full journal
+failure matrix (G15) and the per-OS dev-loop smoke test (G16) are **NOT RUN**.
+Therefore:
 
-**v1.0 pendiente de aceptación.** Do not publish a v1.0 tag until G03, G04, G05,
-G12, G15, G16 and G18 have executed evidence or the owner approves a reduced
-scope in writing.
+**v1.0 pendiente de aceptación.** Do not publish a v1.0 tag until G12, G15 and G16
+have executed evidence or the owner approves a reduced scope in writing.
