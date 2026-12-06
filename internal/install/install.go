@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/JhonMA82/laravel-project-starter/internal/compose"
+	"github.com/JhonMA82/laravel-project-starter/internal/envmgr"
 	"github.com/JhonMA82/laravel-project-starter/internal/services"
 )
 
@@ -64,6 +65,9 @@ type Options struct {
 	Progress       func(stage, detail string)
 	StatePath      string
 	CommandTimeout time.Duration
+	Yes            bool
+	Consent        func(envmgr.Requirement) bool
+	Preflight      func(context.Context, Options) error
 }
 
 // StageResult is the observable outcome of one stage.
@@ -359,6 +363,12 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		options.CommandTimeout = 30 * time.Minute
 	}
 	path := statePath(options)
+	if options.Preflight != nil {
+		options.Progress("toolchains", "checking")
+		if err := options.Preflight(ctx, options); err != nil {
+			return Result{Target: options.Dir, Stages: []StageResult{}, State: path}, err
+		}
+	}
 	release, err := acquireLock(path)
 	if err != nil {
 		return Result{Target: options.Dir, Stages: []StageResult{}, State: path}, err
@@ -588,4 +598,46 @@ func upstreamRan(stage string, ran map[string]bool) bool {
 		}
 	}
 	return false
+}
+
+// EnsureToolchains installs the missing user-space toolchains required by the
+// selected backend and frontend. It is the default preflight wired by the CLI;
+// the low-level Run tests leave it nil so they stay hermetic.
+func EnsureToolchains(ctx context.Context, options Options) error {
+	_ = envmgr.AddManagedPaths()
+	frontend := fileExists(filepath.Join(options.Dir, "package.json"))
+	plan := envmgr.PlanFor(options.Manifest.Backend, options.Manifest.Database, options.Docker, frontend)
+	report := envmgr.Inspect(plan)
+	if report.OK {
+		return nil
+	}
+	missing := make([]string, 0, len(report.Checks))
+	for _, check := range report.Checks {
+		if check.Required && !check.OK {
+			missing = append(missing, check.Tool)
+		}
+	}
+	options.Progress("toolchains", "missing "+strings.Join(missing, ", "))
+	consent := options.Consent
+	if consent == nil {
+		yes := options.Yes
+		consent = func(envmgr.Requirement) bool { return yes }
+	}
+	actions, after, err := envmgr.Fix(ctx, plan, envmgr.FixOptions{Consent: consent})
+	if err != nil {
+		return fmt.Errorf("install toolchains: %w", err)
+	}
+	for _, action := range actions {
+		options.Progress("toolchains", action.Tool+": "+action.Detail)
+	}
+	if !after.OK {
+		remaining := make([]string, 0, len(after.Checks))
+		for _, check := range after.Checks {
+			if check.Required && !check.OK {
+				remaining = append(remaining, check.Tool+": "+check.Fix)
+			}
+		}
+		return fmt.Errorf("toolchains are still missing: %s", strings.Join(remaining, "; "))
+	}
+	return nil
 }

@@ -245,18 +245,21 @@ func (ExecRunner) Run(ctx context.Context, env []string, name string, args ...st
 
 // FixOptions controls installation.
 type FixOptions struct {
-	DryRun         bool
-	Consent        func(Requirement) bool
-	Home           string
-	GOOS           string
-	GOARCH         string
-	GoVersion      string
-	RustVersion    string
-	GoMetaURL      string
-	GoDownloadBase string
-	RustBase       string
-	Downloader     Downloader
-	Runner         Runner
+	DryRun           bool
+	Consent          func(Requirement) bool
+	Home             string
+	GOOS             string
+	GOARCH           string
+	GoVersion        string
+	RustVersion      string
+	NodeVersion      string
+	GoMetaURL        string
+	GoDownloadBase   string
+	RustBase         string
+	NodeDownloadBase string
+	NodeChecksumsURL string
+	Downloader       Downloader
+	Runner           Runner
 }
 
 // Action is one installation attempt.
@@ -307,6 +310,15 @@ func Fix(ctx context.Context, plan Plan, options FixOptions) ([]Action, Report, 
 	if options.RustBase == "" {
 		options.RustBase = "https://static.rust-lang.org/rustup/dist/"
 	}
+	if options.NodeVersion == "" {
+		options.NodeVersion = "24.11.0"
+	}
+	if options.NodeDownloadBase == "" {
+		options.NodeDownloadBase = "https://nodejs.org/dist/v" + options.NodeVersion + "/"
+	}
+	if options.NodeChecksumsURL == "" {
+		options.NodeChecksumsURL = options.NodeDownloadBase + "SHASUMS256.txt"
+	}
 	actions := []Action{}
 	for _, requirement := range plan.Requirements {
 		check := inspect(requirement)
@@ -315,7 +327,7 @@ func Fix(ctx context.Context, plan Plan, options FixOptions) ([]Action, Report, 
 		}
 		action := Action{Tool: requirement.Tool, Detail: "left unchanged"}
 		switch requirement.Installer {
-		case "go", "rustup":
+		case "go", "rustup", "node":
 			if !options.Consent(requirement) {
 				action.Detail = "not authorized; " + fixFor(requirement)
 				actions = append(actions, action)
@@ -326,14 +338,20 @@ func Fix(ctx context.Context, plan Plan, options FixOptions) ([]Action, Report, 
 				if requirement.Installer == "rustup" {
 					action.Detail = "would install Rustup and Rust " + options.RustVersion
 				}
+				if requirement.Installer == "node" {
+					action.Detail = "would install Node " + options.NodeVersion
+				}
 				actions = append(actions, action)
 				continue
 			}
 			var err error
-			if requirement.Installer == "go" {
+			switch requirement.Installer {
+			case "go":
 				err = InstallGo(ctx, options, requirement.Tool == "go")
-			} else {
+			case "rustup":
 				err = InstallRust(ctx, options, requirement.Tool)
+			case "node":
+				err = InstallNode(ctx, options, true)
 			}
 			action.OK = err == nil
 			if err != nil {
@@ -341,7 +359,7 @@ func Fix(ctx context.Context, plan Plan, options FixOptions) ([]Action, Report, 
 			} else {
 				action.Detail = "installed"
 			}
-		case "node", "docker":
+		case "docker":
 			action.Detail = "automatic installation is not supported; " + fixFor(requirement)
 		default:
 			action.Detail = fixFor(requirement)
@@ -415,8 +433,11 @@ func InstallGo(ctx context.Context, options FixOptions, updatePath bool) error {
 	} else if err := extractTarGz(data, target); err != nil {
 		return err
 	}
+	bin := filepath.Join(target, "go", "bin")
+	if err := recordToolPath(options.Home, bin); err != nil {
+		return err
+	}
 	if updatePath {
-		bin := filepath.Join(target, "go", "bin")
 		os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	}
 	return nil
@@ -445,6 +466,18 @@ func extractTarGz(data []byte, destination string) error {
 		switch header.Typeflag {
 		case tar.TypeDir:
 			if err := os.MkdirAll(name, 0o755); err != nil {
+				return err
+			}
+		case tar.TypeSymlink:
+			if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+				return err
+			}
+			resolved := filepath.Clean(filepath.Join(filepath.Dir(name), filepath.FromSlash(header.Linkname)))
+			root := filepath.Clean(destination)
+			if resolved != root && !strings.HasPrefix(resolved, root+string(os.PathSeparator)) {
+				return fmt.Errorf("symlink escapes the destination: %s", header.Name)
+			}
+			if err := os.Symlink(header.Linkname, name); err != nil && !errors.Is(err, os.ErrExist) {
 				return err
 			}
 		case tar.TypeReg, tar.TypeRegA:
@@ -551,7 +584,11 @@ func InstallRust(ctx context.Context, options FixOptions, component string) erro
 	if err := options.Runner.Run(ctx, env, installer, "-y", "--profile", "minimal", "--default-toolchain", options.RustVersion, "--component", "rustfmt", "--component", "clippy"); err != nil {
 		return fmt.Errorf("rustup-init: %w", err)
 	}
-	os.Setenv("PATH", filepath.Join(cargoHome, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
+	bin := filepath.Join(cargoHome, "bin")
+	if err := recordToolPath(options.Home, bin); err != nil {
+		return err
+	}
+	os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	_ = component
 	return nil
 }
@@ -570,4 +607,155 @@ func rustupTriple(goos, goarch string) string {
 		return "x86_64-pc-windows-msvc"
 	}
 	return ""
+}
+
+// InstallNode downloads the official Node archive, verifies its published
+// SHA-256 and extracts it under the user's data directory.
+func InstallNode(ctx context.Context, options FixOptions, updatePath bool) error {
+	if options.Downloader == nil {
+		options.Downloader = HTTPDownloader{}
+	}
+	if options.NodeVersion == "" {
+		options.NodeVersion = "24.11.0"
+	}
+	if options.NodeDownloadBase == "" {
+		options.NodeDownloadBase = "https://nodejs.org/dist/v" + options.NodeVersion + "/"
+	}
+	if options.NodeChecksumsURL == "" {
+		options.NodeChecksumsURL = strings.TrimRight(options.NodeDownloadBase, "/") + "/SHASUMS256.txt"
+	}
+	osName, arch, ok := nodePlatform(options.GOOS, options.GOARCH)
+	if !ok {
+		return fmt.Errorf("Node has no official archive for %s/%s", options.GOOS, options.GOARCH)
+	}
+	name := fmt.Sprintf("node-v%s-%s-%s", options.NodeVersion, osName, arch)
+	archiveName := name + ".tar.gz"
+	if options.GOOS == "windows" {
+		archiveName = name + ".zip"
+	}
+	checksums, err := options.Downloader.Get(ctx, options.NodeChecksumsURL)
+	if err != nil {
+		return err
+	}
+	expected := ""
+	for _, line := range strings.Split(string(checksums), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 2 && fields[1] == archiveName {
+			expected = fields[0]
+		}
+	}
+	if expected == "" {
+		return fmt.Errorf("Node %s checksums have no entry for %s", options.NodeVersion, archiveName)
+	}
+	data, err := options.Downloader.Get(ctx, strings.TrimRight(options.NodeDownloadBase, "/")+"/"+archiveName)
+	if err != nil {
+		return err
+	}
+	sum := sha256.Sum256(data)
+	if !strings.EqualFold(hex.EncodeToString(sum[:]), expected) {
+		return errors.New("Node archive checksum mismatch")
+	}
+	target := filepath.Join(options.Home, ".local", "share", "lps", "toolchains", "node", options.NodeVersion)
+	if err := os.RemoveAll(target); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		return err
+	}
+	if strings.HasSuffix(archiveName, ".zip") {
+		if err := extractZip(data, target); err != nil {
+			return err
+		}
+	} else if err := extractTarGz(data, target); err != nil {
+		return err
+	}
+	bin := filepath.Join(target, name, "bin")
+	if options.GOOS == "windows" {
+		bin = filepath.Join(target, name)
+	}
+	if err := recordToolPath(options.Home, bin); err != nil {
+		return err
+	}
+	if updatePath {
+		os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	}
+	return nil
+}
+
+func nodePlatform(goos, goarch string) (string, string, bool) {
+	osName := map[string]string{"linux": "linux", "darwin": "darwin", "windows": "win"}[goos]
+	arch := map[string]string{"amd64": "x64", "arm64": "arm64", "386": "x86"}[goarch]
+	if osName == "" || arch == "" {
+		return "", "", false
+	}
+	return osName, arch, true
+}
+
+// recordToolPath remembers a managed toolchain's bin directory for later
+// invocations, without editing the user's shell profile.
+func recordToolPath(home, bin string) error {
+	root := filepath.Join(home, ".local", "share", "lps", "toolchains")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	path := filepath.Join(root, "paths.txt")
+	existing, _ := os.ReadFile(path)
+	for _, line := range strings.Split(string(existing), "\n") {
+		if strings.TrimSpace(line) == bin {
+			return nil
+		}
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(file, bin); err != nil {
+		file.Close()
+		return err
+	}
+	return file.Close()
+}
+
+// AddManagedPaths prepends the toolchains installed by LPS to PATH. It runs in
+// the LPS process, so a new shell does not need a profile edit.
+func AddManagedPaths() error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	return addManagedPaths(home)
+}
+
+func addManagedPaths(home string) error {
+	root := filepath.Join(home, ".local", "share", "lps", "toolchains")
+	data, err := os.ReadFile(filepath.Join(root, "paths.txt"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	current := filepath.SplitList(os.Getenv("PATH"))
+	seen := map[string]bool{}
+	for _, dir := range current {
+		seen[dir] = true
+	}
+	prepend := []string{}
+	for _, line := range strings.Split(string(data), "\n") {
+		dir := strings.TrimSpace(line)
+		if dir == "" || seen[dir] {
+			continue
+		}
+		info, statErr := os.Stat(dir)
+		if statErr != nil || !info.IsDir() {
+			continue
+		}
+		prepend = append(prepend, dir)
+		seen[dir] = true
+	}
+	if len(prepend) == 0 {
+		return nil
+	}
+	os.Setenv("PATH", strings.Join(append(prepend, current...), string(os.PathListSeparator)))
+	return nil
 }

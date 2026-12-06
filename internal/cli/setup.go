@@ -15,6 +15,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/JhonMA82/laravel-project-starter/internal/compose"
+	"github.com/JhonMA82/laravel-project-starter/internal/envmgr"
 	"github.com/JhonMA82/laravel-project-starter/internal/install"
 )
 
@@ -88,6 +89,13 @@ func performInstall(dir string, manifest compose.Manifest, flags installFlags) (
 			progressf("  %-12s %s\n", stage, detail)
 		},
 		Admin: install.AdminOptions{NonInteractive: nonInteractiveMode || jsonMode},
+		Yes:   flags.yes,
+	}
+	if !flags.skipInstall || !flags.skipBuild || !flags.skipVerify {
+		options.Preflight = install.EnsureToolchains
+	}
+	if isInteractive() && !jsonMode && !nonInteractiveMode && !flags.yes {
+		options.Consent = promptRequirement
 	}
 	if isInteractive() && !jsonMode && !nonInteractiveMode && !flags.yes && manifest.Profile != "clean" {
 		options.Admin.Prompt = promptAdmin
@@ -166,4 +174,12 @@ func readTarget(dir string) (string, compose.Manifest, error) {
 func fileExists(name string) bool {
 	info, err := os.Stat(name)
 	return err == nil && !info.IsDir()
+}
+
+func promptRequirement(requirement envmgr.Requirement) bool {
+	fmt.Printf("Install %s (%s)? [Y/n] ", requirement.Tool, requirement.Reason)
+	reader := bufio.NewReader(os.Stdin)
+	line, _ := reader.ReadString('\n')
+	line = strings.ToLower(strings.TrimSpace(line))
+	return line == "" || line == "y" || line == "yes"
 }

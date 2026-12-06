@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/JhonMA82/laravel-project-starter/internal/catalog"
+	"github.com/JhonMA82/laravel-project-starter/internal/envmgr"
 	"github.com/JhonMA82/laravel-project-starter/internal/version"
 )
 
@@ -51,6 +52,10 @@ func NewRoot() *cobra.Command {
 		Version:       version.Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		PersistentPreRunE: func(*cobra.Command, []string) error {
+			_ = envmgr.AddManagedPaths()
+			return nil
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
 				return exit(exitUsage, fmt.Errorf("unknown command %q", args[0]))
