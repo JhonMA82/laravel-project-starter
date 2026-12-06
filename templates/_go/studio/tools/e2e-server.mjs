@@ -52,8 +52,8 @@ async function main() {
     checkEnvironment();
     mkdirSync(state, { recursive: true });
     const databaseUrl = env.STARTER_E2E_DATABASE_URL;
-    if (databaseUrl && !/^postgres(ql)?:\/\//.test(databaseUrl)) {
-        throw new Error('STARTER_E2E_DATABASE_URL requires a disposable PostgreSQL database');
+    if (databaseUrl && !/^(postgres(ql)?|mysql):\/\//.test(databaseUrl)) {
+        throw new Error('STARTER_E2E_DATABASE_URL requires a disposable PostgreSQL or MySQL database');
     }
     const databaseDir = databaseUrl ? null : join(tmpdir(), `go-studio-db-${randomBytes(8).toString('hex')}`);
     if (databaseDir) mkdirSync(databaseDir, { recursive: true });
@@ -91,7 +91,8 @@ async function main() {
         stdio: ['ignore', logFd, logFd],
     });
     closeSync(logFd);
-    console.log(`Go Studio E2E server on ${port} (${databaseUrl ? 'postgres' : 'sqlite'})`);
+    const backend = databaseUrl ? (databaseUrl.startsWith('mysql') ? 'mysql' : 'postgres') : 'sqlite';
+    console.log(`Go Studio E2E server on ${port} (${backend})`);
 
     let stopping = false;
     const stop = (code) => {

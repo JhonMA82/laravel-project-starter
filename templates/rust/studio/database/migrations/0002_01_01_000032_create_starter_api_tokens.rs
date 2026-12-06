@@ -5,7 +5,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("starter_api_tokens", |table| {
             table.string("id").length(36).primary();
             table.big_integer("scope_id");
-            table.big_integer("owner_id");
+            table.foreign_id("owner_id");
             table.string("label");
             table.string("purpose");
             table.string("token_hash").length(64).nullable();

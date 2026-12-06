@@ -16,7 +16,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("status");
             table.string("sha256").nullable();
             table.timestamps();
-            table.index(["scope_id", "target_type", "target_id", "created_at"]);
+            table
+                .index(["scope_id", "target_type", "target_id", "created_at"])
+                .name("starter_documents_scope_index");
             table.index(["status", "updated_at"]);
         })
         .await

@@ -18,7 +18,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema().create("customer_contacts", |table| {
         table.id();
         table.big_integer("scope_id");
-        table.big_integer("customer_id");
+        table.foreign_id("customer_id");
         table.string("name").length(180);
         table.string("email").length(254);
         table.index(["scope_id", "customer_id", "id"]);

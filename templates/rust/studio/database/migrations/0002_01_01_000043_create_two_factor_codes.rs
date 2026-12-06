@@ -4,7 +4,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("two_factor_codes", |table| {
             table.id();
-            table.big_integer("user_id");
+            table.foreign_id("user_id");
             table.string("code_hash").length(255);
             table.timestamp("expires_at");
             table.timestamp("used_at").nullable();

@@ -21,7 +21,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .await?;
     tx.schema()
         .create("starter_notification_preferences", |table| {
-            table.big_integer("user_id").primary();
+            table.foreign_id("user_id").primary();
             table.boolean("email_enabled").default(false);
             table.foreign("user_id").references("users", ["id"]).cascade_on_delete();
         })

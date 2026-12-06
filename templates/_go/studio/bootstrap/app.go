@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"context"
+
 	"github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -43,7 +45,11 @@ func Options() laravel.Options {
 		},
 		Views: resources.Views,
 
-		Packages: []laravel.Package{permission.New()},
+		Packages: []laravel.Package{permission.New(func(c *permission.Config) {
+			c.Migrate = func(ctx context.Context) error {
+				return migrations.CreatePermissionTables(ctx, c.Tables, c.Columns)
+			}
+		})},
 
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,
