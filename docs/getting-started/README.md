@@ -70,4 +70,4 @@ The browser opens only after `/up` responds. Use `--no-browser` in CI or headles
 
 - `--template clean --profile clean`: the official skeleton only.
 - `--template studio-admin --profile admin`: the administrative foundation verified for Go and Rust.
-- `--template studio-admin --profile saas|enterprise`: Rust only in this release; Go refuses it until tenancy/enterprise are homologated.
+- `--template studio-admin --profile saas|enterprise`: Go and Rust, homologated on SQLite, PostgreSQL and MySQL.
