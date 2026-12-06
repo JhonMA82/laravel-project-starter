@@ -51,9 +51,13 @@ function checkEnvironment() {
 async function main() {
     checkEnvironment();
     mkdirSync(state, { recursive: true });
-    const databaseDir = join(tmpdir(), `go-studio-db-${randomBytes(8).toString('hex')}`);
-    mkdirSync(databaseDir, { recursive: true });
-    const database = join(databaseDir, 'database.sqlite');
+    const databaseUrl = env.STARTER_E2E_DATABASE_URL;
+    if (databaseUrl && !/^postgres(ql)?:\/\//.test(databaseUrl)) {
+        throw new Error('STARTER_E2E_DATABASE_URL requires a disposable PostgreSQL database');
+    }
+    const databaseDir = databaseUrl ? null : join(tmpdir(), `go-studio-db-${randomBytes(8).toString('hex')}`);
+    if (databaseDir) mkdirSync(databaseDir, { recursive: true });
+    const database = databaseDir ? join(databaseDir, 'database.sqlite') : null;
     env.APP_BASE_PATH = appRoot;
     env.APP_ENV = 'testing';
     env.APP_KEY = `base64:${randomBytes(32).toString('base64')}`;
@@ -61,7 +65,7 @@ async function main() {
     env.APP_URL = `http://127.0.0.1:${port}`;
     env.SERVER_HOST = '127.0.0.1';
     env.SERVER_PORT = port;
-    env.DATABASE_URL = `sqlite://${database}`;
+    env.DATABASE_URL = databaseUrl ?? `sqlite://${database}`;
     env.STARTER_ADMIN_NAME = 'Browser test administrator';
     env.STARTER_ADMIN_EMAIL = required('STARTER_E2E_ADMIN_EMAIL');
     env.STARTER_ADMIN_PASSWORD = required('STARTER_E2E_ADMIN_PASSWORD');
@@ -87,14 +91,14 @@ async function main() {
         stdio: ['ignore', logFd, logFd],
     });
     closeSync(logFd);
-    console.log(`Go Studio E2E server on ${port} (sqlite)`);
+    console.log(`Go Studio E2E server on ${port} (${databaseUrl ? 'postgres' : 'sqlite'})`);
 
     let stopping = false;
     const stop = (code) => {
         if (stopping) return;
         stopping = true;
         if (server.exitCode === null) server.kill('SIGTERM');
-        rmSync(databaseDir, { recursive: true, force: true });
+        if (databaseDir) rmSync(databaseDir, { recursive: true, force: true });
         process.exit(code);
     };
     server.on('error', (error) => {
