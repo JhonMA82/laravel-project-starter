@@ -137,6 +137,64 @@ jobs:
             --yes --no-start
           ./lps verify --target app
 
+  mysql:
+    needs: creator
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_ROOT_HOST: "%"
+          MYSQL_DATABASE: app
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { backend: go, template: clean, profile: clean }
+          - { backend: go, template: studio-admin, profile: admin }
+          - { backend: go, template: studio-admin, profile: saas }
+          - { backend: go, template: studio-admin, profile: enterprise }
+          - { backend: rust, template: clean, profile: clean }
+    env:
+      LPS_DATABASE_URL: mysql://root:root@127.0.0.1:3306/app
+      STARTER_TEST_DATABASE_URL: mysql://root:root@127.0.0.1:3306/app_test
+      STARTER_ADMIN_NAME: CI Admin
+      STARTER_ADMIN_EMAIL: admin@example.test
+      STARTER_ADMIN_PASSWORD: ci-verification-password-0001
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          cache: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          components: rustfmt, clippy
+      - name: Build lps
+        run: go build -o lps ./cmd/lps
+      - name: Generate, install and verify on MySQL
+        run: |
+          ./lps new demo \
+            --backend ${{ matrix.backend }} \
+            --template ${{ matrix.template }} \
+            --profile ${{ matrix.profile }} \
+            --database mysql \
+            --target app \
+            --yes --no-start
+          ./lps verify --target app
+
   portable:
     needs: creator
     strategy:

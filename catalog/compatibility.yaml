@@ -16,8 +16,8 @@ combinations:
     template: clean
     profiles: [clean]
     databases: [mysql]
-    status: unverified
-    evidence: Driver exists; no MySQL server is available.
+    status: verified
+    evidence: Local MySQL 8.0.33, lps new + lps verify; go test used app_go_clean_test_1 with 10 tables.
   - backend: laravel-rust
     template: clean
     profiles: [clean]
@@ -34,8 +34,8 @@ combinations:
     template: clean
     profiles: [clean]
     databases: [mysql]
-    status: unverified
-    evidence: Driver exists; no MySQL server is available.
+    status: verified
+    evidence: Local MySQL 8.0.33, lps new + lps verify; refresh_database used app_rust_clean_1 with 10 tables.
   - backend: laravel-rust
     template: studio-admin
     profiles: [admin, saas, enterprise]
@@ -90,3 +90,15 @@ combinations:
     databases: [postgres]
     status: unverified
     evidence: The same code path uses the PostgreSQL driver; no server was reachable.
+  - backend: laravel-go
+    template: studio-admin
+    profiles: [admin, saas, enterprise]
+    databases: [mysql]
+    status: verified
+    evidence: Local MySQL 8.0.33, admin, saas and enterprise completed lps new + lps verify; tests used app_<profile>_test_1. The Spatie pivot index is named explicitly to fit MySQL's 64-character limit.
+  - backend: laravel-rust
+    template: studio-admin
+    profiles: [admin, saas, enterprise]
+    databases: [mysql]
+    status: in-progress
+    evidence: Raw SQL in access.rs, customers.rs and resources.rs uses PostgreSQL ON CONFLICT/RETURNING; MySQL needs dialect-aware queries. Rust Studio MySQL is not supported in v1.
