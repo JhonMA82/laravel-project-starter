@@ -23,8 +23,8 @@ Example refusal:
   "status": "error",
   "error": {
     "code": "conflict",
-    "message": "tenancy cannot be enabled while 2 rows have no organization",
-    "details": ["starter_notifications: 2 rows"],
+    "message": "tenancy cannot be enabled while 2 unowned items remain",
+    "details": ["starter_notifications: 2"],
     "hint": "assign ownership with a reviewed forward data migration ..."
   }
 }

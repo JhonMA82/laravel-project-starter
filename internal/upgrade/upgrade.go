@@ -223,11 +223,15 @@ func Build(cat *catalog.Catalog, dir string, requested []string) (*Plan, error) 
 		if inventory.Total > 0 {
 			details := make([]string, 0, len(inventory.Tables))
 			for _, table := range inventory.Tables {
-				details = append(details, fmt.Sprintf("%s: %d rows", table.Table, table.Rows))
+				details = append(details, fmt.Sprintf("%s: %d", table.Table, table.Count))
+			}
+			item, verb := "items", "remain"
+			if inventory.Total == 1 {
+				item, verb = "item", "remains"
 			}
 			return nil, &catalog.Error{
 				Code:    "conflict",
-				Message: fmt.Sprintf("tenancy cannot be enabled while %d rows have no organization", inventory.Total),
+				Message: fmt.Sprintf("tenancy cannot be enabled while %d unowned %s %s", inventory.Total, item, verb),
 				Details: details,
 				Hint:    "assign ownership with a reviewed forward data migration (organization_id or scope_id plus stored file paths), then rerun lps capabilities add tenancy",
 			}

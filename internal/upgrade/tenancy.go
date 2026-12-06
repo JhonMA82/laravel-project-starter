@@ -21,7 +21,7 @@ import (
 // TableCount is one table whose rows have no organization yet.
 type TableCount struct {
 	Table string `json:"table"`
-	Rows  int64  `json:"rows"`
+	Count int64  `json:"count"`
 }
 
 // DataInventory lists the rows that enabling tenancy would leave orphaned.
@@ -50,7 +50,7 @@ func inspectTenancyData(dir string, manifest compose.Manifest) (*DataInventory, 
 	}
 	dsn := values["DATABASE_URL"]
 	if dsn == "" {
-		return &DataInventory{Database: database}, nil
+		return finishInventory(dir, manifest, &DataInventory{Database: database}), nil
 	}
 	driver, dsn, path, err := databaseConnection(database, dsn, dir)
 	if err != nil {
@@ -58,7 +58,7 @@ func inspectTenancyData(dir string, manifest compose.Manifest) (*DataInventory, 
 	}
 	if driver == "sqlite" {
 		if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
-			return &DataInventory{Database: "sqlite"}, nil
+			return finishInventory(dir, manifest, &DataInventory{Database: "sqlite"}), nil
 		}
 	}
 	db, err := sql.Open(driver, dsn)
@@ -89,11 +89,11 @@ func inspectTenancyData(dir string, manifest compose.Manifest) (*DataInventory, 
 			return nil, fmt.Errorf("count unowned rows in %s: %w", table, err)
 		}
 		if count > 0 {
-			inventory.Tables = append(inventory.Tables, TableCount{Table: table, Rows: count})
+			inventory.Tables = append(inventory.Tables, TableCount{Table: table, Count: count})
 			inventory.Total += count
 		}
 	}
-	return inventory, nil
+	return finishInventory(dir, manifest, inventory), nil
 }
 
 func readEnvFile(path string) (map[string]string, error) {
@@ -256,4 +256,28 @@ func zeroRows(ctx context.Context, db *sql.DB, driver, table, column string) (in
 	var count int64
 	err := db.QueryRowContext(ctx, query).Scan(&count)
 	return count, err
+}
+
+// finishInventory adds local files that a tenant switch would orphan. Rust
+// stores private documents under scopes/<scope>; scope 0 is the unowned bucket.
+func finishInventory(dir string, manifest compose.Manifest, inventory *DataInventory) *DataInventory {
+	if manifest.Backend != "laravel-rust" {
+		return inventory
+	}
+	root := filepath.Join(dir, "storage", "app", "private", "scopes", "0")
+	var files int64
+	_ = filepath.WalkDir(root, func(_ string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if !entry.IsDir() {
+			files++
+		}
+		return nil
+	})
+	if files > 0 {
+		inventory.Tables = append(inventory.Tables, TableCount{Table: "storage scopes/0 files", Count: files})
+		inventory.Total += files
+	}
+	return inventory
 }
