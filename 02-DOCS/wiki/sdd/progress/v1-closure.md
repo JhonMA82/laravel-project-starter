@@ -20,12 +20,12 @@
 | C8 Go foundation | done | generated Go Studio `go test ./...`: auth flows, token API, RBAC, tenancy |
 | C9 Shared frontend | done | `npm ci`, `npm run types:check`, `npm run build` in generated Studio; composition test |
 | C10 Self-update | done (fake release) | `go test ./internal/selfupdate`; checksum, dry-run and atomic replace |
-| C11 PostgreSQL/RLS | done (Go RLS; Rust app-level) | CI run `47594406748`: postgres go/rust admin+saas green; local PostgreSQL 18.7 completed `lps new` for Go admin and `go test ./...` used `app_test_1` (28 tables). RLS migration + `tenant.WithDBTenant` on documents/notifications and audit reads; `TestPostgresRowLevelSecurityIsolatesTenantTables` passes and fails with RLS disabled. Rust keeps application-level scope by decision |
-| C12 Windows/macOS/MySQL | partial | CI run `47594406748`: portable ubuntu/macos/windows green (catalog commands only); MySQL and release installs were not run |
+| C11 PostgreSQL/RLS | done (Go RLS; Rust app-level) | CI run `47597016872`: postgres go/rust admin+saas green; local PostgreSQL 18.7 completed `lps new` for Go admin and `go test ./...` used `app_test_1` (28 tables). RLS migration + `tenant.WithDBTenant` on documents/notifications and audit reads; `TestPostgresRowLevelSecurityIsolatesTenantTables` passes and fails with RLS disabled. Rust keeps application-level scope by decision |
+| C12 Windows/macOS/MySQL | partial | CI run `47597016872`: portable ubuntu/macos/windows green (catalog commands only); MySQL and release installs were not run |
 
 ## Executed evidence (2026-12-06 UTC)
 
-- CI `47594406748` — all 14 jobs green: creator, portable
+- CI `47597016872` — all 14 jobs green: creator, portable
   ubuntu/macos/windows, postgres go/rust admin+saas, generated go/rust
   Studio Admin and Rust clean. Rust Studio now passes `cargo fmt --check`;
   `lps verify` prints the failing command output.
@@ -52,7 +52,7 @@
 - Generated Go SaaS on SQLite: `lps new` plus `lps verify` green; the RLS test
   skips as PostgreSQL-only.
 - Catalog: Go admin/saas and Rust admin/saas `postgres` are `verified` from CI
-  `47594406748`; enterprise/clean `postgres` stay `unverified`. Dry-runs confirm
+  `47597016872`; enterprise/clean `postgres` stay `unverified`. Dry-runs confirm
   admin/saas resolve without `--allow-unverified` and enterprise is refused.
 
 ## Next

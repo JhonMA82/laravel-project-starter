@@ -133,7 +133,7 @@ The blocking install path, secret separation, Python removal, selective environm
 
 ## Update 2026-12-06 (UTC) — evidence executed after this report
 
-- CI `47594406748`: all 14 jobs green, including `postgres` go/rust admin+saas,
+- CI `47597016872`: all 14 jobs green, including `postgres` go/rust admin+saas,
   portable ubuntu/macos/windows, and generated SQLite apps. PostgreSQL
   migrations and generated tests now ran on a real server.
 - Local PostgreSQL 18.7: Go Studio Admin completed `lps new`; `go test ./...`
