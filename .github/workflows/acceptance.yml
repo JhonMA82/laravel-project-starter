@@ -1,0 +1,124 @@
+name: Acceptance gates
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64, name: lps-linux }
+          - { goos: windows, goarch: amd64, name: lps.exe }
+          - { goos: darwin, goarch: arm64, name: lps-macos }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          cache: true
+      - name: Cross-build the creator
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} \
+            go build -trimpath -o dist/${{ matrix.name }} ./cmd/lps
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/${{ matrix.name }}
+
+  clean-install:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [go, rust]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lps-linux
+          path: dist
+      - name: Run the installer in a clean Ubuntu container
+        run: |
+          chmod +x dist/lps-linux
+          mkdir -p work
+          docker run --rm \
+            -v "$PWD/dist:/dist:ro" \
+            -v "$PWD/work:/work" \
+            ubuntu:24.04 bash -lc '
+              set -euo pipefail
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends ca-certificates curl git tar xz-utils unzip
+              /dist/lps-linux new demo \
+                --backend ${{ matrix.backend }} \
+                --template clean \
+                --profile clean \
+                --database sqlite \
+                --target /work/${{ matrix.backend }} \
+                --yes --no-start
+              /dist/lps-linux verify --target /work/${{ matrix.backend }}
+            '
+
+  docker-provisioner:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lps-linux
+          path: dist
+      - name: Provision PostgreSQL with the real Docker path
+        run: |
+          chmod +x dist/lps-linux
+          dist/lps-linux new demo \
+            --backend go \
+            --template clean \
+            --profile clean \
+            --database postgres \
+            --target app \
+            --yes --no-start
+          dist/lps-linux verify --target app
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          docker ps -a
+          find app/.lps -maxdepth 1 -type f -print -exec cat {} \;
+
+  platform-install:
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, backend: go, artifact: lps.exe, binary: lps.exe }
+          - { os: windows-latest, backend: rust, artifact: lps.exe, binary: lps.exe }
+          - { os: macos-latest, backend: go, artifact: lps-macos, binary: lps-macos }
+          - { os: macos-latest, backend: rust, artifact: lps-macos, binary: lps-macos }
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+      - name: Create and verify a Clean app
+        shell: bash
+        run: |
+          chmod +x "dist/${{ matrix.binary }}" || true
+          "./dist/${{ matrix.binary }}" new demo \
+            --backend ${{ matrix.backend }} \
+            --template clean \
+            --profile clean \
+            --database sqlite \
+            --target app \
+            --yes --no-start
+          "./dist/${{ matrix.binary }}" verify --target app
