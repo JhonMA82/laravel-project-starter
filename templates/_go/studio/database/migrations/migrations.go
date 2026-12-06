@@ -10,4 +10,5 @@ var All = []db.Migration{
 	{Name: "0003_01_01_000000_add_tenancy", Run: addTenancy},
 	{Name: "0004_01_01_000000_add_enterprise", Run: addEnterprise},
 	{Name: "0005_01_01_000000_add_outgoing_webhooks", Run: addOutgoingWebhooks},
+	{Name: "0006_01_01_000000_add_postgres_row_level_security", Run: addPostgresRowLevelSecurity},
 }

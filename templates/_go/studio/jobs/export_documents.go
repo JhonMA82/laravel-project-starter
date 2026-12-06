@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/models"
+	"app/tenant"
 )
 
 // ExportDocuments writes a tenant-scoped documents CSV and marks the export
@@ -23,6 +24,10 @@ type ExportDocuments struct {
 }
 
 func (j ExportDocuments) Handle(ctx context.Context) error {
+	return tenant.WithDBTenant(ctx, j.OrganizationID, j.handle)
+}
+
+func (j ExportDocuments) handle(ctx context.Context) error {
 	export, err := db.Table("starter_exports").Find[models.Export](ctx, j.ExportID)
 	if err != nil {
 		return err

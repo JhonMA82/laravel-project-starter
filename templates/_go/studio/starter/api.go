@@ -1,6 +1,7 @@
 package starter
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/tenant"
 )
 
 // APIAuthenticate accepts a bearer credential issued from /settings/api-tokens
@@ -40,8 +42,15 @@ func APIAuthenticate(r *web.Request, next web.Next) *web.Response {
 	}
 	ctx := auth.WithUser(r.Context(), &user)
 	ctx = contextWithTenant(ctx, token.OrganizationID)
-	_ = Audit(r, user.ID, "api.request", "api_token", 0, "success", `{"purpose":"documents.read"}`)
-	return next(r.WithContext(ctx))
+	var response *web.Response
+	if err := tenant.WithDBTenant(ctx, token.OrganizationID, func(txCtx context.Context) error {
+		_ = Audit(txCtx, user.ID, "api.request", "api_token", 0, "success", `{"purpose":"documents.read"}`)
+		response = next(r.WithContext(txCtx))
+		return nil
+	}); err != nil {
+		return web.Fail(err)
+	}
+	return response
 }
 
 // MeAPI returns the authenticated API identity.

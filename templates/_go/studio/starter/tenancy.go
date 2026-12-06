@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/tenant"
 )
 
 type tenantContextKey struct{}
@@ -83,7 +84,14 @@ func TenantMiddleware(r *web.Request, next web.Next) *web.Response {
 		}
 	}
 	ctx := context.WithValue(r.Context(), tenantContextKey{}, active)
-	return next(r.WithContext(ctx))
+	var response *web.Response
+	if err := tenant.WithDBTenant(ctx, active, func(txCtx context.Context) error {
+		response = next(r.WithContext(txCtx))
+		return nil
+	}); err != nil {
+		return web.Fail(err)
+	}
+	return response
 }
 
 // OrganizationsFor lists the organizations the user belongs to.

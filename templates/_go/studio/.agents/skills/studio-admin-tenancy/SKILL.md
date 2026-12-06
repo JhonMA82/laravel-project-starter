@@ -26,6 +26,12 @@ Membership roles:
 - `member` gets `organizations.read`, `documents.read`, `notifications.read`.
 - Global RBAC still applies; `EffectivePermissions` merges both.
 
+## PostgreSQL row-level security
+
+- Migration `0006_01_01_000000_add_postgres_row_level_security` enables `FORCE ROW LEVEL SECURITY` on `starter_documents` and `starter_notifications`, and scopes `audit_events` reads while keeping inserts open.
+- `tenant.WithDBTenant(ctx, organizationID, fn)` sets `app.organization_id` with `SET LOCAL` inside a transaction. Web requests, bearer API calls and `jobs.ExportDocuments` use it; scope 0 is the global scope.
+- Connect the app with a non-superuser role: PostgreSQL superusers bypass RLS. `TestPostgresRowLevelSecurityIsolatesTenantTables` proves the boundary with a temporary non-owner role.
+
 ## Invitations
 
 - `POST /organizations/{organization}/invitations` hashes the token before storing it and flashes the one-time link.
