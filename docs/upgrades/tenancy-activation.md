@@ -54,6 +54,9 @@ Example refusal:
 
 ## Not automatic
 
+The local file scan covers `storage/app/private/scopes/0`. S3 objects are not
+scanned: revoke or move them as part of the authorized mapping.
+
 The command never chooses an organization and never rewrites rows or files. If a
 row has no unambiguous owner, stop and obtain an authorized mapping. Platform
 audit rows (`audit_events` at scope 0) are intentionally excluded.
