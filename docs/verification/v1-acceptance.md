@@ -99,8 +99,9 @@ SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
     the toolchain staging/Rustup changes.
   - `platform-install` **Windows Go/Rust and macOS Go/Rust: PASS**.
   - `docker-provisioner` and `s3-provisioner` failed on defects fixed in
-    `d69bc36` (the application DSN probe used the original port; the S3 image
-    was private). A run on `d69bc36` is queued.
+    `d69bc36`/`3921f25` (the application DSN probe used the original port; the
+    S3 image was private; S3 now uses path-style requests). Acceptance run
+    `47900547039` on `3921f25` is **queued** at the time of this report.
 - No v1.0 tag or release is published.
 
 ## Prepared, not executed
