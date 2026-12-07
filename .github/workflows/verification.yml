@@ -106,12 +106,13 @@ jobs:
           - { backend: rust, profile: admin }
           - { backend: rust, profile: saas }
     env:
-      LPS_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/app
       STARTER_ADMIN_NAME: CI Admin
       STARTER_ADMIN_EMAIL: admin@example.test
       STARTER_ADMIN_PASSWORD: ci-verification-password-0001
     steps:
       - uses: actions/checkout@v5
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - uses: actions/setup-go@v6
         with:
           go-version: "1.27"
@@ -126,7 +127,7 @@ jobs:
           components: rustfmt, clippy
       - name: Build lps
         run: go build -o lps ./cmd/lps
-      - name: Generate, install and verify on PostgreSQL
+      - name: Generate the project without installing
         run: |
           ./lps new demo \
             --backend ${{ matrix.backend }} \
@@ -134,7 +135,18 @@ jobs:
             --profile ${{ matrix.profile }} \
             --database postgres \
             --target app \
-            --yes --no-start
+            --yes --compose-only
+      - name: Provision restricted PostgreSQL roles
+        env:
+          LPS_BOOTSTRAP_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+          MIGRATOR_PASSWORD: ci-migrator-password-0001
+        run: |
+          APP_DSN=$(grep '^DATABASE_URL=' app/.env | cut -d= -f2-)
+          ./scripts/provision-postgres.sh "$LPS_BOOTSTRAP_URL" "$APP_DSN" "$MIGRATOR_PASSWORD" app/.lps/migrate.env
+          echo "LPS_DATABASE_URL=$APP_DSN" >> "$GITHUB_ENV"
+      - name: Install and verify on PostgreSQL
+        run: |
+          ./lps setup --target app
           ./lps verify --target app
 
   mysql:

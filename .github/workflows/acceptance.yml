@@ -91,7 +91,7 @@ jobs:
         if: failure()
         run: |
           docker ps -a
-          find app/.lps -maxdepth 1 -type f -print -exec cat {} \;
+          find app/.lps -maxdepth 1 -type f \( -name services.json -o -name install.json \) -print -exec cat {} \;
 
   platform-install:
     needs: build
