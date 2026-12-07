@@ -249,14 +249,14 @@ jobs:
             # app driver talks to S3Mock with the same settings as the CLI.
             sed -i '/^AWS_/d' "app-$backend/.env"
             cat >> "app-$backend/.env" <<ENVEOF
-AWS_ACCESS_KEY_ID=foo
-AWS_SECRET_ACCESS_KEY=bar
-AWS_DEFAULT_REGION=us-east-1
-AWS_BUCKET=lps-test
-AWS_ENDPOINT=http://127.0.0.1:9090
-AWS_ENDPOINT_URL=http://127.0.0.1:9090
-AWS_USE_PATH_STYLE_ENDPOINT=true
-ENVEOF
+            AWS_ACCESS_KEY_ID=foo
+            AWS_SECRET_ACCESS_KEY=bar
+            AWS_DEFAULT_REGION=us-east-1
+            AWS_BUCKET=lps-test
+            AWS_ENDPOINT=http://127.0.0.1:9090
+            AWS_ENDPOINT_URL=http://127.0.0.1:9090
+            AWS_USE_PATH_STYLE_ENDPOINT=true
+            ENVEOF
             set +e
             dist/lps-linux capabilities add tenancy --target "app-$backend" --dry-run --json > "driver-$backend.json"
             status=$?
