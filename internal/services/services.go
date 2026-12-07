@@ -497,8 +497,10 @@ func provisionRoles(ctx context.Context, options Options, container string, app 
 		if mysqlConfigRemote == "" {
 			return "", errors.New("the MySQL client configuration is missing")
 		}
+		// The mysql client treats a bare final argument as a database name.
+		// Feed the script through the shell's stdin instead.
 		output, err = options.Runner.Run(ctx, options.Dir, "docker", []string{
-			"exec", container, "mysql", "--defaults-extra-file=" + mysqlConfigRemote, "-f", remote,
+			"exec", container, "sh", "-c", "mysql --defaults-extra-file=" + mysqlConfigRemote + " -f < " + remote,
 		})
 	}
 	if err != nil {
