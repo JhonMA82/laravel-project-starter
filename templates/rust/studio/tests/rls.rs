@@ -28,6 +28,9 @@ async fn count_as(bypasses: bool, role: &str, scope: i64, table: &str) -> larave
 
 #[laravel::test]
 async fn postgres_row_level_security_isolates_scoped_tables(_app: Application) -> laravel::Result<()> {
+    if !tenancy::enabled() {
+        return Ok(());
+    }
     let connection = db::default_connection()?;
     if connection.driver() != Driver::Postgres {
         return Ok(());
