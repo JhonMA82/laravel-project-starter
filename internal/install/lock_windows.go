@@ -5,7 +5,6 @@ package install
 import (
 	"fmt"
 	"os"
-	"syscall"
 
 	"golang.org/x/sys/windows"
 )
