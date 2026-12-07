@@ -549,7 +549,10 @@ func waitDatabase(ctx context.Context, runner Runner, dir, container, database s
 			if mysqlConfigRemote == "" {
 				return errors.New("the MySQL client configuration is missing")
 			}
-			args = []string{"exec", container, "mysqladmin", "--defaults-extra-file=" + mysqlConfigRemote, "ping", "--silent"}
+			// The image starts a temporary server with networking disabled while
+			// it initializes. A socket ping succeeds there, before the root
+			// password exists, so wait for the final server over TCP.
+			args = []string{"exec", container, "mysqladmin", "--defaults-extra-file=" + mysqlConfigRemote, "--protocol=TCP", "--host=127.0.0.1", "--port=3306", "ping", "--silent"}
 		}
 		if output, err := runner.Run(ctx, dir, "docker", args); err == nil {
 			return nil
