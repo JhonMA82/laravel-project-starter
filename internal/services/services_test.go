@@ -375,6 +375,27 @@ func TestMySQLContainerUsesDefaultsFile(t *testing.T) {
 	}
 }
 
+func TestMySQLProvisioningScopesTestCopiesToMigrator(t *testing.T) {
+	sql := mysqlProvisionSQL("app", "app-secret", "app_migrator", "migrator-secret", "app_demo")
+	for _, expected := range []string{
+		"GRANT SELECT, INSERT, UPDATE, DELETE ON `app_demo`.* TO `app`@'%';",
+		"GRANT ALL PRIVILEGES ON `app\\_demo%`.* TO `app_migrator`@'%';",
+	} {
+		if !strings.Contains(sql, expected) {
+			t.Fatalf("MySQL provisioning missing %q:\n%s", expected, sql)
+		}
+	}
+	if strings.Contains(sql, "`app\\_demo%`.* TO `app`@'%'") {
+		t.Fatalf("the runtime role received privileges on test copies:\n%s", sql)
+	}
+}
+
+func TestMySQLDatabasePatternEscapesWildcards(t *testing.T) {
+	if got, want := myDatabasePattern("a_b%c"), "`a\\_b\\%c%`"; got != want {
+		t.Fatalf("pattern = %q, want %q", got, want)
+	}
+}
+
 func TestCorruptServiceJournalIsExplicit(t *testing.T) {
 	dir := writeApp(t, "postgres://app_user:secret@127.0.0.1:5432/app_db")
 	if err := os.MkdirAll(filepath.Join(dir, ".lps"), 0o700); err != nil {
