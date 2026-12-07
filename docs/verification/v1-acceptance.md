@@ -2,7 +2,9 @@
 
 Repository: `https://github.com/JhonMA82/laravel-project-starter`
 Initial HEAD: `0d8fb0b665a7f11a20637e2c19b60ced3882c8ae` (clean tree)
-Corrective work: uncommitted working-tree changes on `main`
+Corrective work: commits `ed9e81c`, `1d84ec5`, `4f2fa02`, `34c2d2e`, `320d238`, `ac47b6e`, `c7b5b3d` on `main`
+Code HEAD: `c7b5b3da6f8d1b97d1c13ce894e868a3d2f1fd8f`; this report is the following docs commit
+CI: [run 47888765079](https://github.com/JhonMA82/laravel-project-starter/actions/runs/47888765079), 22/22 jobs green (its PostgreSQL Go SaaS job was rerun once after a transient `proxy.golang.org` stream error)
 Verdict: **v1.0 pending**. The external PostgreSQL runtime isolation (Go and
 Rust), the Linux development cycle and the new journal/lock gates have executed
 evidence. The real Docker-managed container path, a repeat of the clean-host
@@ -13,13 +15,13 @@ physical disk-full/network-interruption matrix are **BLOCKED/NOT RUN**.
 
 | Gate | Status | Evidence and limits |
 | --- | --- | --- |
-| G01 Baseline | **PASS** | HEAD `0d8fb0b`, clean tree; `go test ./...` and `go vet ./...` green on the changed tree |
+| G01 Baseline | **PASS** | HEAD `0d8fb0b`, clean tree; `go test ./...`, `go vet ./...`, Windows and macOS cross-builds green; final CI run 47888765079: 22/22 jobs |
 | G02 Legacy | **PASS (prior)** | Prior `legacy-check`; this pass added no interpreter or package-manager runtime dependency |
-| G03 Installer | **PASS (prior) / NOT RUN after change** | Prior clean-container run; toolchain staging and Rustup reuse now have unit tests, but the clean-host install was not repeated |
-| G04 Toolchains | **PASS (prior) / NOT RUN after change** | `TestFailedGoExtractionKeepsPreviousInstallation`, `TestInstallRustReusesExistingRustupAndKeepsDefault`, `TestInspectUsesTheProjectDirectory`; no new clean-host execution |
+| G03 Installer | **PASS (prior) / NOT RUN after change** | CI 47888765079 generated and verified Go/Rust apps on Ubuntu, Windows and macOS (preinstalled toolchains); the clean-container acceptance job was not dispatched, so the empty-host install after the toolchain change remains unexecuted |
+| G04 Toolchains | **PASS (prior) / NOT RUN after change** | `TestFailedGoExtractionKeepsPreviousInstallation`, `TestInstallRustReusesExistingRustupAndKeepsDefault`, `TestInspectUsesTheProjectDirectory`; CI portable jobs used preinstalled toolchains, no new clean-host execution |
 | G05 Services | **BLOCKED** | External PostgreSQL 18.7 executed without Docker (Go and Rust). The real managed container could not run: `/var/run/docker.sock` is absent and rootless Docker lacks `rootlesskit`/`slirp4netns`. Container SQL and command lines are unit-tested. MySQL external/container not re-run |
 | G06 Data | **PASS (prior)** | 24 combinations on `0d8fb0b`; this pass changed PostgreSQL provisioning and generated tests, so only Go/Rust SaaS PostgreSQL were re-run |
-| G07 Tenancy / RLS | **PASS (external path)** | Go SaaS 8 protected tables and Rust SaaS 6 verified with the exact `.env` DSN; runtime roles `rolsuper=f`, `rolbypassrls=f`, `rolcreatedb=f`; cross-write rejected by PostgreSQL; `SET ROLE`, `ALTER TABLE ... DISABLE RLS` and ownership transfer rejected; Rust and Go RLS tests pass with the migrator connection under FORCE RLS. Managed-container path inherits the same SQL but is **BLOCKED** |
+| G07 Tenancy / RLS | **PASS (external path)** | Local Go/Rust SaaS and CI PostgreSQL admin/saas jobs: Go SaaS 8 protected tables and Rust SaaS 6 verified with the exact `.env` DSN; runtime roles `rolsuper=f`, `rolbypassrls=f`, `rolcreatedb=f`; cross-write rejected by PostgreSQL; `SET ROLE`, `ALTER TABLE ... DISABLE RLS` and ownership transfer rejected; Rust and Go RLS tests pass with the migrator connection under FORCE RLS. Managed-container path inherits the same SQL but is **BLOCKED** |
 | G08 Tenancy activation | **PASS (prior) / S3 fail-closed added** | `FILESYSTEM_DISK=s3` and unknown disks are refused; local `scopes/0` counting and unreadable-directory failure are tested. S3 inventory not executed |
 | G09 Secrets | **PASS** | Application/migrator passwords differ; `.lps/migrate.env` mode `0600`; journal has no secret; `docker run` uses `--env-file`; MySQL uses a protected defaults file; `.env` rewriting quotes values; tests assert no password in argv |
 | G10 Spatie | **PASS (prior)** | No package changes in this pass |
@@ -30,9 +32,9 @@ physical disk-full/network-interruption matrix are **BLOCKED/NOT RUN**.
 | G15 Journal | **BLOCKED** | OS locks, corrupt journal, intent-before-effect, atomic writes, cancellation context and output recovery tested. Real disk-full, network interruption and abrupt kill are **NOT RUN** |
 | G16 Runner | **BLOCKED** | Linux: real `lps dev` readiness, `/up` 200, `/login` 200, `/api/version` 200, SIGINT → exit 0, no listeners or left-over processes; browser opens once after readiness (test). Windows/macOS **NOT RUN** |
 | G17 Distribution | **PASS (prior)** | No signing change in this pass; no public release |
-| G18 Platform | **PASS (prior) / NOT RUN after change** | Prior Windows/macOS release-binary installs; not repeated |
+| G18 Platform | **PASS** | CI 47888765079 portable jobs passed on Ubuntu, Windows and macOS; the clean-host install distinction remains under G03/G04 |
 | G19 Autonomy / upstream | **PASS** | Generated apps live outside the LPS repo; a Rust app moved directories and worked after restoring the cache-compatible path; embedded paths are a documented clean-rebuild limit |
-| G20 Coherence | **PASS** | README, multi-tenancy, upgrade runbook, acceptance and ledger updated; no secret in the documentation |
+| G20 Coherence | **PASS** | README, multi-tenancy, upgrade runbook, acceptance and ledger updated; no secret in the documentation; CI 47888765079 green on the final commit |
 
 ## What changed
 
@@ -52,9 +54,15 @@ physical disk-full/network-interruption matrix are **BLOCKED/NOT RUN**.
 ```sh
 go test ./...                                   # green
 go vet ./...                                    # green
+GOOS=windows GOARCH=amd64 go build ./...        # green
+GOOS=darwin GOARCH=arm64 go build ./...         # green
 LPS_TEST_POSTGRES_DSN=… go test ./internal/services -run TestVerifyPostgres -v
 # restricted role: PASS; superuser role: rejected
 ```
+
+CI `47888765079` on `c7b5b3d`: 22/22 jobs, including the restricted
+PostgreSQL provisioning for Go/Rust admin and SaaS and the portable
+Ubuntu/Windows/macOS generated apps.
 
 Real PostgreSQL 18.7 on `127.0.0.1:55432`:
 

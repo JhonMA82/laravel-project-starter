@@ -100,6 +100,10 @@ No incluye:
   `TestFailedGoExtractionKeepsPreviousInstallation`,
   `TestInstallRustReusesExistingRustupAndKeepsDefault`,
   `TestTenancyPreflightBlocksUninspectableS3Storage`.
+- CI run `47888765079` (commit `c7b5b3d`): 22/22 jobs green, including
+  PostgreSQL admin/saas for Go and Rust with the restricted-role script and
+  the portable Ubuntu/Windows/macOS apps. `GOOS=windows` and `GOOS=darwin`
+  cross-builds green.
 - BLOCKED: Docker daemon ausente (`/var/run/docker.sock` no existe; rootless
   Docker sin `rootlesskit`/`slirp4netns`) → contenedor real no ejecutado.
   Windows/macOS dev loop no disponible. Disco lleno y corte de red no
