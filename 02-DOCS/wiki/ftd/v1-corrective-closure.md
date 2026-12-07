@@ -113,7 +113,8 @@ No incluye:
 
 No v1.0 release is prepared or published.
 
-- **Docker**: `scripts/acceptance-docker.sh` creates Go/Rust Studio Admin SaaS
+- **Docker**: CI run `47914016736` passed the managed PostgreSQL harness for
+  Go and Rust. `scripts/acceptance-docker.sh` creates Go/Rust Studio Admin SaaS
   projects with LPS-managed PostgreSQL, checks the container role
   (`rolsuper=f`, `rolbypassrls=f`, `rolcreatedb=f`), creates a second project
   with the same name, stops the first container and requires

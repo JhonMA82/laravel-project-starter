@@ -3,7 +3,7 @@
 Repository: `https://github.com/JhonMA82/laravel-project-starter`
 Initial HEAD: `0d8fb0b665a7f11a20637e2c19b60ced3882c8ae` (clean tree)
 Corrective work: commits `ed9e81c`, `1d84ec5`, `4f2fa02`, `34c2d2e`, `320d238`, `ac47b6e`, `c7b5b3d` on `main`
-Code HEAD: `c7b5b3da6f8d1b97d1c13ce894e868a3d2f1fd8f`; this report is the following docs commit
+Code HEAD: `8756cc1` (password-quoting fix); this report is the following docs commit
 CI: [run 47888765079](https://github.com/JhonMA82/laravel-project-starter/actions/runs/47888765079), 22/22 jobs green (its PostgreSQL Go SaaS job was rerun once after a transient `proxy.golang.org` stream error)
 Verdict: **v1.0 pending**. The external PostgreSQL runtime isolation (Go and
 Rust), the Linux development cycle and the new journal/lock gates have executed
@@ -19,7 +19,7 @@ physical disk-full/network-interruption matrix are **BLOCKED/NOT RUN**.
 | G02 Legacy | **PASS (prior)** | Prior `legacy-check`; this pass added no interpreter or package-manager runtime dependency |
 | G03 Installer | **PASS (prior) / NOT RUN after change** | CI 47888765079 generated and verified Go/Rust apps on Ubuntu, Windows and macOS (preinstalled toolchains); the clean-container acceptance job was not dispatched, so the empty-host install after the toolchain change remains unexecuted |
 | G04 Toolchains | **PASS (prior) / NOT RUN after change** | `TestFailedGoExtractionKeepsPreviousInstallation`, `TestInstallRustReusesExistingRustupAndKeepsDefault`, `TestInspectUsesTheProjectDirectory`; CI portable jobs used preinstalled toolchains, no new clean-host execution |
-| G05 Services | **BLOCKED** | External PostgreSQL 18.7 executed without Docker (Go and Rust). The real managed container could not run: `/var/run/docker.sock` is absent and rootless Docker lacks `rootlesskit`/`slirp4netns`. Container SQL and command lines are unit-tested. MySQL external/container not re-run |
+| G05 Services | **BLOCKED (PostgreSQL PASS; managed MySQL NOT RUN)** | External PostgreSQL 18.7 executed without Docker; managed PostgreSQL passed the real Docker acceptance for Go and Rust (restricted role, same-name projects, reconciliation). The managed MySQL container was not executed; its command line/SQL are unit-tested. |
 | G06 Data | **PASS (prior)** | 24 combinations on `0d8fb0b`; this pass changed PostgreSQL provisioning and generated tests, so only Go/Rust SaaS PostgreSQL were re-run |
 | G07 Tenancy / RLS | **PASS (external path)** | Local Go/Rust SaaS and CI PostgreSQL admin/saas jobs: Go SaaS 8 protected tables and Rust SaaS 6 verified with the exact `.env` DSN; runtime roles `rolsuper=f`, `rolbypassrls=f`, `rolcreatedb=f`; cross-write rejected by PostgreSQL; `SET ROLE`, `ALTER TABLE ... DISABLE RLS` and ownership transfer rejected; Rust and Go RLS tests pass with the migrator connection under FORCE RLS. Managed-container path inherits the same SQL but is **BLOCKED** |
 | G08 Tenancy activation | **PASS (prior) / S3 fail-closed added** | `FILESYSTEM_DISK=s3` and unknown disks are refused; local `scopes/0` counting and unreadable-directory failure are tested. S3 inventory not executed |
@@ -30,7 +30,7 @@ physical disk-full/network-interruption matrix are **BLOCKED/NOT RUN**.
 | G13 Generators | **PASS (prior)** | No generator change in this pass |
 | G14 Skills | **PASS (prior, model evaluation NOT RUN)** | No skill change in this pass |
 | G15 Journal | **BLOCKED** | OS locks, corrupt journal, intent-before-effect, atomic writes, cancellation context and output recovery tested. Real disk-full, network interruption and abrupt kill are **NOT RUN** |
-| G16 Runner | **BLOCKED** | Linux: real `lps dev` readiness, `/up` 200, `/login` 200, `/api/version` 200, SIGINT → exit 0, no listeners or left-over processes; browser opens once after readiness (test). Windows/macOS **NOT RUN** |
+| G16 Runner | **PARTIAL** | Dev-loop Ubuntu/Windows PASS in `47914016736`; macOS PASS in `47898058107`. Readiness, `/up`, `/login`, stop and port release are covered. Browser visual opening and the full per-OS failure matrix (busy port, premature exit, timeout) remain **NOT RUN** |
 | G17 Distribution | **PASS (prior)** | No signing change in this pass; no public release |
 | G18 Platform | **PASS** | CI 47888765079 portable jobs passed on Ubuntu, Windows and macOS; the clean-host install distinction remains under G03/G04 |
 | G19 Autonomy / upstream | **PASS** | Generated apps live outside the LPS repo; a Rust app moved directories and worked after restoring the cache-compatible path; embedded paths are a documented clean-rebuild limit |
@@ -92,6 +92,17 @@ SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
 
 ## Acceptance harness run
 
+- 2026-12-07, run `47914016736` on `8756cc1`:
+  - `docker-provisioner` **Go and Rust: PASS** (managed PostgreSQL, restricted
+    role, two same-name projects, stop/start reconciliation).
+  - `s3-provisioner`: **PASS** (S3Mock, paginated inventory, fail-closed,
+    conflict and empty plan).
+  - `clean-install` Go/Rust: **PASS**; `platform-install` Windows/macOS
+    Go/Rust: **PASS**; `dev-loop` Ubuntu/Windows: **PASS**.
+  - `dev-loop` macOS is queued; it already passed in `47898058107`.
+  - The only code defect found by this run was the application password being
+    quoted twice in `postgresProvisionSQL`, fixed in `8756cc1`; a real
+    PostgreSQL role now authenticates with the generated DSN.
 - 2026-12-07, run `47898058107` on `fa95c80`:
   - `dev-loop` **Ubuntu, Windows and macOS: PASS** (real readiness, `/up`,
     `/login`, stop, free port).
@@ -123,15 +134,13 @@ SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
 
 ## Residual limits
 
-1. Managed Docker containers: blocked by the missing daemon/rootless runtime.
-   The provisioning SQL, labels, journal and reconciliation are unit-tested;
-   `acceptance.yml` now has the Go/Rust Docker harness, but the real run remains
-   **BLOCKED** until a runner dispatches it.
+1. Managed Docker: PostgreSQL Go/Rust passed the real harness. The managed
+   MySQL container was not executed.
 2. Clean-host install after the toolchain staging change: prior CI evidence,
    not repeated here.
-3. Windows/macOS dev loop and browser opening: the dev-loop harness and CI job
-   are prepared; only Linux executed. Windows/macOS remain **NOT RUN** until
-   dispatched, and visual browser opening still needs a graphical session.
+3. Windows/macOS dev loop: readiness and shutdown passed on both; visual
+   browser opening and the per-OS failure matrix still need a graphical session
+   or a dedicated fault-injection job.
 4. Disk-full, network interruption and abrupt kill for the journal: **NOT RUN**;
    unit-level write failures and corrupt journals are covered.
 5. S3 inventory: the reviewed `--storage-inventory` path and the S3Mock CI job
