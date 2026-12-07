@@ -1,6 +1,7 @@
 package upgrade
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,7 +15,7 @@ func TestTenancyPreflightBlocksUninspectableS3Storage(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("FILESYSTEM_DISK=s3\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := finishInventory(dir, compose.Manifest{Backend: "laravel-rust"}, &DataInventory{}, "")
+	_, err := finishInventory(context.Background(), dir, compose.Manifest{Backend: "laravel-rust"}, &DataInventory{}, "")
 	if err == nil || !strings.Contains(err.Error(), "storage-inventory") {
 		t.Fatalf("error = %v", err)
 	}
@@ -32,7 +33,7 @@ func TestTenancyPreflightCountsLocalUnscopedFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(scope, "orphan.pdf"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	inventory, err := finishInventory(dir, compose.Manifest{Backend: "laravel-rust"}, &DataInventory{}, "")
+	inventory, err := finishInventory(context.Background(), dir, compose.Manifest{Backend: "laravel-rust"}, &DataInventory{}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func TestTenancyPreflightFailsOnUnreadableStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(scope, 0o700) })
-	_, err := finishInventory(dir, compose.Manifest{Backend: "laravel-rust"}, &DataInventory{}, "")
+	_, err := finishInventory(context.Background(), dir, compose.Manifest{Backend: "laravel-rust"}, &DataInventory{}, "")
 	if err == nil || !strings.Contains(err.Error(), "inspect private storage") {
 		t.Fatalf("error = %v", err)
 	}
@@ -76,7 +77,7 @@ func TestReviewedS3InventoryCountsUnownedObjects(t *testing.T) {
 	if err := os.WriteFile(inventoryPath, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	inventory, err := finishInventory(dir, compose.Manifest{Backend: "laravel-rust"}, &DataInventory{}, inventoryPath)
+	inventory, err := finishInventory(context.Background(), dir, compose.Manifest{Backend: "laravel-rust"}, &DataInventory{}, inventoryPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +95,7 @@ func TestReviewedS3InventoryEmptyAllowsActivation(t *testing.T) {
 	if err := os.WriteFile(inventoryPath, []byte(`{"disk":"s3","prefix":"scopes/0/","unowned":[]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	inventory, err := finishInventory(dir, compose.Manifest{Backend: "laravel-rust"}, &DataInventory{}, inventoryPath)
+	inventory, err := finishInventory(context.Background(), dir, compose.Manifest{Backend: "laravel-rust"}, &DataInventory{}, inventoryPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +113,7 @@ func TestReviewedS3InventoryRejectsMalformedFiles(t *testing.T) {
 	if err := os.WriteFile(inventoryPath, []byte(`{"disk":"local","unowned":[]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := finishInventory(dir, compose.Manifest{Backend: "laravel-rust"}, &DataInventory{}, inventoryPath); err == nil || !strings.Contains(err.Error(), "expected s3") {
+	if _, err := finishInventory(context.Background(), dir, compose.Manifest{Backend: "laravel-rust"}, &DataInventory{}, inventoryPath); err == nil || !strings.Contains(err.Error(), "expected s3") {
 		t.Fatalf("error = %v", err)
 	}
 }

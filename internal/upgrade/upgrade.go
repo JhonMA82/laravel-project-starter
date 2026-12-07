@@ -6,6 +6,7 @@ package upgrade
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -67,8 +68,11 @@ type Result struct {
 
 // BuildOptions carries reviewed preflight inputs.
 type BuildOptions struct {
+	// Context is the caller's cancellation context; the S3 inventory command
+	// runs as a child of it.
+	Context context.Context
 	// StorageInventory is a read-only JSON listing of S3 objects without an
-	// owner. It is required when the application's private disk is s3.
+	// owner. When empty, the generated app is asked to inventory its own disk.
 	StorageInventory string
 }
 
@@ -82,6 +86,9 @@ func Build(cat *catalog.Catalog, dir string, requested []string) (*Plan, error) 
 
 // BuildWithOptions is Build with explicit reviewed preflight inputs.
 func BuildWithOptions(cat *catalog.Catalog, dir string, requested []string, options BuildOptions) (*Plan, error) {
+	if options.Context == nil {
+		options.Context = context.Background()
+	}
 	target, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
@@ -223,7 +230,7 @@ func BuildWithOptions(cat *catalog.Catalog, dir string, requested []string, opti
 		))
 	}
 	if targetProfile.Tenancy && !manifest.Tenancy {
-		inventory, err := dataInspector(target, manifest, options.StorageInventory)
+		inventory, err := dataInspector(options.Context, target, manifest, options.StorageInventory)
 		if err != nil {
 			return nil, &catalog.Error{
 				Code:    "conflict",

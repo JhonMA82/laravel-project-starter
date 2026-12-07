@@ -88,6 +88,9 @@ func mysqlProvisionSQL(appUser, appPassword, migratorUser, migratorPassword, dat
 	fmt.Fprintf(&builder, "CREATE USER IF NOT EXISTS %s@'%%' IDENTIFIED BY %s;\n", migrator, migratorPassword)
 	fmt.Fprintf(&builder, "ALTER USER %s@'%%' IDENTIFIED BY %s;\n", migrator, migratorPassword)
 	fmt.Fprintf(&builder, "GRANT ALL PRIVILEGES ON %s.* TO %s@'%%';\n", db, migrator)
+	// The test harness creates its own database copies; the runtime role
+	// never receives this privilege.
+	fmt.Fprintf(&builder, "GRANT CREATE ON *.* TO %s@'%%';\n", migrator)
 	builder.WriteString("FLUSH PRIVILEGES;\n")
 	return builder.String()
 }

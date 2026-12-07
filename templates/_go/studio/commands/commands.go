@@ -9,4 +9,5 @@ var All = []laravel.Command{
 	&MakeResource{},
 	&MakeDashboard{},
 	&StarterAdmin{},
+	&StorageInventory{},
 }

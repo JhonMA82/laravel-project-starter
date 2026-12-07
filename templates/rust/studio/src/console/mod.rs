@@ -1,4 +1,5 @@
 mod inspire;
+mod storage_inventory;
 
 use laravel::schedule::{self, Schedule};
 

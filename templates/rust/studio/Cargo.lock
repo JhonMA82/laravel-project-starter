@@ -2400,6 +2400,7 @@ name = "laravel-app"
 version = "0.1.0"
 dependencies = [
  "form_urlencoded",
+ "futures-util",
  "hmac",
  "laravel-rust",
  "mimalloc",

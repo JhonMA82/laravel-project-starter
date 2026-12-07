@@ -34,7 +34,7 @@ func newCapabilitiesAddCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			plan, err := upgrade.BuildWithOptions(cat, target, args, upgrade.BuildOptions{StorageInventory: storageInventory})
+			plan, err := upgrade.BuildWithOptions(cat, target, args, upgrade.BuildOptions{Context: cmd.Context(), StorageInventory: storageInventory})
 			if err != nil {
 				return err
 			}

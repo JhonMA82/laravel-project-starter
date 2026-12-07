@@ -1,12 +1,15 @@
 package upgrade
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -40,7 +43,7 @@ var identifier = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
 // inspectTenancyData reads the generated application's .env and counts rows
 // whose tenancy column is still zero. A missing SQLite file or an unset
 // DATABASE_URL means there is no data yet.
-func inspectTenancyData(dir string, manifest compose.Manifest, storageInventory string) (*DataInventory, error) {
+func inspectTenancyData(ctx context.Context, dir string, manifest compose.Manifest, storageInventory string) (*DataInventory, error) {
 	values, err := readEnvFile(filepath.Join(dir, ".env"))
 	if err != nil {
 		return nil, err
@@ -51,7 +54,7 @@ func inspectTenancyData(dir string, manifest compose.Manifest, storageInventory 
 	}
 	dsn := values["DATABASE_URL"]
 	if dsn == "" {
-		return finishInventory(dir, manifest, &DataInventory{Database: database}, storageInventory)
+		return finishInventory(ctx, dir, manifest, &DataInventory{Database: database}, storageInventory)
 	}
 	driver, dsn, path, err := databaseConnection(database, dsn, dir)
 	if err != nil {
@@ -59,7 +62,7 @@ func inspectTenancyData(dir string, manifest compose.Manifest, storageInventory 
 	}
 	if driver == "sqlite" {
 		if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
-			return finishInventory(dir, manifest, &DataInventory{Database: "sqlite"}, storageInventory)
+			return finishInventory(ctx, dir, manifest, &DataInventory{Database: "sqlite"}, storageInventory)
 		}
 	}
 	db, err := sql.Open(driver, dsn)
@@ -94,7 +97,7 @@ func inspectTenancyData(dir string, manifest compose.Manifest, storageInventory 
 			inventory.Total += count
 		}
 	}
-	return finishInventory(dir, manifest, inventory, storageInventory)
+	return finishInventory(ctx, dir, manifest, inventory, storageInventory)
 }
 
 type storageInventoryFile struct {
@@ -118,12 +121,16 @@ func mergeStorageInventory(inventory *DataInventory, path string) (*DataInventor
 	if err := json.Unmarshal(data, &listing); err != nil {
 		return nil, fmt.Errorf("the S3 inventory %s is not valid JSON: %w", path, err)
 	}
+	return mergeStorageInventoryData(inventory, listing)
+}
+
+func mergeStorageInventoryData(inventory *DataInventory, listing storageInventoryFile) (*DataInventory, error) {
 	if listing.Disk != "s3" {
-		return nil, fmt.Errorf("the S3 inventory %s declares disk %q; expected s3", path, listing.Disk)
+		return nil, fmt.Errorf("the S3 inventory declares disk %q; expected s3", listing.Disk)
 	}
 	for _, object := range listing.Unowned {
 		if strings.TrimSpace(object.Key) == "" {
-			return nil, fmt.Errorf("the S3 inventory %s has an unowned object with an empty key", path)
+			return nil, fmt.Errorf("the S3 inventory has an unowned object with an empty key")
 		}
 	}
 	if len(listing.Unowned) > 0 {
@@ -135,6 +142,57 @@ func mergeStorageInventory(inventory *DataInventory, path string) (*DataInventor
 		inventory.Total += int64(len(listing.Unowned))
 	}
 	return inventory, nil
+}
+
+// appStorageInventory asks the generated application to list its own
+// configured disk. Reusing the app's storage driver keeps credentials,
+// path-style settings and pagination in the framework instead of the CLI.
+func appStorageInventory(ctx context.Context, dir string, manifest compose.Manifest) (storageInventoryFile, error) {
+	var command string
+	var args []string
+	switch manifest.Backend {
+	case "laravel-go":
+		command, args = "go", []string{"run", ".", "starter:storage:inventory"}
+	case "laravel-rust":
+		command, args = "cargo", []string{"run", "--locked", "--", "starter:storage:inventory"}
+	default:
+		return storageInventoryFile{}, fmt.Errorf("no storage inventory command for backend %q", manifest.Backend)
+	}
+	runCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	child := exec.CommandContext(runCtx, command, args...)
+	child.Dir = dir
+	child.Env = os.Environ()
+	var stderr bytes.Buffer
+	child.Stderr = &stderr
+	output, err := child.Output()
+	if err != nil {
+		detail := strings.TrimSpace(stderr.String())
+		if len(detail) > 2000 {
+			detail = detail[len(detail)-2000:]
+		}
+		return storageInventoryFile{}, fmt.Errorf("%s %s: %w: %s", command, strings.Join(args, " "), err, detail)
+	}
+	line := lastJSONLine(string(output))
+	if line == "" {
+		return storageInventoryFile{}, errors.New("the application inventory printed no JSON")
+	}
+	var listing storageInventoryFile
+	if err := json.Unmarshal([]byte(line), &listing); err != nil {
+		return storageInventoryFile{}, fmt.Errorf("parse the application inventory: %w", err)
+	}
+	return listing, nil
+}
+
+func lastJSONLine(output string) string {
+	lines := strings.Split(output, "\n")
+	for index := len(lines) - 1; index >= 0; index-- {
+		line := strings.TrimSpace(lines[index])
+		if strings.HasPrefix(line, "{") && json.Valid([]byte(line)) {
+			return line
+		}
+	}
+	return ""
 }
 
 func readEnvFile(path string) (map[string]string, error) {
@@ -303,10 +361,7 @@ func zeroRows(ctx context.Context, db *sql.DB, driver, table, column string) (in
 // configured disk decides where to look: local files under scopes/0, or the
 // S3 prefix. A disk this preflight cannot inspect fails closed instead of
 // being treated as empty.
-func finishInventory(dir string, manifest compose.Manifest, inventory *DataInventory, storageInventory string) (*DataInventory, error) {
-	if manifest.Backend != "laravel-rust" {
-		return inventory, nil
-	}
+func finishInventory(ctx context.Context, dir string, manifest compose.Manifest, inventory *DataInventory, storageInventory string) (*DataInventory, error) {
 	values, err := readEnvFile(filepath.Join(dir, ".env"))
 	if err != nil {
 		return nil, err
@@ -317,11 +372,20 @@ func finishInventory(dir string, manifest compose.Manifest, inventory *DataInven
 	}
 	switch disk {
 	case "local":
-	case "s3":
-		if storageInventory == "" {
-			return nil, fmt.Errorf("private storage uses the S3 disk; tenancy activation is blocked because LPS cannot inventory objects it was not authorized to list. Generate a reviewed read-only inventory with scripts/s3-inventory.sh and pass --storage-inventory <file>")
+		if manifest.Backend != "laravel-rust" {
+			// Go documents are row-scoped; the S3 path below is shared by both
+			// backends because the app owns the disk listing.
+			return inventory, nil
 		}
-		return mergeStorageInventory(inventory, storageInventory)
+	case "s3":
+		if storageInventory != "" {
+			return mergeStorageInventory(inventory, storageInventory)
+		}
+		listing, err := appStorageInventory(ctx, dir, manifest)
+		if err != nil {
+			return nil, fmt.Errorf("the application could not inventory its S3 disk; tenancy activation is blocked: %w. Install the app dependencies, keep the S3 credentials in .env reachable, or pass a reviewed --storage-inventory <file>", err)
+		}
+		return mergeStorageInventoryData(inventory, listing)
 	default:
 		return nil, fmt.Errorf("private storage uses the %q disk, which this preflight cannot inspect; verify its objects or switch to a supported disk before enabling tenancy", disk)
 	}

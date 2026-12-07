@@ -75,6 +75,7 @@ jobs:
       fail-fast: false
       matrix:
         backend: [go, rust]
+        database: [postgres, mysql]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -97,7 +98,7 @@ jobs:
       - name: Run the managed Docker acceptance
         run: |
           chmod +x dist/lps-linux
-          scripts/acceptance-docker.sh dist/lps-linux "${{ matrix.backend }}"
+          scripts/acceptance-docker.sh dist/lps-linux "${{ matrix.backend }}" "${{ matrix.database }}"
       - name: Diagnostics on failure
         if: failure()
         run: |
@@ -187,13 +188,33 @@ jobs:
   s3-provisioner:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      AWS_ACCESS_KEY_ID: foo
+      AWS_SECRET_ACCESS_KEY: bar
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_BUCKET: lps-test
+      AWS_ENDPOINT: http://127.0.0.1:9090
+      AWS_ENDPOINT_URL: http://127.0.0.1:9090
+      AWS_USE_PATH_STYLE_ENDPOINT: "true"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           name: lps-linux
           path: dist
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          cache: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          components: rustfmt, clippy
       - name: Install AWS CLI and jq
         run: sudo apt-get update && sudo apt-get install -y awscli jq
       - name: Start S3Mock
@@ -205,10 +226,6 @@ jobs:
             sleep 1
           done
       - name: Create the bucket and unowned objects
-        env:
-          AWS_ACCESS_KEY_ID: foo
-          AWS_SECRET_ACCESS_KEY: bar
-          AWS_DEFAULT_REGION: us-east-1
         run: |
           aws configure set default.s3.addressing_style path
           aws --endpoint-url http://127.0.0.1:9090 s3 mb s3://lps-test
@@ -217,37 +234,33 @@ jobs:
           aws --endpoint-url http://127.0.0.1:9090 s3 cp b.pdf s3://lps-test/scopes/0/b.pdf
           aws --endpoint-url http://127.0.0.1:9090 s3 cp owned.pdf s3://lps-test/scopes/0/owned.pdf
           printf 'scopes/0/owned.pdf\n' > owned-keys.txt
-          AWS_ENDPOINT_URL=http://127.0.0.1:9090 \
-            scripts/s3-inventory.sh lps-test scopes/0/ owned-keys.txt inventory.json
+          scripts/s3-inventory.sh lps-test scopes/0/ owned-keys.txt inventory.json
           test "$(jq '.unowned | length' inventory.json)" = "2"
-      - name: Compose a Rust S3 application
+      - name: Driver inventory and reviewed fallback for Go and Rust
         run: |
           chmod +x dist/lps-linux
-          dist/lps-linux new demo \
-            --backend rust --template studio-admin --profile admin \
-            --database sqlite --storage s3 --target app --yes --compose-only
-      - name: S3 preflight is fail-closed and uses the reviewed inventory
-        env:
-          AWS_ACCESS_KEY_ID: foo
-          AWS_SECRET_ACCESS_KEY: bar
-          AWS_DEFAULT_REGION: us-east-1
-          AWS_ENDPOINT_URL: http://127.0.0.1:9090
-        run: |
-          set +e
-          dist/lps-linux capabilities add tenancy --target app --dry-run --json > without.json
-          status=$?
-          set -e
-          test "$status" -ne 0
-          grep -q 'storage-inventory' without.json
-          set +e
-          dist/lps-linux capabilities add tenancy --target app --dry-run --json --storage-inventory inventory.json > conflict.json
-          status=$?
-          set -e
-          test "$status" -ne 0
-          grep -q 's3 objects' conflict.json
-          printf '{"disk":"s3","prefix":"scopes/0/","unowned":[]}\n' > empty.json
-          dist/lps-linux capabilities add tenancy --target app --dry-run --json --storage-inventory empty.json > plan.json
-          test "$(jq -r '.status' plan.json)" = "ok"
+          for backend in go rust; do
+            echo "== $backend =="
+            dist/lps-linux new demo-$backend \
+              --backend "$backend" --template studio-admin --profile admin \
+              --database sqlite --storage s3 --target "app-$backend" --yes --compose-only
+            dist/lps-linux setup --target "app-$backend" --skip-build --skip-verify --skip-admin
+            set +e
+            dist/lps-linux capabilities add tenancy --target "app-$backend" --dry-run --json > "driver-$backend.json"
+            status=$?
+            set -e
+            test "$status" -ne 0
+            grep -q 's3 objects' "driver-$backend.json"
+            set +e
+            dist/lps-linux capabilities add tenancy --target "app-$backend" --dry-run --json --storage-inventory inventory.json > "conflict-$backend.json"
+            status=$?
+            set -e
+            test "$status" -ne 0
+            grep -q 's3 objects scopes/0/: 2' "conflict-$backend.json"
+            printf '{"disk":"s3","prefix":"scopes/0/","unowned":[]}\n' > empty.json
+            dist/lps-linux capabilities add tenancy --target "app-$backend" --dry-run --json --storage-inventory empty.json > "plan-$backend.json"
+            test "$(jq -r '.status' "plan-$backend.json")" = "ok"
+          done
       - name: Stop S3Mock
         if: always()
         run: docker rm -f lps-s3mock >/dev/null 2>&1 || true
