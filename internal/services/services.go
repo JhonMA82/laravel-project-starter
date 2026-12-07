@@ -414,12 +414,14 @@ func finishContainer(ctx context.Context, options Options, envPath string, value
 	if err := waitDatabase(ctx, options.Runner, options.Dir, name, options.Database, port, mysqlConfigRemote); err != nil {
 		return Result{}, err
 	}
+	// The application DSN must point at the published port before the post-
+	// provisioning probe; otherwise it would still dial the original address.
+	parsed.Host = "127.0.0.1:" + strconv.Itoa(port)
+	appURL := parsed.String()
 	migratorURL, err := provisionRoles(ctx, options, name, parsed, port, mysqlConfigRemote)
 	if err != nil {
 		return Result{}, err
 	}
-	parsed.Host = "127.0.0.1:" + strconv.Itoa(port)
-	appURL := parsed.String()
 	values["DATABASE_URL"] = appURL
 	if err := options.WriteEnv(envPath, values); err != nil {
 		return Result{}, err

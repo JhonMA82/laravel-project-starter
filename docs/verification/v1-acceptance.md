@@ -103,7 +103,7 @@ SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
   `lps capabilities add tenancy --storage-inventory <file>`. Local checks:
   no inventory fails closed; two unowned objects conflict with
   `s3 objects scopes/0/: 2`; an empty inventory produces the plan.
-  `acceptance.yml` `s3-provisioner` repeats this against MinIO with pagination.
+  `acceptance.yml` `s3-provisioner` repeats this against S3Mock with pagination.
 - The acceptance workflow is `workflow_dispatch`; its logs are not part of this
   report until it is dispatched and attached.
 
@@ -120,7 +120,7 @@ SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
    dispatched, and visual browser opening still needs a graphical session.
 4. Disk-full, network interruption and abrupt kill for the journal: **NOT RUN**;
    unit-level write failures and corrupt journals are covered.
-5. S3 inventory: the reviewed `--storage-inventory` path and the MinIO CI job
+5. S3 inventory: the reviewed `--storage-inventory` path and the S3Mock CI job
    are prepared; an app-level inventory using the generated storage driver and
    a real assignment were not executed.
 6. Moving a Rust project with a warm target cache can fail on embedded paths;

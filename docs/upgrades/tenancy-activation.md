@@ -70,7 +70,7 @@ prefix-scoped credential must first produce a reviewed inventory. `scripts/s3-in
 mapped to a tenant; the CLI only reads the resulting JSON:
 
 ```sh
-AWS_ENDPOINT_URL=http://127.0.0.1:9000 \
+AWS_ENDPOINT_URL=http://127.0.0.1:9090 \
   scripts/s3-inventory.sh lps-test scopes/0/ owned-keys.txt s3-inventory.json
 lps capabilities add tenancy --target app --dry-run \
   --storage-inventory s3-inventory.json

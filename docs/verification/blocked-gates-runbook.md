@@ -60,7 +60,7 @@ to the bucket/prefix.
 ```sh
 # 1. Review the S3 objects without an owner. OWNED_KEYS is the reviewed list
 #    already mapped to a tenant, one key per line, produced from the database.
-AWS_ENDPOINT_URL=http://127.0.0.1:9000 \
+AWS_ENDPOINT_URL=http://127.0.0.1:9090 \
   scripts/s3-inventory.sh lps-test scopes/0/ owned-keys.txt s3-inventory.json
 
 # 2. The preflight refuses without an inventory and counts the reviewed file.
@@ -73,11 +73,11 @@ with a read-only, prefix-scoped credential and the AWS CLI's pagination. An
 empty `unowned` list allows the plan; any object remains a conflict. The file
 is read-only and no object is moved, copied or deleted.
 
-CI: `.github/workflows/acceptance.yml` → `s3-provisioner`. It starts MinIO,
+CI: `.github/workflows/acceptance.yml` → `s3-provisioner`. It starts S3Mock,
 creates the bucket, uploads two unowned and one owned object, runs the inventory
 script, and exercises the fail-closed path, the conflict and the empty plan.
 The application's own storage driver is not invoked by this gate; a full
-storage-level assignment still needs a MinIO bucket wired into the generated
+storage-level assignment still needs a S3Mock bucket wired into the generated
 app and a reviewed migration.
 
 ## What remains before v1.0

@@ -216,9 +216,13 @@ func TestPostgresContainerSeparatesRoles(t *testing.T) {
 	dir := writeApp(t, "postgres://app_user:app-secret@127.0.0.1:5432/app_db")
 	runner := newFakeRunner()
 	runner.dir = dir
+	probed := []string{}
 	result, err := Ensure(context.Background(), Options{
 		Dir: dir, Identifier: "demo-app", Database: "postgres", Mode: ModeContainer, Docker: true,
-		Runner: runner, Probe: func(context.Context, string, string) error { return nil },
+		Runner: runner, Probe: func(_ context.Context, _, dsn string) error {
+			probed = append(probed, dsn)
+			return nil
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -313,6 +317,18 @@ func TestPostgresContainerSeparatesRoles(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".lps", "container.env")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("the PostgreSQL bootstrap secret was not removed: %v", err)
+	}
+	if len(probed) == 0 {
+		t.Fatal("the application DSN was not probed")
+	}
+	appHost := result.URL
+	if index := strings.Index(appHost, "://"); index >= 0 {
+		appHost = appHost[index+3:]
+	}
+	appHost = appHost[strings.Index(appHost, "@")+1:]
+	appHost = appHost[:strings.Index(appHost, "/")]
+	if !strings.Contains(probed[len(probed)-1], "@"+appHost+"/") {
+		t.Fatalf("the probe used the wrong port: %s (want host %s)", probed[len(probed)-1], appHost)
 	}
 }
 

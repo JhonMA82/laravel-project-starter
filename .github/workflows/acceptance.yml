@@ -196,28 +196,27 @@ jobs:
           path: dist
       - name: Install AWS CLI and jq
         run: sudo apt-get update && sudo apt-get install -y awscli jq
-      - name: Start MinIO
+      - name: Start S3Mock
         run: |
-          docker run -d --name lps-minio -p 9000:9000 \
-            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-            quay.io/minio/minio:latest server /data
+          docker run -d --name lps-s3mock -p 9090:9090 adobe/s3mock:latest
           for i in $(seq 1 60); do
-            curl -sf http://127.0.0.1:9000/minio/health/live && break
+            AWS_ACCESS_KEY_ID=foo AWS_SECRET_ACCESS_KEY=bar \
+              aws --endpoint-url http://127.0.0.1:9090 s3api list-buckets >/dev/null 2>&1 && break
             sleep 1
           done
       - name: Create the bucket and unowned objects
         env:
-          AWS_ACCESS_KEY_ID: minioadmin
-          AWS_SECRET_ACCESS_KEY: minioadmin
+          AWS_ACCESS_KEY_ID: foo
+          AWS_SECRET_ACCESS_KEY: bar
           AWS_DEFAULT_REGION: us-east-1
         run: |
-          aws --endpoint-url http://127.0.0.1:9000 s3 mb s3://lps-test
+          aws --endpoint-url http://127.0.0.1:9090 s3 mb s3://lps-test
           printf 'a' > a.pdf; printf 'b' > b.pdf; printf 'owned' > owned.pdf
-          aws --endpoint-url http://127.0.0.1:9000 s3 cp a.pdf s3://lps-test/scopes/0/a.pdf
-          aws --endpoint-url http://127.0.0.1:9000 s3 cp b.pdf s3://lps-test/scopes/0/b.pdf
-          aws --endpoint-url http://127.0.0.1:9000 s3 cp owned.pdf s3://lps-test/scopes/0/owned.pdf
+          aws --endpoint-url http://127.0.0.1:9090 s3 cp a.pdf s3://lps-test/scopes/0/a.pdf
+          aws --endpoint-url http://127.0.0.1:9090 s3 cp b.pdf s3://lps-test/scopes/0/b.pdf
+          aws --endpoint-url http://127.0.0.1:9090 s3 cp owned.pdf s3://lps-test/scopes/0/owned.pdf
           printf 'scopes/0/owned.pdf\n' > owned-keys.txt
-          AWS_ENDPOINT_URL=http://127.0.0.1:9000 \
+          AWS_ENDPOINT_URL=http://127.0.0.1:9090 \
             scripts/s3-inventory.sh lps-test scopes/0/ owned-keys.txt inventory.json
           test "$(jq '.unowned | length' inventory.json)" = "2"
       - name: Compose a Rust S3 application
@@ -228,10 +227,10 @@ jobs:
             --database sqlite --storage s3 --target app --yes --compose-only
       - name: S3 preflight is fail-closed and uses the reviewed inventory
         env:
-          AWS_ACCESS_KEY_ID: minioadmin
-          AWS_SECRET_ACCESS_KEY: minioadmin
+          AWS_ACCESS_KEY_ID: foo
+          AWS_SECRET_ACCESS_KEY: bar
           AWS_DEFAULT_REGION: us-east-1
-          AWS_ENDPOINT_URL: http://127.0.0.1:9000
+          AWS_ENDPOINT_URL: http://127.0.0.1:9090
         run: |
           set +e
           dist/lps-linux capabilities add tenancy --target app --dry-run --json > without.json
@@ -248,6 +247,6 @@ jobs:
           printf '{"disk":"s3","prefix":"scopes/0/","unowned":[]}\n' > empty.json
           dist/lps-linux capabilities add tenancy --target app --dry-run --json --storage-inventory empty.json > plan.json
           test "$(jq -r '.status' plan.json)" = "ok"
-      - name: Stop MinIO
+      - name: Stop S3Mock
         if: always()
-        run: docker rm -f lps-minio >/dev/null 2>&1 || true
+        run: docker rm -f lps-s3mock >/dev/null 2>&1 || true

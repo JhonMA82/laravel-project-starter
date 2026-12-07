@@ -131,7 +131,7 @@ No v1.0 release is prepared or published.
   `scripts/s3-inventory.sh` lists with AWS CLI pagination and subtracts the
   owned keys. Local evidence: no inventory → fail-closed with the flag hint;
   two unowned objects → conflict `s3 objects scopes/0/: 2`; empty inventory →
-  plan, exit 0. `acceptance.yml` runs the same flow against MinIO.
+  plan, exit 0. `acceptance.yml` runs the same flow against S3Mock.
 
 ## Next
 
