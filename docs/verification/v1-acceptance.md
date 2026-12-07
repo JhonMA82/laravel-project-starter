@@ -14,7 +14,7 @@ physical disk-full/network-interruption matrix are **BLOCKED/NOT RUN**.
 | Gate | Status | Evidence and limits |
 | --- | --- | --- |
 | G01 Baseline | **PASS** | HEAD `0d8fb0b`, clean tree; `go test ./...` and `go vet ./...` green on the changed tree |
-| G02 Legacy | **PASS (prior)** | Prior `legacy-check`; this pass added no Python/PHP/Composer dependency |
+| G02 Legacy | **PASS (prior)** | Prior `legacy-check`; this pass added no interpreter or package-manager runtime dependency |
 | G03 Installer | **PASS (prior) / NOT RUN after change** | Prior clean-container run; toolchain staging and Rustup reuse now have unit tests, but the clean-host install was not repeated |
 | G04 Toolchains | **PASS (prior) / NOT RUN after change** | `TestFailedGoExtractionKeepsPreviousInstallation`, `TestInstallRustReusesExistingRustupAndKeepsDefault`, `TestInspectUsesTheProjectDirectory`; no new clean-host execution |
 | G05 Services | **BLOCKED** | External PostgreSQL 18.7 executed without Docker (Go and Rust). The real managed container could not run: `/var/run/docker.sock` is absent and rootless Docker lacks `rootlesskit`/`slirp4netns`. Container SQL and command lines are unit-tested. MySQL external/container not re-run |
