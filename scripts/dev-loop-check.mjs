@@ -68,7 +68,11 @@ async function get(url) {
 async function stopProcess() {
   if (child.exitCode !== null) return { code: child.exitCode, signal: null };
   if (process.platform === "win32") {
-    execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    try {
+      execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    } catch {
+      // The process may have already exited between readiness and the stop.
+    }
   } else {
     child.kill("SIGINT");
   }

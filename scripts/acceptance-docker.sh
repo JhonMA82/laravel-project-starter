@@ -22,8 +22,24 @@ docker info >/dev/null 2>&1 || { echo "the Docker daemon is not available" >&2; 
 work=$(mktemp -d)
 before=$(mktemp)
 after=$(mktemp)
+trap 'diagnose_mysql' ERR
 trap 'cleanup' EXIT
+diagnose_mysql() {
+  [ "$database" = "mysql" ] || return 0
+  [ -f "$work/one/.lps/container.env" ] || return 0
+  file_password=$(grep '^MYSQL_ROOT_PASSWORD=' "$work/one/.lps/container.env" | cut -d= -f2- || true)
+  container=$(docker ps --format '{{.Names}}' --filter label=com.lps.managed=true 2>/dev/null | while read -r name; do grep -qx "$name" "$before" || echo "$name"; done | head -n1 || true)
+  [ -n "$container" ] || return 0
+  env_password=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$container" 2>/dev/null | sed -n 's/^MYSQL_ROOT_PASSWORD=//p' | head -n1 || true)
+  printf 'mysql bootstrap hash: file=%s env=%s\n' \
+    "$(printf '%s' "$file_password" | sha256sum | cut -d' ' -f1)" \
+    "$(printf '%s' "$env_password" | sha256sum | cut -d' ' -f1)"
+}
+
 cleanup() {
+  # A failure before the first `after` snapshot must still remove the container
+  # that `lps new` created.
+  docker ps --format '{{.Names}}' --filter label=com.lps.managed=true 2>/dev/null | sort > "$after" || true
   if [ -f "$after" ]; then
     while read -r name; do
       [ -n "$name" ] || continue
