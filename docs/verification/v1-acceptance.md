@@ -3,8 +3,8 @@
 Repository: `https://github.com/JhonMA82/laravel-project-starter`
 Initial HEAD: `0d8fb0b665a7f11a20637e2c19b60ced3882c8ae` (clean tree)
 Corrective work: commits `ed9e81c`, `1d84ec5`, `4f2fa02`, `34c2d2e`, `320d238`, `ac47b6e`, `c7b5b3d` on `main`
-Code HEAD: `8756cc1` (password-quoting fix); this report is the following docs commit
-Acceptance run: `47914016736`, **15/15 jobs green**
+Code HEAD: `f376503` (G15 locks/fault injection); this report is the following docs commit
+Acceptance run: `47919824713`, **15/15 jobs green**
 CI: [run 47888765079](https://github.com/JhonMA82/laravel-project-starter/actions/runs/47888765079), 22/22 jobs green (its PostgreSQL Go SaaS job was rerun once after a transient `proxy.golang.org` stream error)
 Verdict: **v1.0 pending**. The external PostgreSQL runtime isolation (Go and
 Rust), the Linux development cycle and the new journal/lock gates have executed
@@ -93,6 +93,9 @@ SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
 
 ## Acceptance harness run
 
+- 2026-12-07, run `47919824713` on `f376503`: **15/15 green**
+  (Docker Go/Rust, S3, dev-loop Ubuntu/Windows/macOS, clean-install Go/Rust,
+  platform-install Windows/macOS, build).
 - 2026-12-07, run `47914016736` on `8756cc1`:
   - `docker-provisioner` **Go and Rust: PASS** (managed PostgreSQL, restricted
     role, two same-name projects, stop/start reconciliation).
