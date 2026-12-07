@@ -29,7 +29,7 @@ func postgresProvisionSQL(appUser, appPassword, migratorUser, migratorPassword, 
 	// Create or demote both identities. Existing containers created by older
 	// LPS releases used the application DSN as POSTGRES_USER; this converges
 	// them to a restricted runtime role and a dedicated migrator.
-	builder.WriteString(pgRoleBlock(appUser, pgLiteral(appPassword), false))
+	builder.WriteString(pgRoleBlock(appUser, appPassword, false))
 	builder.WriteString(pgRoleBlock(migratorUser, migratorPassword, true))
 	fmt.Fprintf(&builder, "select format('create database %%I owner %%I', %s, %s) where not exists (select 1 from pg_database where datname = %s) \\gexec\n",
 		pgLiteral(databaseName), pgLiteral(migratorUser), pgLiteral(databaseName))

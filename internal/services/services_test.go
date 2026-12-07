@@ -533,3 +533,15 @@ func TestWriteEnvQuotesValuesWithSpaces(t *testing.T) {
 		t.Fatalf("round trip = %#v err=%v", values, err)
 	}
 }
+
+func TestPostgresProvisionSQLUsesThePasswordOnce(t *testing.T) {
+	sql := postgresProvisionSQL("app", "secret", "app_migrator", "migsecret", "db")
+	if strings.Contains(sql, "'''secret'''") || strings.Contains(sql, "'''migsecret'''") {
+		t.Fatalf("the provisioning SQL double-quotes a password:\n%s", sql)
+	}
+	for _, expected := range []string{"'app'", "'secret'", "'app_migrator'", "'migsecret'"} {
+		if !strings.Contains(sql, expected) {
+			t.Fatalf("provisioning SQL missing %q", expected)
+		}
+	}
+}
