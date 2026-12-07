@@ -90,6 +90,19 @@ Application ready at http://127.0.0.1:8000
 SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
 ```
 
+## Acceptance harness run
+
+- 2026-12-07, run `47898058107` on `fa95c80`:
+  - `dev-loop` **Ubuntu, Windows and macOS: PASS** (real readiness, `/up`,
+    `/login`, stop, free port).
+  - `clean-install` **Go and Rust: PASS** in the empty Ubuntu container after
+    the toolchain staging/Rustup changes.
+  - `platform-install` **Windows Go/Rust and macOS Go/Rust: PASS**.
+  - `docker-provisioner` and `s3-provisioner` failed on defects fixed in
+    `d69bc36` (the application DSN probe used the original port; the S3 image
+    was private). A run on `d69bc36` is queued.
+- No v1.0 tag or release is published.
+
 ## Prepared, not executed
 
 - **Docker**: `scripts/acceptance-docker.sh` + `acceptance.yml` `docker-provisioner`
