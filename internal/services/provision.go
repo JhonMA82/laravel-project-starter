@@ -78,6 +78,7 @@ func mysqlProvisionSQL(appUser, appPassword, migratorUser, migratorPassword, dat
 	app := myIdent(appUser)
 	migrator := myIdent(migratorUser)
 	db := myIdent(databaseName)
+	testDatabases := myDatabasePattern(databaseName)
 	appPassword = myLiteral(appPassword)
 	migratorPassword = myLiteral(migratorPassword)
 	var builder strings.Builder
@@ -91,8 +92,18 @@ func mysqlProvisionSQL(appUser, appPassword, migratorUser, migratorPassword, dat
 	// The test harness creates its own database copies; the runtime role
 	// never receives this privilege.
 	fmt.Fprintf(&builder, "GRANT CREATE ON *.* TO %s@'%%';\n", migrator)
+	// The test harness creates numbered copies beside the application database.
+	// The migrator owns those copies' schema; the runtime role does not.
+	fmt.Fprintf(&builder, "GRANT ALL PRIVILEGES ON %s.* TO %s@'%%';\n", testDatabases, migrator)
 	builder.WriteString("FLUSH PRIVILEGES;\n")
 	return builder.String()
+}
+
+// myDatabasePattern returns a grant pattern for the application database and
+// its test copies, escaping MySQL's underscore and percent wildcards.
+func myDatabasePattern(databaseName string) string {
+	escaped := strings.NewReplacer(`\`, `\\`, `_`, `\_`, `%`, `\%`).Replace(databaseName)
+	return "`" + escaped + "%`"
 }
 
 func pgRoleBlock(user, passwordLiteral string, createdb bool) string {
