@@ -65,24 +65,39 @@ async function get(url) {
   }
 }
 
-async function main() {
-  const url = await waitForReady(Date.now() + timeout * 1000);
-  const up = await get(`${url}/up`);
-  const login = await get(`${url}/login`);
-  if (up < 200 || up >= 400) throw new Error(`/up returned ${up}`);
-  if (login < 200 || login >= 400) throw new Error(`/login returned ${login}`);
-
+async function stopProcess() {
+  if (child.exitCode !== null) return { code: child.exitCode, signal: null };
   if (process.platform === "win32") {
     execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
   } else {
     child.kill("SIGINT");
   }
-  const result = await Promise.race([exited, sleep(20000).then(() => null)]);
+  let result = await Promise.race([exited, sleep(20000).then(() => null)]);
   if (!result) {
-    if (process.platform !== "win32") child.kill("SIGKILL");
-    throw new Error("lps dev did not exit after the stop request");
+    if (process.platform === "win32") {
+      try { execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch {}
+    } else {
+      child.kill("SIGKILL");
+    }
+    result = await Promise.race([exited, sleep(5000).then(() => null)]);
   }
-  if (process.platform !== "win32" && result.code !== 0) {
+  return result;
+}
+
+async function main() {
+  const url = await waitForReady(Date.now() + timeout * 1000);
+  let failure = null;
+  try {
+    const up = await get(`${url}/up`);
+    const login = await get(`${url}/login`);
+    if (up < 200 || up >= 400) throw new Error(`/up returned ${up}`);
+    if (login < 200 || login >= 400) throw new Error(`/login returned ${login}`);
+  } catch (error) {
+    failure = error;
+  }
+  const result = await stopProcess();
+  if (!result) throw new Error("lps dev did not exit after the stop request");
+  if (!failure && process.platform !== "win32" && result.code !== 0) {
     throw new Error(`lps dev exited with ${result.code} after SIGINT`);
   }
 
@@ -90,16 +105,17 @@ async function main() {
   await sleep(1000);
   try {
     await get(`${url}/up`);
-    throw new Error(`the development server is still listening at ${url}`);
+    if (!failure) throw new Error(`the development server is still listening at ${url}`);
   } catch (error) {
     if (String(error).includes("still listening")) throw error;
   }
+  if (failure) throw failure;
 
   console.log(JSON.stringify({ status: "ok", url, platform: process.platform, stop: process.platform === "win32" ? "taskkill" : "SIGINT" }));
 }
 
 main().catch(async (error) => {
-  child.kill("SIGKILL");
+  await stopProcess();
   console.error(`dev-loop-check: ${error.message}`);
   console.error(output.slice(-4000));
   process.exit(1);

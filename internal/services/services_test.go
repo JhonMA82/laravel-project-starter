@@ -293,6 +293,21 @@ func TestPostgresContainerSeparatesRoles(t *testing.T) {
 	if strings.Contains(string(data), "secret") {
 		t.Fatalf("journal leaked a secret: %s", data)
 	}
+	psqlArgs := ""
+	for _, call := range runner.calls {
+		joined := strings.Join(call, " ")
+		if strings.Contains(joined, "psql") {
+			psqlArgs = joined
+		}
+	}
+	for _, expected := range []string{"-h 127.0.0.1", "PGPASSFILE=/tmp/lps.pgpass", "-w"} {
+		if !strings.Contains(psqlArgs, expected) {
+			t.Fatalf("psql did not use the protected TCP channel (%q): %s", expected, psqlArgs)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".lps", "pgpass")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the PostgreSQL password file was not removed: %v", err)
+	}
 	if !strings.Contains(journalBeforeRun, `"status": "creating"`) {
 		t.Fatalf("intent journal was not written before docker run: %s", journalBeforeRun)
 	}

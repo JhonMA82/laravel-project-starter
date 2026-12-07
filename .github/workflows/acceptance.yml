@@ -138,6 +138,10 @@ jobs:
     needs: build
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    env:
+      STARTER_ADMIN_NAME: CI Admin
+      STARTER_ADMIN_EMAIL: admin@example.test
+      STARTER_ADMIN_PASSWORD: ci-verification-password-0001
     strategy:
       fail-fast: false
       matrix:
@@ -165,7 +169,7 @@ jobs:
         run: |
           chmod +x "dist/${{ matrix.binary }}" || true
           "./dist/${{ matrix.binary }}" new demo \
-            --backend go --template clean --profile clean --database sqlite \
+            --backend go --template studio-admin --profile admin --database sqlite \
             --target app --yes --no-start
       - name: Run the real dev cycle
         shell: bash
@@ -196,7 +200,7 @@ jobs:
         run: |
           docker run -d --name lps-minio -p 9000:9000 \
             -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-            minio/minio server /data
+            quay.io/minio/minio:latest server /data
           for i in $(seq 1 60); do
             curl -sf http://127.0.0.1:9000/minio/health/live && break
             sleep 1

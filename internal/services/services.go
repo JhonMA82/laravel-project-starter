@@ -477,8 +477,21 @@ func provisionRoles(ctx context.Context, options Options, container string, app 
 	}()
 	var output string
 	if options.Database == "postgres" {
+		pgpass, writeErr := postgresClientConfig(options.Dir)
+		if writeErr != nil {
+			return "", writeErr
+		}
+		defer os.Remove(pgpass)
+		pgpassRemote := "/tmp/lps.pgpass"
+		if output, err := options.Runner.Run(ctx, options.Dir, "docker", []string{"cp", pgpass, container + ":" + pgpassRemote}); err != nil {
+			return "", fmt.Errorf("copy the PostgreSQL password file: %v: %s", err, strings.TrimSpace(output))
+		}
+		defer func() {
+			_, _ = options.Runner.Run(context.Background(), options.Dir, "docker", []string{"exec", container, "rm", "-f", pgpassRemote})
+		}()
 		output, err = options.Runner.Run(ctx, options.Dir, "docker", []string{
-			"exec", container, "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-f", remote,
+			"exec", "-e", "PGPASSFILE=" + pgpassRemote, container, "psql",
+			"-h", "127.0.0.1", "-U", "postgres", "-d", "postgres", "-w", "-v", "ON_ERROR_STOP=1", "-f", remote,
 		})
 	} else {
 		if mysqlConfigRemote == "" {
@@ -531,7 +544,7 @@ func waitDatabase(ctx context.Context, runner Runner, dir, container, database s
 		}
 		var args []string
 		if database == "postgres" {
-			args = []string{"exec", container, "pg_isready", "-U", "postgres", "-d", "postgres"}
+			args = []string{"exec", container, "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"}
 		} else {
 			if mysqlConfigRemote == "" {
 				return errors.New("the MySQL client configuration is missing")
@@ -646,6 +659,23 @@ func migratorSecret(dir string) (string, error) {
 		return "", err
 	}
 	return password, nil
+}
+
+func postgresClientConfig(dir string) (string, error) {
+	values, err := readEnv(filepath.Join(dir, ".lps", "container.env"))
+	if err != nil {
+		return "", err
+	}
+	password := values["POSTGRES_PASSWORD"]
+	if password == "" {
+		return "", errors.New("the managed PostgreSQL bootstrap password is missing from .lps/container.env")
+	}
+	path := filepath.Join(dir, ".lps", "pgpass")
+	content := "127.0.0.1:5432:postgres:postgres:" + password + "\n"
+	if err := writeFileAtomic(path, []byte(content), 0o600); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 func mysqlClientConfig(dir string) (string, error) {
