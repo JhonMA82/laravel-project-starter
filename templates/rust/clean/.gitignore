@@ -19,3 +19,6 @@
 # Test database
 /testing-*.sqlite*
 .env.testing
+
+# Local LPS state (install journal, service journal, migrator DSN)
+.lps/

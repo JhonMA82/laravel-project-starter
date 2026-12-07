@@ -51,11 +51,14 @@ type AdminOptions struct {
 
 // Options selects which stages to run.
 type Options struct {
-	Dir            string
-	Manifest       compose.Manifest
-	Runner         Runner
-	Services       services.Runner
-	Docker         bool
+	Dir      string
+	Manifest compose.Manifest
+	Runner   Runner
+	Services services.Runner
+	Docker   bool
+	// ServiceMode is resolved by Run before toolchains are planned: sqlite,
+	// external or container. An empty value keeps the historical auto mode.
+	ServiceMode    string
 	Install        bool
 	Migrate        bool
 	Build          bool
@@ -96,7 +99,7 @@ type state struct {
 	UpdatedAt string            `json:"updatedAt"`
 }
 
-var stages = []string{"dependencies", "services", "migrate", "admin", "frontend", "backend", "verify"}
+var stages = []string{"dependencies", "services", "migrate", "secure", "admin", "frontend", "backend", "verify"}
 
 // stageDeps lists the stages whose inputs a stage depends on. A changed upstream
 // fingerprint reruns every downstream stage even when its own inputs did not move.
@@ -104,6 +107,7 @@ var stageDeps = map[string][]string{
 	"dependencies": nil,
 	"services":     {"dependencies"},
 	"migrate":      {"services"},
+	"secure":       {"migrate"},
 	"admin":        {"migrate"},
 	"frontend":     {"dependencies"},
 	"backend":      {"dependencies"},
@@ -128,8 +132,8 @@ func fingerprint(options Options, stage string) string {
 	for _, root := range stageTrees(stage) {
 		hashTree(digest, filepath.Join(options.Dir, filepath.FromSlash(root)), options.Dir)
 	}
-	if stage == "services" || stage == "migrate" || stage == "admin" {
-		fmt.Fprintf(digest, "database=%s|docker=%t\n", logicalDatabase(options.Dir), options.Docker)
+	if stage == "services" || stage == "migrate" || stage == "secure" || stage == "admin" {
+		fmt.Fprintf(digest, "database=%s|docker=%t|mode=%s\n", logicalDatabase(options.Dir), options.Docker, options.ServiceMode)
 	}
 	if stage == "admin" {
 		if values, err := readEnv(filepath.Join(options.Dir, ".env")); err == nil {
@@ -146,6 +150,8 @@ func stageFiles(stage string) []string {
 		return common
 	case "migrate":
 		return []string{"starter.json", ".env.example"}
+	case "secure":
+		return []string{".env", "starter.json"}
 	case "admin":
 		return []string{".env.example", "starter.json"}
 	case "frontend":
@@ -279,16 +285,25 @@ func statePath(options Options) string {
 	return filepath.Join(options.Dir, ".lps", "install.json")
 }
 
-func loadState(path string) state {
+func loadState(path string) (state, error) {
 	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return state{Schema: 1, Completed: map[string]string{}}, nil
+	}
 	if err != nil {
-		return state{Schema: 1, Completed: map[string]string{}}
+		return state{}, fmt.Errorf("read the install journal %s: %w", path, err)
 	}
 	var current state
-	if json.Unmarshal(data, &current) != nil || current.Completed == nil {
-		return state{Schema: 1, Completed: map[string]string{}}
+	if err := json.Unmarshal(data, &current); err != nil {
+		return state{}, fmt.Errorf("the install journal %s is corrupt; inspect it and remove it explicitly before retrying: %w", path, err)
 	}
-	return current
+	if current.Schema != 1 {
+		return state{}, fmt.Errorf("the install journal %s uses unsupported schema %d", path, current.Schema)
+	}
+	if current.Completed == nil {
+		current.Completed = map[string]string{}
+	}
+	return current, nil
 }
 
 func saveState(path string, current state) error {
@@ -327,28 +342,14 @@ func saveState(path string, current state) error {
 	return nil
 }
 
-// acquireLock prevents two installs from writing the same journal. A lock left
-// by a killed process is stolen after six hours; older locks are otherwise kept.
+// acquireLock is implemented per platform with an operating-system lock. A
+// lock is never stolen because of its age: the kernel releases it when its
+// owner exits, so a live slow install keeps exclusivity.
 func acquireLock(path string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	lock := path + ".lock"
-	for range 2 {
-		file, err := os.OpenFile(lock, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-		if err == nil {
-			fmt.Fprintf(file, "%d\n", os.Getpid())
-			file.Close()
-			return func() { _ = os.Remove(lock) }, nil
-		}
-		info, statErr := os.Stat(lock)
-		if statErr == nil && time.Since(info.ModTime()) > 6*time.Hour {
-			_ = os.Remove(lock)
-			continue
-		}
-		return nil, fmt.Errorf("another install is running for this project (%s)", lock)
-	}
-	return nil, fmt.Errorf("could not acquire the install lock %s", lock)
+	return lockFile(path + ".lock")
 }
 
 // Run executes the selected stages in order and persists progress after each.
@@ -363,18 +364,38 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		options.CommandTimeout = 30 * time.Minute
 	}
 	path := statePath(options)
+	// The project lock protects the journal and every file a stage writes. It
+	// is taken before the toolchain preflight, which may mutate shared
+	// toolchains under its own per-resource locks.
+	release, err := acquireLock(path)
+	if err != nil {
+		return Result{Target: options.Dir, Stages: []StageResult{}, State: path}, err
+	}
+	defer release()
+	if options.ServiceMode == "" && options.Manifest.Database != "" && options.Manifest.Database != "sqlite" {
+		resolution, err := services.Resolve(ctx, services.Options{
+			Dir:        options.Dir,
+			Identifier: options.Manifest.Backend + "-" + filepath.Base(options.Dir),
+			Database:   options.Manifest.Database,
+			Docker:     options.Docker,
+			Runner:     options.Services,
+		})
+		if err != nil {
+			return Result{Target: options.Dir, Stages: []StageResult{}, State: path}, err
+		}
+		options.ServiceMode = resolution.Mode
+		options.Progress("services", resolution.Detail)
+	}
 	if options.Preflight != nil {
 		options.Progress("toolchains", "checking")
 		if err := options.Preflight(ctx, options); err != nil {
 			return Result{Target: options.Dir, Stages: []StageResult{}, State: path}, err
 		}
 	}
-	release, err := acquireLock(path)
+	current, err := loadState(path)
 	if err != nil {
 		return Result{Target: options.Dir, Stages: []StageResult{}, State: path}, err
 	}
-	defer release()
-	current := loadState(path)
 	result := Result{Target: options.Dir, Stages: []StageResult{}, State: path}
 	ran := map[string]bool{}
 	for _, stage := range stages {
@@ -419,6 +440,8 @@ func enabled(options Options, stage string) bool {
 		return options.Install
 	case "services", "migrate":
 		return options.Migrate
+	case "secure":
+		return options.Migrate && options.Manifest.Database == "postgres"
 	case "admin":
 		return options.Migrate && options.Manifest.Profile != "clean"
 	case "frontend", "backend":
@@ -451,14 +474,26 @@ func execute(ctx context.Context, options Options, stage string) (string, error)
 		options.Progress(stage, "provisioning "+options.Manifest.Database)
 		_, err := services.Ensure(ctx, services.Options{
 			Dir: dir, Identifier: options.Manifest.Backend + "-" + filepath.Base(dir),
-			Database: options.Manifest.Database, Docker: options.Docker, Runner: options.Services,
+			Database: options.Manifest.Database, Mode: options.ServiceMode,
+			Docker: options.Docker, Tenant: options.Manifest.Tenancy, Runner: options.Services,
 		})
 		return "", err
 	case "migrate":
+		// Migrations run through the dedicated migrator identity when the
+		// provisioner or the operator provided one. The runtime .env keeps the
+		// restricted application DSN.
+		env := migrationEnv(dir)
 		if options.Manifest.Backend == "laravel-go" {
-			return "", run(ctx, options, stage, "go", []string{"run", ".", "migrate"})
+			return "", runWithEnv(ctx, options, stage, "go", []string{"run", ".", "migrate"}, env)
 		}
-		return "", run(ctx, options, stage, "cargo", []string{"run", "--locked", "--", "migrate"})
+		return "", runWithEnv(ctx, options, stage, "cargo", []string{"run", "--locked", "--", "migrate"}, env)
+	case "secure":
+		detail, err := verifyPostgresRuntime(ctx, options.Dir, options.Manifest)
+		if err != nil {
+			return "", err
+		}
+		options.Progress(stage, detail)
+		return detail, nil
 	case "admin":
 		return runAdmin(ctx, options, stage)
 	case "frontend":
@@ -472,11 +507,12 @@ func execute(ctx context.Context, options Options, stage string) (string, error)
 		}
 		return "", run(ctx, options, stage, "cargo", []string{"build", "--locked"})
 	case "verify":
+		env := VerificationEnv(dir)
 		if options.Manifest.Backend == "laravel-go" {
-			if err := run(ctx, options, stage, "go", []string{"test", "./..."}); err != nil {
+			if err := runWithEnv(ctx, options, stage, "go", []string{"test", "./..."}, env); err != nil {
 				return "", err
 			}
-		} else if err := run(ctx, options, stage, "cargo", []string{"test", "--locked"}); err != nil {
+		} else if err := runWithEnv(ctx, options, stage, "cargo", []string{"test", "--locked"}, env); err != nil {
 			return "", err
 		}
 		if fileExists(filepath.Join(dir, "package.json")) {
@@ -488,10 +524,14 @@ func execute(ctx context.Context, options Options, stage string) (string, error)
 }
 
 func run(ctx context.Context, options Options, stage, name string, args []string) error {
+	return runWithEnv(ctx, options, stage, name, args, nil)
+}
+
+func runWithEnv(ctx context.Context, options Options, stage, name string, args, env []string) error {
 	options.Progress(stage, "$ "+name+" "+strings.Join(args, " "))
 	child, cancel := context.WithTimeout(ctx, options.CommandTimeout)
 	defer cancel()
-	output, err := options.Runner.Run(child, options.Dir, name, args, nil)
+	output, err := options.Runner.Run(child, options.Dir, name, args, env)
 	if err != nil {
 		detail := strings.TrimSpace(output)
 		if len(detail) > 4000 {
@@ -503,6 +543,66 @@ func run(ctx context.Context, options Options, stage, name string, args []string
 		return fmt.Errorf("%s %s: %w\n%s", name, strings.Join(args, " "), err, detail)
 	}
 	return nil
+}
+
+// migrationEnv reads the migrator DSN kept outside .env. The runtime server
+// never loads this file, and the value is only passed to the migration child.
+// VerificationEnv points the generated test suite at the migrator connection
+// when one is available. Test helpers create and rebuild their own database,
+// which the runtime role must not be allowed to do; the runtime DSN stays in
+// .env and is checked separately by the secure stage.
+func VerificationEnv(dir string) []string {
+	env := migrationEnv(dir)
+	if len(env) == 0 {
+		return nil
+	}
+	dsn := strings.TrimPrefix(env[0], "DATABASE_URL=")
+	return append(env, "STARTER_TEST_DATABASE_URL="+dsn)
+}
+
+func migrationEnv(dir string) []string {
+	values, err := readEnv(filepath.Join(dir, ".lps", "migrate.env"))
+	if err != nil {
+		return nil
+	}
+	dsn := values["DATABASE_URL"]
+	if dsn == "" {
+		return nil
+	}
+	return []string{"DATABASE_URL=" + dsn}
+}
+
+// VerifyRuntime re-runs the security gate from `lps verify` using the exact
+// runtime DSN. SQLite and MySQL are covered by their application predicates.
+func VerifyRuntime(ctx context.Context, dir string, manifest compose.Manifest) error {
+	if manifest.Database != "postgres" {
+		return nil
+	}
+	_, err := verifyPostgresRuntime(ctx, dir, manifest)
+	return err
+}
+
+// verifyPostgresRuntime verifies the exact runtime DSN after migrations. A role
+// that can bypass RLS or own protected tables fails instead of producing a
+// false "secure SaaS" state.
+func verifyPostgresRuntime(ctx context.Context, dir string, manifest compose.Manifest) (string, error) {
+	values, err := readEnv(filepath.Join(dir, ".env"))
+	if err != nil {
+		return "", err
+	}
+	dsn := values["DATABASE_URL"]
+	if dsn == "" {
+		return "", errors.New("the PostgreSQL runtime DSN is missing from .env")
+	}
+	requireTenant := manifest.Tenancy || strings.EqualFold(values["STARTER_TENANCY"], "true") || manifest.Profile == "saas" || manifest.Profile == "enterprise"
+	report, err := services.VerifyPostgres(ctx, dsn, requireTenant)
+	if err != nil {
+		return "", fmt.Errorf("verify the PostgreSQL runtime connection: %w", err)
+	}
+	if len(report.Problems) > 0 {
+		return "", fmt.Errorf("the PostgreSQL runtime role is not safe: %s", strings.Join(report.Problems, "; "))
+	}
+	return fmt.Sprintf("runtime role %s is restricted; %d protected tables verified", report.User, len(report.Tables)), nil
 }
 
 func runAdmin(ctx context.Context, options Options, stage string) (string, error) {
@@ -606,7 +706,8 @@ func upstreamRan(stage string, ran map[string]bool) bool {
 func EnsureToolchains(ctx context.Context, options Options) error {
 	_ = envmgr.AddManagedPaths()
 	frontend := fileExists(filepath.Join(options.Dir, "package.json"))
-	plan := envmgr.PlanFor(options.Manifest.Backend, options.Manifest.Database, options.Docker, frontend)
+	plan := envmgr.PlanFor(options.Manifest.Backend, options.Manifest.Database, options.ServiceMode == services.ModeContainer, frontend)
+	plan.Dir = options.Dir
 	report := envmgr.Inspect(plan)
 	if report.OK {
 		return nil
@@ -623,7 +724,7 @@ func EnsureToolchains(ctx context.Context, options Options) error {
 		yes := options.Yes
 		consent = func(envmgr.Requirement) bool { return yes }
 	}
-	actions, after, err := envmgr.Fix(ctx, plan, envmgr.FixOptions{Consent: consent})
+	actions, after, err := envmgr.Fix(ctx, plan, envmgr.FixOptions{Dir: options.Dir, Consent: consent})
 	if err != nil {
 		return fmt.Errorf("install toolchains: %w", err)
 	}

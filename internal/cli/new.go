@@ -169,7 +169,7 @@ func runNew(cmd *cobra.Command, opts *newOptions) error {
 		return exit(exitUsage, errors.New("--json cannot start the development server; remove --start"))
 	}
 	opts.install.yes = opts.yes
-	installation, err := performInstall(result.Target, plan.Manifest, opts.install)
+	installation, err := performInstall(cmd.Context(), result.Target, plan.Manifest, opts.install)
 	if err != nil {
 		return err
 	}
@@ -178,7 +178,7 @@ func runNew(cmd *cobra.Command, opts *newOptions) error {
 		printCreateSummary(res, result)
 		printInstallResult(installation)
 		if opts.install.start || (!opts.install.noStart && isInteractive() && confirm("Start and open the application now?")) {
-			return runDev(result.Target, 8000, false, 90*time.Second)
+			return runDev(cmd.Context(), result.Target, 8000, false, 3*time.Minute)
 		}
 		fmt.Printf("\nStart it with: lps dev --target %s\n", result.Target)
 	}

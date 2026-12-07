@@ -114,11 +114,14 @@ func TestFailureKeepsCompletedStages(t *testing.T) {
 	if _, err := Run(context.Background(), options); err == nil {
 		t.Fatal("expected the build to fail")
 	}
-	state := loadState(filepath.Join(dir, ".lps", "install.json"))
-	if state.Failed != "frontend" {
-		t.Fatalf("failed stage = %q", state.Failed)
+	current, err := loadState(filepath.Join(dir, ".lps", "install.json"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, ok := state.Completed["dependencies"]; !ok {
+	if current.Failed != "frontend" {
+		t.Fatalf("failed stage = %q", current.Failed)
+	}
+	if _, ok := current.Completed["dependencies"]; !ok {
 		t.Fatal("completed stages were lost")
 	}
 }
@@ -247,11 +250,38 @@ func TestJournalSaveFailureIsReported(t *testing.T) {
 
 func TestConcurrentInstallIsRefused(t *testing.T) {
 	dir := app(t, "laravel-go", "clean")
+	options := Options{
+		Dir:      dir,
+		Manifest: compose.Manifest{Backend: "laravel-go", Profile: "clean", Database: "sqlite", StarterVersion: "test"},
+		Runner:   &fakeRunner{}, Install: true,
+	}
+	release, err := acquireLock(statePath(options))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(context.Background(), options); err == nil || !strings.Contains(err.Error(), "another install") {
+		t.Fatalf("error = %v", err)
+	}
+	// A live owner keeps exclusivity regardless of the lock file's age.
+	old := time.Now().Add(-7 * time.Hour)
+	if err := os.Chtimes(statePath(options)+".lock", old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(context.Background(), options); err == nil || !strings.Contains(err.Error(), "another install") {
+		t.Fatalf("an old lock with a live owner was stolen: %v", err)
+	}
+	release()
+	if _, err := Run(context.Background(), options); err != nil {
+		t.Fatalf("released lock was not acquired: %v", err)
+	}
+}
+
+func TestCorruptInstallJournalIsExplicit(t *testing.T) {
+	dir := app(t, "laravel-go", "clean")
 	if err := os.MkdirAll(filepath.Join(dir, ".lps"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	lock := filepath.Join(dir, ".lps", "install.json.lock")
-	if err := os.WriteFile(lock, []byte("1\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".lps", "install.json"), []byte("{broken"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	options := Options{
@@ -259,15 +289,9 @@ func TestConcurrentInstallIsRefused(t *testing.T) {
 		Manifest: compose.Manifest{Backend: "laravel-go", Profile: "clean", Database: "sqlite", StarterVersion: "test"},
 		Runner:   &fakeRunner{}, Install: true,
 	}
-	if _, err := Run(context.Background(), options); err == nil || !strings.Contains(err.Error(), "another install") {
+	_, err := Run(context.Background(), options)
+	if err == nil || !strings.Contains(err.Error(), "corrupt") {
 		t.Fatalf("error = %v", err)
-	}
-	old := time.Now().Add(-7 * time.Hour)
-	if err := os.Chtimes(lock, old, old); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Run(context.Background(), options); err != nil {
-		t.Fatalf("stale lock was not recovered: %v", err)
 	}
 }
 
@@ -289,5 +313,25 @@ func TestCommandTimeoutFailsTheStage(t *testing.T) {
 	_, err := Run(context.Background(), options)
 	if err == nil || !strings.Contains(err.Error(), "deadline exceeded") {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestAdminNameWithSpacesIsQuoted(t *testing.T) {
+	dir := app(t, "laravel-rust", "admin")
+	options := Options{
+		Dir:      dir,
+		Manifest: compose.Manifest{Backend: "laravel-rust", Profile: "admin", Database: "sqlite", StarterVersion: "test"},
+		Runner:   &fakeRunner{}, Migrate: true,
+		Admin: AdminOptions{Name: "Rust Admin", Email: "rust@example.test", Password: strings.Repeat("x", 16)},
+	}
+	if _, err := Run(context.Background(), options); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, ".env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `STARTER_ADMIN_NAME="Rust Admin"`) {
+		t.Fatalf("the admin name is not quoted for the Rust dotenv parser: %s", data)
 	}
 }

@@ -49,7 +49,7 @@ func newSetupCommand() *cobra.Command {
 			if jsonMode && (flags.start || (!flags.noStart && isInteractive())) {
 				return exit(exitUsage, errors.New("--json cannot start the interactive development server; pass --no-start"))
 			}
-			result, err := performInstall(dir, manifest, flags)
+			result, err := performInstall(cmd.Context(), dir, manifest, flags)
 			if err != nil {
 				return exit(exitFailure, err)
 			}
@@ -57,7 +57,7 @@ func newSetupCommand() *cobra.Command {
 			if !jsonMode {
 				printInstallResult(result)
 				if !flags.noStart && isInteractive() && confirm("Start and open the application now?") {
-					return runDev(dir, 8000, false, 90*time.Second)
+					return runDev(cmd.Context(), dir, 8000, false, 3*time.Minute)
 				}
 				fmt.Printf("\nSetup complete. Start it with: lps dev --target %s\n", dir)
 			}
@@ -75,7 +75,7 @@ func newSetupCommand() *cobra.Command {
 	return cmd
 }
 
-func performInstall(dir string, manifest compose.Manifest, flags installFlags) (install.Result, error) {
+func performInstall(ctx context.Context, dir string, manifest compose.Manifest, flags installFlags) (install.Result, error) {
 	options := install.Options{
 		Dir:      dir,
 		Manifest: manifest,
@@ -100,7 +100,7 @@ func performInstall(dir string, manifest compose.Manifest, flags installFlags) (
 	if isInteractive() && !jsonMode && !nonInteractiveMode && !flags.yes && manifest.Profile != "clean" {
 		options.Admin.Prompt = promptAdmin
 	}
-	return install.Run(context.Background(), options)
+	return install.Run(ctx, options)
 }
 
 func printInstallResult(result install.Result) {

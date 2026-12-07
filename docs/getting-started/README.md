@@ -7,7 +7,10 @@
 - Rust 1.99+ with `rustfmt` and `clippy` for a generated Laravel Rust app.
 - Node 22.18+, 24.11+ or 26+ and npm for the frontend.
 - Git.
-- SQLite (bundled by the drivers) or PostgreSQL 18.
+- SQLite (bundled by the drivers), PostgreSQL (16+ for the managed container,
+  any supported server for an external DSN) or MySQL 8.
+- Docker only when LPS must provision a local PostgreSQL/MySQL container. An
+  explicit `LPS_DATABASE_URL` or a reachable external server never requires it.
 
 ## Build the creator
 
@@ -51,6 +54,30 @@ cd inventory
 ```
 
 `setup` runs `npm ci`, `go mod tidy` or `cargo fetch`, migrations, and the production build. To create the first administrator, export `STARTER_ADMIN_NAME`, `STARTER_ADMIN_EMAIL` and a unique `STARTER_ADMIN_PASSWORD` before rerunning setup with `--skip-install --skip-build`.
+
+## PostgreSQL without Docker
+
+LPS does not require Docker when an external server already exists. Create the
+restricted application role, the migrator role and the database with
+`docs/upgrades/remediate-postgres-roles.sql`, then:
+
+```sh
+LPS_DATABASE_URL='postgres://app_user:…@db.internal:5432/app_db' \
+LPS_MIGRATION_DATABASE_URL='postgres://app_migrator:…@db.internal:5432/app_db' \
+./lps new inventory --backend go --template studio-admin --profile saas \
+  --database postgres --yes --no-start
+```
+
+`LPS_DATABASE_URL` is authoritative: an unreachable or rejected server is an
+error, never a silent local container. Migrations use the migrator DSN, which
+LPS stores in `.lps/migrate.env` (mode `0600`, ignored by Git). The server and
+workers only see the restricted DSN in `.env`.
+
+Without either variable, a generated local DSN may use Docker only when the
+daemon is available; otherwise LPS asks for an external DSN or SQLite. Run
+`lps verify` after setup to repeat the runtime-role and RLS gate. The full
+runbook is `docs/multi-tenancy/README.md` and
+`docs/upgrades/postgres-roles.md`.
 
 ## Run
 

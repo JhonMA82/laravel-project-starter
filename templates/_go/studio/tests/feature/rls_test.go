@@ -12,9 +12,10 @@ import (
 	"app/tests"
 )
 
-// TestPostgresRowLevelSecurityIsolatesTenantTables proves the policies with a
-// non-owner role: the test connection is a superuser and bypasses RLS, so the
-// probe role is what actually exercises the database boundary.
+// TestPostgresRowLevelSecurityIsolatesTenantTables proves the policies with the
+// connection under test. A superuser or BYPASSRLS connection bypasses RLS, so
+// that case creates a non-owner probe role; a restricted connection (the
+// migrator used by `lps verify`) is subject to FORCE RLS directly.
 func TestPostgresRowLevelSecurityIsolatesTenantTables(t *testing.T) {
 	requireTenancy(t)
 	client := tests.New(t)
@@ -23,17 +24,30 @@ func TestPostgresRowLevelSecurityIsolatesTenantTables(t *testing.T) {
 		t.Skip("row-level security is PostgreSQL-only")
 	}
 
+	// A restricted test connection is subject to RLS, so fixtures must run
+	// under the tenant they belong to. The setting is local to the test
+	// transaction and never leaks to the runtime pool.
+	setTenant := func(organizationID int64) {
+		t.Helper()
+		if _, err := db.Exec(ctx, "select set_config('app.organization_id', ?, true)", strconv.FormatInt(organizationID, 10)); err != nil {
+			t.Fatalf("set tenant %d: %v", organizationID, err)
+		}
+	}
+
 	userA := createUser(t, client, "rls-alpha@example.com")
 	userB := createUser(t, client, "rls-bravo@example.com")
 	alpha := createOrganization(t, client, "RLS Alpha", userA.ID)
 	bravo := createOrganization(t, client, "RLS Bravo", userB.ID)
+	setTenant(alpha.ID)
 	addDocument(t, client, alpha.ID, userA.ID, "alpha.pdf")
 	addDocument(t, client, alpha.ID, userA.ID, "alpha-2.pdf")
+	setTenant(bravo.ID)
 	addDocument(t, client, bravo.ID, userB.ID, "bravo.pdf")
 	for _, audit := range []struct{ organizationID, actorID int64 }{
 		{alpha.ID, userA.ID},
 		{bravo.ID, userB.ID},
 	} {
+		setTenant(audit.organizationID)
 		if err := db.Table("audit_events").Insert(ctx, db.Values{
 			"organization_id": audit.organizationID, "actor_id": audit.actorID, "action": "rls.test",
 			"resource": "document", "resource_id": int64(0), "outcome": "success", "changes": "{}",
@@ -75,6 +89,7 @@ func TestPostgresRowLevelSecurityIsolatesTenantTables(t *testing.T) {
 	fixtures := []orgFixture{{alpha.ID, userA.ID, "alpha"}, {bravo.ID, userB.ID, "bravo"}}
 	rows := make(map[string]map[string]db.Values, len(fixtures))
 	for _, f := range fixtures {
+		setTenant(f.organizationID)
 		endpointID, err := db.Table("starter_webhook_endpoints").InsertGetID(ctx, db.Values{
 			"organization_id": f.organizationID, "url": "https://" + f.suffix + ".example.test/hook",
 			"secret": "secret-" + f.suffix, "active": true, "created_at": now, "updated_at": now,
@@ -90,33 +105,42 @@ func TestPostgresRowLevelSecurityIsolatesTenantTables(t *testing.T) {
 		}
 	}
 
-	role := fmt.Sprintf("lps_rls_%d", time.Now().UnixNano())
-	if _, err := db.Unprepared(ctx, "create role "+role+" nologin"); err != nil {
-		t.Skipf("cannot create a probe role: %v", err)
+	bypasses, err := db.SelectOne[bool](ctx, "select r.rolsuper or r.rolbypassrls from pg_roles r where r.rolname = current_user")
+	if err != nil {
+		t.Fatalf("read the connection role: %v", err)
 	}
-	t.Cleanup(func() {
-		_, _ = db.Unprepared(ctx, "drop owned by "+role)
-		_, _ = db.Unprepared(ctx, "drop role if exists "+role)
-	})
-	if _, err := db.Unprepared(ctx, "grant usage on schema public to "+role); err != nil {
-		t.Fatalf("grant schema: %v", err)
-	}
-	if _, err := db.Unprepared(ctx, "grant select, insert on starter_documents, starter_notifications, audit_events, starter_approvals, starter_exports, starter_webhook_inbox, starter_webhook_endpoints, starter_webhook_deliveries to "+role); err != nil {
-		t.Fatalf("grant tables: %v", err)
-	}
-	if _, err := db.Unprepared(ctx, "grant usage, select on all sequences in schema public to "+role); err != nil {
-		t.Fatalf("grant sequences: %v", err)
+	probeRole := ""
+	if bypasses {
+		probeRole = fmt.Sprintf("lps_rls_%d", time.Now().UnixNano())
+		if _, err := db.Unprepared(ctx, "create role "+probeRole+" nologin"); err != nil {
+			t.Skipf("cannot create a probe role for the superuser test connection: %v", err)
+		}
+		t.Cleanup(func() {
+			_, _ = db.Unprepared(ctx, "drop owned by "+probeRole)
+			_, _ = db.Unprepared(ctx, "drop role if exists "+probeRole)
+		})
+		if _, err := db.Unprepared(ctx, "grant usage on schema public to "+probeRole); err != nil {
+			t.Fatalf("grant schema: %v", err)
+		}
+		if _, err := db.Unprepared(ctx, "grant select, insert on starter_documents, starter_notifications, audit_events, starter_approvals, starter_exports, starter_webhook_inbox, starter_webhook_endpoints, starter_webhook_deliveries to "+probeRole); err != nil {
+			t.Fatalf("grant tables: %v", err)
+		}
+		if _, err := db.Unprepared(ctx, "grant usage, select on all sequences in schema public to "+probeRole); err != nil {
+			t.Fatalf("grant sequences: %v", err)
+		}
 	}
 
 	inProbe := func(organizationID int64, fn func(context.Context) error) error {
 		return db.Transaction(ctx, func(txCtx context.Context) error {
-			if _, err := db.Exec(txCtx, "set local role "+role); err != nil {
-				return err
+			if probeRole != "" {
+				if _, err := db.Exec(txCtx, "set local role "+probeRole); err != nil {
+					return err
+				}
+				defer func() {
+					_, _ = db.Exec(txCtx, "select set_config('app.organization_id', '', true)")
+					_, _ = db.Exec(txCtx, "reset role")
+				}()
 			}
-			defer func() {
-				_, _ = db.Exec(txCtx, "select set_config('app.organization_id', '', true)")
-				_, _ = db.Exec(txCtx, "reset role")
-			}()
 			scope := ""
 			if organizationID > 0 {
 				scope = strconv.FormatInt(organizationID, 10)
@@ -168,7 +192,7 @@ func TestPostgresRowLevelSecurityIsolatesTenantTables(t *testing.T) {
 		t.Fatalf("unset scope approvals = %d, want 0", got)
 	}
 
-	err := inProbe(alpha.ID, func(txCtx context.Context) error {
+	err = inProbe(alpha.ID, func(txCtx context.Context) error {
 		err := db.Table("starter_documents").Insert(txCtx, db.Values{
 			"organization_id": bravo.ID, "user_id": userB.ID, "name": "cross-tenant.pdf",
 			"path": "cross-tenant.pdf", "mime": "application/pdf", "size": int64(1), "created_at": time.Now().UTC(),

@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/JhonMA82/laravel-project-starter/internal/install"
 
 	"github.com/spf13/cobra"
 )
@@ -23,12 +26,16 @@ func newVerifyCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if err := install.VerifyRuntime(cmd.Context(), dir, manifest); err != nil {
+				return exit(exitVerify, err)
+			}
 			commands := verifyCommands(manifest.Backend, fast)
+			env := append(os.Environ(), install.VerificationEnv(dir)...)
 			results := []map[string]any{}
 			failed := false
 			for _, args := range commands {
 				fmt.Printf("$ %s\n", strings.Join(args, " "))
-				output, err := runCapture(dir, args[0], args[1:]...)
+				output, err := runCapture(cmd.Context(), dir, env, args[0], args[1:]...)
 				status := "ok"
 				if err != nil {
 					status = "failed"
@@ -80,10 +87,10 @@ func verifyCommands(backend string, fast bool) [][]string {
 	return commands
 }
 
-func runCapture(dir, name string, args ...string) (string, error) {
-	command := exec.Command(name, args...)
+func runCapture(ctx context.Context, dir string, env []string, name string, args ...string) (string, error) {
+	command := exec.CommandContext(ctx, name, args...)
 	command.Dir = dir
-	command.Env = os.Environ()
+	command.Env = env
 	output, err := command.CombinedOutput()
 	return string(output), err
 }

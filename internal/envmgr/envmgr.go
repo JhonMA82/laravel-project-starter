@@ -38,6 +38,9 @@ type Requirement struct {
 // Plan is derived from the selected backend, database and services.
 type Plan struct {
 	Requirements []Requirement `json:"requirements"`
+	// Dir is the project directory used to resolve tools, so a pinned
+	// rust-toolchain.toml is observed instead of the caller's cwd.
+	Dir string `json:"-"`
 }
 
 // PlanFor derives requirements from a generated application's manifest fields.
@@ -89,7 +92,7 @@ var versionPattern = regexp.MustCompile(`(\d+)\.(\d+)`)
 func Inspect(plan Plan) Report {
 	report := Report{Platform: runtime.GOOS + "/" + runtime.GOARCH, Checks: []Check{}}
 	for _, requirement := range plan.Requirements {
-		report.Checks = append(report.Checks, inspect(requirement))
+		report.Checks = append(report.Checks, inspect(requirement, plan.Dir))
 	}
 	report.OK = true
 	for _, check := range report.Checks {
@@ -100,7 +103,7 @@ func Inspect(plan Plan) Report {
 	return report
 }
 
-func inspect(requirement Requirement) Check {
+func inspect(requirement Requirement, dir string) Check {
 	check := Check{Tool: requirement.Tool, Required: requirement.Required, Installer: requirement.Installer}
 	command := requirement.Tool
 	args := []string{"--version"}
@@ -124,6 +127,9 @@ func inspect(requirement Requirement) Check {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	process := exec.CommandContext(ctx, path, args...)
+	process.Dir = dir
+	// Inspect must not let a rustup shim auto-install a pinned toolchain.
+	process.Env = append(os.Environ(), "RUSTUP_AUTO_INSTALL=0")
 	output, err := process.CombinedOutput()
 	if err != nil {
 		check.Detail = strings.TrimSpace(string(output))
@@ -245,6 +251,7 @@ func (ExecRunner) Run(ctx context.Context, env []string, name string, args ...st
 
 // FixOptions controls installation.
 type FixOptions struct {
+	Dir              string
 	DryRun           bool
 	Consent          func(Requirement) bool
 	Home             string
@@ -321,7 +328,7 @@ func Fix(ctx context.Context, plan Plan, options FixOptions) ([]Action, Report, 
 	}
 	actions := []Action{}
 	for _, requirement := range plan.Requirements {
-		check := inspect(requirement)
+		check := inspect(requirement, options.Dir)
 		if check.OK {
 			continue
 		}
@@ -420,17 +427,12 @@ func InstallGo(ctx context.Context, options FixOptions, updatePath bool) error {
 		return errors.New("Go archive checksum mismatch")
 	}
 	target := filepath.Join(options.Home, ".local", "share", "lps", "toolchains", "go", options.GoVersion)
-	if err := os.RemoveAll(target); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(target, 0o755); err != nil {
-		return err
-	}
-	if strings.HasSuffix(archiveName, ".zip") {
-		if err := extractZip(data, target); err != nil {
-			return err
+	if err := publishDirectory(target, func(staging string) error {
+		if strings.HasSuffix(archiveName, ".zip") {
+			return extractZip(data, staging)
 		}
-	} else if err := extractTarGz(data, target); err != nil {
+		return extractTarGz(data, staging)
+	}); err != nil {
 		return err
 	}
 	bin := filepath.Join(target, "go", "bin")
@@ -536,8 +538,10 @@ func extractZip(data []byte, destination string) error {
 	return nil
 }
 
-// InstallRust installs Rustup after verifying its published SHA256 and then
-// installs the pinned toolchain and components into the user's home.
+// InstallRust verifies Rustup when it must install it, then installs the
+// pinned toolchain and components with the official commands. An existing
+// Rustup is reused, the global default toolchain is left untouched and
+// rustup-init does not edit shell profiles.
 func InstallRust(ctx context.Context, options FixOptions, component string) error {
 	if options.Downloader == nil {
 		options.Downloader = HTTPDownloader{}
@@ -545,44 +549,61 @@ func InstallRust(ctx context.Context, options FixOptions, component string) erro
 	if options.Runner == nil {
 		options.Runner = ExecRunner{}
 	}
-	triple := rustupTriple(options.GOOS, options.GOARCH)
-	if triple == "" {
-		return fmt.Errorf("Rustup has no official binary for %s/%s", options.GOOS, options.GOARCH)
+	cargoHome := os.Getenv("CARGO_HOME")
+	if cargoHome == "" {
+		cargoHome = filepath.Join(options.Home, ".cargo")
 	}
-	name := "rustup-init"
-	if options.GOOS == "windows" {
-		name += ".exe"
+	rustupHome := os.Getenv("RUSTUP_HOME")
+	if rustupHome == "" {
+		rustupHome = filepath.Join(options.Home, ".rustup")
 	}
-	base := options.RustBase + triple + "/" + name
-	checksumData, err := options.Downloader.Get(ctx, base+".sha256")
-	if err != nil {
-		return err
-	}
-	expected := strings.Fields(string(checksumData))
-	if len(expected) == 0 {
-		return errors.New("Rustup checksum file is empty")
-	}
-	data, err := options.Downloader.Get(ctx, base)
-	if err != nil {
-		return err
-	}
-	sum := sha256.Sum256(data)
-	if !strings.EqualFold(hex.EncodeToString(sum[:]), expected[0]) {
-		return errors.New("Rustup binary checksum mismatch")
-	}
-	directory := filepath.Join(options.Home, ".local", "share", "lps", "toolchains", "rustup")
-	if err := os.MkdirAll(directory, 0o755); err != nil {
-		return err
-	}
-	installer := filepath.Join(directory, name)
-	if err := os.WriteFile(installer, data, 0o755); err != nil {
-		return err
-	}
-	cargoHome := filepath.Join(options.Home, ".cargo")
-	rustupHome := filepath.Join(options.Home, ".rustup")
 	env := []string{"CARGO_HOME=" + cargoHome, "RUSTUP_HOME=" + rustupHome}
-	if err := options.Runner.Run(ctx, env, installer, "-y", "--profile", "minimal", "--default-toolchain", options.RustVersion, "--component", "rustfmt", "--component", "clippy"); err != nil {
-		return fmt.Errorf("rustup-init: %w", err)
+	rustup := existingRustup(cargoHome)
+	if rustup == "" {
+		triple := rustupTriple(options.GOOS, options.GOARCH)
+		if triple == "" {
+			return fmt.Errorf("Rustup has no official binary for %s/%s", options.GOOS, options.GOARCH)
+		}
+		name := "rustup-init"
+		if options.GOOS == "windows" {
+			name += ".exe"
+		}
+		base := options.RustBase + triple + "/" + name
+		checksumData, err := options.Downloader.Get(ctx, base+".sha256")
+		if err != nil {
+			return err
+		}
+		expected := strings.Fields(string(checksumData))
+		if len(expected) == 0 {
+			return errors.New("Rustup checksum file is empty")
+		}
+		data, err := options.Downloader.Get(ctx, base)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		if !strings.EqualFold(hex.EncodeToString(sum[:]), expected[0]) {
+			return errors.New("Rustup binary checksum mismatch")
+		}
+		directory := filepath.Join(options.Home, ".local", "share", "lps", "toolchains", "rustup")
+		installer := filepath.Join(directory, name)
+		if err := writeExecutableAtomic(installer, data, 0o755); err != nil {
+			return err
+		}
+		if err := options.Runner.Run(ctx, env, installer, "-y", "--profile", "minimal", "--default-toolchain", "none", "--no-modify-path"); err != nil {
+			return fmt.Errorf("rustup-init: %w", err)
+		}
+		rustup = filepath.Join(cargoHome, "bin", "rustup")
+		if options.GOOS == "windows" {
+			rustup += ".exe"
+		}
+		if _, err := os.Stat(rustup); err != nil {
+			return fmt.Errorf("Rustup was installed but %s is missing: %w", rustup, err)
+		}
+	}
+	if err := options.Runner.Run(ctx, env, rustup, "toolchain", "install", options.RustVersion,
+		"--profile", "minimal", "--component", "rustfmt", "--component", "clippy", "--no-self-update"); err != nil {
+		return fmt.Errorf("install the pinned Rust toolchain: %w", err)
 	}
 	bin := filepath.Join(cargoHome, "bin")
 	if err := recordToolPath(options.Home, bin); err != nil {
@@ -591,6 +612,17 @@ func InstallRust(ctx context.Context, options FixOptions, component string) erro
 	os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	_ = component
 	return nil
+}
+
+func existingRustup(cargoHome string) string {
+	candidate := filepath.Join(cargoHome, "bin", "rustup")
+	if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+		return candidate
+	}
+	if path, err := exec.LookPath("rustup"); err == nil {
+		return path
+	}
+	return ""
 }
 
 func rustupTriple(goos, goarch string) string {
@@ -656,17 +688,12 @@ func InstallNode(ctx context.Context, options FixOptions, updatePath bool) error
 		return errors.New("Node archive checksum mismatch")
 	}
 	target := filepath.Join(options.Home, ".local", "share", "lps", "toolchains", "node", options.NodeVersion)
-	if err := os.RemoveAll(target); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(target, 0o755); err != nil {
-		return err
-	}
-	if strings.HasSuffix(archiveName, ".zip") {
-		if err := extractZip(data, target); err != nil {
-			return err
+	if err := publishDirectory(target, func(staging string) error {
+		if strings.HasSuffix(archiveName, ".zip") {
+			return extractZip(data, staging)
 		}
-	} else if err := extractTarGz(data, target); err != nil {
+		return extractTarGz(data, staging)
+	}); err != nil {
 		return err
 	}
 	bin := filepath.Join(target, name, "bin")
@@ -758,4 +785,69 @@ func addManagedPaths(home string) error {
 	}
 	os.Setenv("PATH", strings.Join(append(prepend, current...), string(os.PathListSeparator)))
 	return nil
+}
+
+// publishDirectory extracts into a staging directory and swaps it into place
+// only after a successful extraction, so a failed download never destroys a
+// working toolchain.
+func publishDirectory(target string, extract func(staging string) error) error {
+	parent := filepath.Dir(target)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return err
+	}
+	staging, err := os.MkdirTemp(parent, ".lps-stage-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(staging)
+	if err := extract(staging); err != nil {
+		return err
+	}
+	backup := ""
+	if _, err := os.Stat(target); err == nil {
+		backup = fmt.Sprintf("%s.old-%d", target, time.Now().UnixNano())
+		if err := os.Rename(target, backup); err != nil {
+			return err
+		}
+	}
+	if err := os.Rename(staging, target); err != nil {
+		if backup != "" {
+			_ = os.Rename(backup, target)
+		}
+		return err
+	}
+	if backup != "" {
+		_ = os.RemoveAll(backup)
+	}
+	return nil
+}
+
+// writeExecutableAtomic publishes a verified binary with a same-directory
+// rename, so an interrupted write cannot leave a partial executable in place.
+func writeExecutableAtomic(path string, data []byte, mode os.FileMode) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	temp, err := os.CreateTemp(filepath.Dir(path), ".lps-*.tmp")
+	if err != nil {
+		return err
+	}
+	name := temp.Name()
+	defer os.Remove(name)
+	if err := temp.Chmod(mode); err != nil {
+		temp.Close()
+		return err
+	}
+	if _, err := temp.Write(data); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Sync(); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, path)
 }

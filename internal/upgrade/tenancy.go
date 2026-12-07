@@ -50,7 +50,7 @@ func inspectTenancyData(dir string, manifest compose.Manifest) (*DataInventory, 
 	}
 	dsn := values["DATABASE_URL"]
 	if dsn == "" {
-		return finishInventory(dir, manifest, &DataInventory{Database: database}), nil
+		return finishInventory(dir, manifest, &DataInventory{Database: database})
 	}
 	driver, dsn, path, err := databaseConnection(database, dsn, dir)
 	if err != nil {
@@ -58,7 +58,7 @@ func inspectTenancyData(dir string, manifest compose.Manifest) (*DataInventory, 
 	}
 	if driver == "sqlite" {
 		if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
-			return finishInventory(dir, manifest, &DataInventory{Database: "sqlite"}), nil
+			return finishInventory(dir, manifest, &DataInventory{Database: "sqlite"})
 		}
 	}
 	db, err := sql.Open(driver, dsn)
@@ -93,7 +93,7 @@ func inspectTenancyData(dir string, manifest compose.Manifest) (*DataInventory, 
 			inventory.Total += count
 		}
 	}
-	return finishInventory(dir, manifest, inventory), nil
+	return finishInventory(dir, manifest, inventory)
 }
 
 func readEnvFile(path string) (map[string]string, error) {
@@ -258,26 +258,48 @@ func zeroRows(ctx context.Context, db *sql.DB, driver, table, column string) (in
 	return count, err
 }
 
-// finishInventory adds local files that a tenant switch would orphan. Rust
-// stores private documents under scopes/<scope>; scope 0 is the unowned bucket.
-func finishInventory(dir string, manifest compose.Manifest, inventory *DataInventory) *DataInventory {
+// finishInventory adds private objects that a tenant switch would orphan. The
+// configured disk decides where to look: local files under scopes/0, or the
+// S3 prefix. A disk this preflight cannot inspect fails closed instead of
+// being treated as empty.
+func finishInventory(dir string, manifest compose.Manifest, inventory *DataInventory) (*DataInventory, error) {
 	if manifest.Backend != "laravel-rust" {
-		return inventory
+		return inventory, nil
+	}
+	values, err := readEnvFile(filepath.Join(dir, ".env"))
+	if err != nil {
+		return nil, err
+	}
+	disk := strings.ToLower(strings.TrimSpace(values["FILESYSTEM_DISK"]))
+	if disk == "" {
+		disk = "local"
+	}
+	switch disk {
+	case "local":
+	case "s3":
+		return nil, fmt.Errorf("private storage uses the S3 disk; tenancy activation is blocked because LPS cannot inventory objects it was not authorized to list. Export the object listing for the configured bucket/prefix, verify ownership, and activate tenancy with a reviewed assignment")
+	default:
+		return nil, fmt.Errorf("private storage uses the %q disk, which this preflight cannot inspect; verify its objects or switch to a supported disk before enabling tenancy", disk)
 	}
 	root := filepath.Join(dir, "storage", "app", "private", "scopes", "0")
 	var files int64
-	_ = filepath.WalkDir(root, func(_ string, entry os.DirEntry, err error) error {
+	if err := filepath.WalkDir(root, func(_ string, entry os.DirEntry, err error) error {
 		if err != nil {
-			return nil
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
 		}
 		if !entry.IsDir() {
 			files++
 		}
 		return nil
-	})
+	}); err != nil {
+		return nil, fmt.Errorf("inspect private storage: %w", err)
+	}
 	if files > 0 {
 		inventory.Tables = append(inventory.Tables, TableCount{Table: "storage scopes/0 files", Count: files})
 		inventory.Total += files
 	}
-	return inventory
+	return inventory, nil
 }

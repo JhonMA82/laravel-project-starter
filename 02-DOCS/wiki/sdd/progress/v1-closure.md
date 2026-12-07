@@ -29,6 +29,35 @@
 | C18 Spatie Health | done | Health Go 0.1.2 and Rust 0.1.5 adopted in Studio with Database/Cache/Disk checks, per-project `HEALTH_SECRET_TOKEN`, and token-protected `/health` (`/health/results` on Rust). Go test covers 403/200/503; Rust test covers 403/200. Permission remains adopted; Activitylog/Media/Query Builder compile on Go but stay unselected to avoid duplicating native tenancy/audit/documents/query contracts |
 | C16 Signed self-update | done (local signed bundle); no public release | Ed25519 signature over `checksums.txt` with embedded trust anchors, pinned release URLs, semver downgrade guard and no unsigned fallback. Tests cover valid, tampered, wrong signer, missing signature, empty anchor, bad hash, downgrade, dry-run and write failure; a local signed bundle updated a test binary and negative bundles were refused. GoReleaser signs via `lps-sign`; the release workflow verifies and attests provenance |
 | C19 Visual fidelity | done | Generated from `14b5488` on SQLite: Go Studio Admin Playwright 7/7; Rust Studio Admin 9 passed, 3 feature-gated skipped; desktop/tablet/mobile light+dark screenshots reviewed (no overflow, theme/keyboard work); `docs/verification/evidence/g12` |
+| C20 PostgreSQL roles/RLS | done (external); managed container BLOCKED | 2026-12-07: PostgreSQL 18.7 real; Go and Rust SaaS `lps setup` complete with `LPS_DATABASE_URL`/`LPS_MIGRATION_DATABASE_URL`, no Docker daemon. `secure` verified 8 (Go) and 6 (Rust) protected tables; runtime roles `rolsuper=f`, `rolbypassrls=f`, `rolcreatedb=f`; direct SQL rejected cross-tenant writes, `SET ROLE`, `DISABLE RLS` and ownership transfer; `lps verify` repeats the gate and rejects a temporary superuser. Managed-container SQL/commands unit-tested; real container blocked by missing daemon/rootless deps |
+| C21 Service source/journal | done (unit) + external system | `Resolve` before toolchains; explicit DSN never falls back; project-hash container names, legacy refusal, intent-before-run, atomic journal, reconciliation; `go test ./internal/services ./internal/install`; external Go/Rust installs |
+| C22 Locks/context/dev | done (Linux); Windows/macOS BLOCKED | `flock`/`LockFileEx`, corrupt journal, cancellation tests; real `lps dev` on Go SaaS: `/up`, `/login`, `/api/version` 200, SIGINT exit 0, no listeners/orphans; browser-once-after-ready test |
+| C23 Toolchains/S3 | done (unit) / clean host NOT RUN | Staged extraction with rollback, atomic Rustup install, existing Rustup/CARGO_HOME reuse, project-dir inspection, pinned clean Rust toolchain; S3/unknown disk fail-closed and unreadable local storage error; clean-host reinstall not repeated |
+
+## Corrective evidence (2026-12-07)
+
+- HEAD `0d8fb0b`, clean tree at start. `go test ./...` and `go vet ./...`
+  green after the changes.
+- External PostgreSQL 18.7 on port 55432. Go SaaS:
+  `lps setup` services→migrate→secure (8 tables)→admin→frontend→backend→verify;
+  `lps verify` repeated the runtime gate. Direct SQL with the application DSN:
+  unfiltered count 0, cross insert rejected, `SET ROLE` and `DISABLE RLS`
+  rejected. Rust SaaS: same flow, 6 protected tables, `tests/rls.rs` passes
+  with the migrator connection under FORCE RLS.
+- Negative gate: temporary `ALTER ROLE … SUPERUSER`; `lps verify --fast` failed
+  with `the runtime role is a superuser and bypasses every RLS policy`; role
+  restored.
+- Linux dev cycle: real `lps dev`, readiness, `/up` 200, `/login` 200,
+  `/api/version` 200; SIGINT exit 0; no listeners on 8000/5173 and no leftover
+  npm/vite processes.
+- Failure-path tests: live lock not stolen, corrupt install/service journal
+  explicit, intent journal before `docker run`, journal write failure aborts,
+  toolchain extraction failure keeps the previous install, Rustup reuse keeps
+  the global default, S3 activation refused.
+- BLOCKED: real managed container (Docker daemon absent; rootless without
+  `rootlesskit`/`slirp4netns`), Windows/macOS dev, physical disk-full/network
+  interruption, clean-host reinstall after the toolchain change, real S3
+  inventory.
 
 ## Executed evidence (2026-12-06 UTC)
 

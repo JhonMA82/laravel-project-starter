@@ -52,11 +52,34 @@ Example refusal:
    opening access. For PostgreSQL, also connect the app with a non-superuser
    role so RLS applies.
 
-## Not automatic
+## Private storage
 
-The local file scan covers `storage/app/private/scopes/0`. S3 objects are not
-scanned: revoke or move them as part of the authorized mapping.
+The preflight reads `FILESYSTEM_DISK` from `.env` and is fail-closed:
 
-The command never chooses an organization and never rewrites rows or files. If a
-row has no unambiguous owner, stop and obtain an authorized mapping. Platform
-audit rows (`audit_events` at scope 0) are intentionally excluded.
+- `local`: counts every file under `storage/app/private/scopes/0`. A missing
+  directory means there are no files yet; a permission or I/O error is an
+  error, never an empty result.
+- `s3`: activation is blocked. LPS does not assume permission to list a bucket,
+  and an access-denied response is not evidence that the bucket is empty.
+- Any other disk: blocked with the disk name; verify its objects through the
+  provider or switch to a supported disk.
+
+To activate tenancy with S3-backed documents, an operator with a read-only,
+prefix-scoped credential must first produce a reviewed inventory:
+
+1. List objects under the application's configured bucket and prefix, not the
+   whole bucket. Record key, owner metadata, size and last modification.
+2. Compare the listing with `starter_documents.object_key` (Rust) or the stored
+   path (Go). Flag objects without a row, rows without an object, and objects
+   whose prefix belongs to another organization.
+3. Map every orphan to an organization with a written, reversible plan. Do not
+   copy, move or delete an object until the mapping is approved.
+4. Apply the mapping in one reviewed transaction/migration, updating rows and
+   object keys together. Verify a sample download with each affected
+   organization; cross-tenant access must fail.
+5. After the inventory is empty and the mapping is verified, enable tenancy and
+   run `lps verify`.
+
+The preflight never chooses an organization and never rewrites rows, files or
+objects. Platform audit rows (`audit_events` at scope 0) are intentionally
+excluded.

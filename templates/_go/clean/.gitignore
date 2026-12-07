@@ -7,3 +7,6 @@
 .env
 /storage/framework/air
 /storage/framework/air-queue
+
+# Local LPS state (install journal, service journal, migrator DSN)
+.lps/

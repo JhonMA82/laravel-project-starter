@@ -8,11 +8,9 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strconv"
-	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -29,19 +27,19 @@ func newDevCommand() *cobra.Command {
 		Use:   "dev",
 		Short: "Start a generated application and open it when ready",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runDev(target, port, noBrowser, timeout)
+			return runDev(cmd.Context(), target, port, noBrowser, timeout)
 		},
 	}
 	cmd.Flags().StringVar(&target, "target", ".", "generated application directory")
 	cmd.Flags().IntVar(&port, "port", 8000, "HTTP port")
 	cmd.Flags().BoolVar(&noBrowser, "no-browser", false, "do not open the browser")
-	cmd.Flags().DurationVar(&timeout, "timeout", 90*time.Second, "readiness timeout")
+	cmd.Flags().DurationVar(&timeout, "timeout", 3*time.Minute, "readiness timeout")
 	return cmd
 }
 
 // runDev starts the generated application, waits for its real health check and
 // only then opens the browser. It owns only the process group it starts.
-func runDev(target string, port int, noBrowser bool, timeout time.Duration) error {
+func runDev(parent context.Context, target string, port int, noBrowser bool, timeout time.Duration) error {
 	if target == "" {
 		target = "."
 	}
@@ -66,7 +64,7 @@ func runDev(target string, port int, noBrowser bool, timeout time.Duration) erro
 		fmt.Printf("port %d is busy; using %d\n", port, next)
 		port = next
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	command := exec.CommandContext(ctx, "npm", "run", "dev")
 	command.Dir = dir
@@ -88,7 +86,9 @@ func runDev(target string, port int, noBrowser bool, timeout time.Duration) erro
 		case err := <-exited:
 			return exit(exitFailure, fmt.Errorf("the development server exited before becoming ready: %w", err))
 		case <-ctx.Done():
-			return nil
+			terminateProcessGroup(command)
+			_ = waitExit(exited, 10*time.Second)
+			return exit(exitFailure, errors.New("startup cancelled before the application became ready"))
 		default:
 		}
 		if time.Now().After(deadline) {
@@ -103,7 +103,7 @@ func runDev(target string, port int, noBrowser bool, timeout time.Duration) erro
 	if ready {
 		fmt.Printf("\nApplication ready at http://127.0.0.1:%d\n", port)
 		if !noBrowser {
-			if err := openBrowser(fmt.Sprintf("http://127.0.0.1:%d", port)); err != nil {
+			if err := openApplication(fmt.Sprintf("http://127.0.0.1:%d", port)); err != nil {
 				fmt.Printf("could not open the browser: %v\nOpen http://127.0.0.1:%d manually.\n", err, port)
 			}
 		}
@@ -115,25 +115,17 @@ func runDev(target string, port int, noBrowser bool, timeout time.Duration) erro
 		}
 		return exit(exitFailure, fmt.Errorf("the application did not answer the health check within %s; the development server was stopped", timeout))
 	}
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(stop)
 	select {
-	case <-stop:
-		cancel()
-		terminateProcessGroup(command)
-		if !waitExit(exited, 10*time.Second) {
-			return exit(exitFailure, errors.New("the development server did not stop after SIGTERM/SIGKILL"))
-		}
-	case <-exited:
-		return exit(exitFailure, fmt.Errorf("the development server stopped unexpectedly"))
 	case <-ctx.Done():
+		// An intentional stop after readiness is a successful shutdown.
 		terminateProcessGroup(command)
 		if !waitExit(exited, 10*time.Second) {
 			return exit(exitFailure, errors.New("the development server did not stop"))
 		}
+		return nil
+	case <-exited:
+		return exit(exitFailure, fmt.Errorf("the development server stopped unexpectedly"))
 	}
-	return nil
 }
 
 func health(ctx context.Context, port int) bool {
@@ -167,6 +159,9 @@ func nextFreePort(start int) (int, error) {
 	}
 	return 0, errors.New("no free port")
 }
+
+// openApplication is swapped by tests to observe when the launcher runs.
+var openApplication = openBrowser
 
 func openBrowser(url string) error {
 	var command *exec.Cmd

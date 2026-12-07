@@ -1,4 +1,108 @@
-# v1 acceptance report — 2026-12-06
+# v1 acceptance — corrective pass (2026-12-07)
+
+Repository: `https://github.com/JhonMA82/laravel-project-starter`
+Initial HEAD: `0d8fb0b665a7f11a20637e2c19b60ced3882c8ae` (clean tree)
+Corrective work: uncommitted working-tree changes on `main`
+Verdict: **v1.0 pending**. The external PostgreSQL runtime isolation (Go and
+Rust), the Linux development cycle and the new journal/lock gates have executed
+evidence. The real Docker-managed container path, a repeat of the clean-host
+toolchain install after these changes, the Windows/macOS dev cycle and the
+physical disk-full/network-interruption matrix are **BLOCKED/NOT RUN**.
+
+## Corrective gate review
+
+| Gate | Status | Evidence and limits |
+| --- | --- | --- |
+| G01 Baseline | **PASS** | HEAD `0d8fb0b`, clean tree; `go test ./...` and `go vet ./...` green on the changed tree |
+| G02 Legacy | **PASS (prior)** | Prior `legacy-check`; this pass added no Python/PHP/Composer dependency |
+| G03 Installer | **PASS (prior) / NOT RUN after change** | Prior clean-container run; toolchain staging and Rustup reuse now have unit tests, but the clean-host install was not repeated |
+| G04 Toolchains | **PASS (prior) / NOT RUN after change** | `TestFailedGoExtractionKeepsPreviousInstallation`, `TestInstallRustReusesExistingRustupAndKeepsDefault`, `TestInspectUsesTheProjectDirectory`; no new clean-host execution |
+| G05 Services | **BLOCKED** | External PostgreSQL 18.7 executed without Docker (Go and Rust). The real managed container could not run: `/var/run/docker.sock` is absent and rootless Docker lacks `rootlesskit`/`slirp4netns`. Container SQL and command lines are unit-tested. MySQL external/container not re-run |
+| G06 Data | **PASS (prior)** | 24 combinations on `0d8fb0b`; this pass changed PostgreSQL provisioning and generated tests, so only Go/Rust SaaS PostgreSQL were re-run |
+| G07 Tenancy / RLS | **PASS (external path)** | Go SaaS 8 protected tables and Rust SaaS 6 verified with the exact `.env` DSN; runtime roles `rolsuper=f`, `rolbypassrls=f`, `rolcreatedb=f`; cross-write rejected by PostgreSQL; `SET ROLE`, `ALTER TABLE ... DISABLE RLS` and ownership transfer rejected; Rust and Go RLS tests pass with the migrator connection under FORCE RLS. Managed-container path inherits the same SQL but is **BLOCKED** |
+| G08 Tenancy activation | **PASS (prior) / S3 fail-closed added** | `FILESYSTEM_DISK=s3` and unknown disks are refused; local `scopes/0` counting and unreadable-directory failure are tested. S3 inventory not executed |
+| G09 Secrets | **PASS** | Application/migrator passwords differ; `.lps/migrate.env` mode `0600`; journal has no secret; `docker run` uses `--env-file`; MySQL uses a protected defaults file; `.env` rewriting quotes values; tests assert no password in argv |
+| G10 Spatie | **PASS (prior)** | No package changes in this pass |
+| G11 Foundation | **PASS (prior)** | No foundation changes in this pass |
+| G12 Inertia / UI | **PASS (prior)** | Captures remain from `0d8fb0b`; no UI change in this pass |
+| G13 Generators | **PASS (prior)** | No generator change in this pass |
+| G14 Skills | **PASS (prior, model evaluation NOT RUN)** | No skill change in this pass |
+| G15 Journal | **BLOCKED** | OS locks, corrupt journal, intent-before-effect, atomic writes, cancellation context and output recovery tested. Real disk-full, network interruption and abrupt kill are **NOT RUN** |
+| G16 Runner | **BLOCKED** | Linux: real `lps dev` readiness, `/up` 200, `/login` 200, `/api/version` 200, SIGINT → exit 0, no listeners or left-over processes; browser opens once after readiness (test). Windows/macOS **NOT RUN** |
+| G17 Distribution | **PASS (prior)** | No signing change in this pass; no public release |
+| G18 Platform | **PASS (prior) / NOT RUN after change** | Prior Windows/macOS release-binary installs; not repeated |
+| G19 Autonomy / upstream | **PASS** | Generated apps live outside the LPS repo; a Rust app moved directories and worked after restoring the cache-compatible path; embedded paths are a documented clean-rebuild limit |
+| G20 Coherence | **PASS** | README, multi-tenancy, upgrade runbook, acceptance and ledger updated; no secret in the documentation |
+
+## What changed
+
+| Area | Change |
+| --- | --- |
+| PostgreSQL | Three identities (bootstrap, migrator, application); `secure` stage and `lps verify` use the runtime DSN; fail on superuser, `BYPASSRLS`, privileged membership, table ownership, missing RLS or missing DML |
+| Service source | `Resolve` runs before toolchains; `LPS_DATABASE_URL` is authoritative and never falls back to Docker; a generated local DSN may use a container only when no server is listening and Docker is available |
+| Journal | Intent before `docker run`, atomic write, explicit corruption/schema errors, reconciliation of stopped containers, project-hash names, legacy-container refusal, no volume deletion |
+| Recovery | `flock`/`LockFileEx` project lock (no age-based stealing), lock before preflight, cancellable context from the root command, atomic `.env`/state writes |
+| Toolchains | Staged extraction with rollback, atomic Rustup installer, existing Rustup/CARGO_HOME/RUSTUP_HOME reuse, pinned project toolchain inspected from the project directory |
+| Storage | Tenancy preflight refuses S3 and unknown disks; unreadable local storage is an error |
+| Dev | 3-minute readiness default, real health + login, one browser opening after readiness, process-group cleanup on Ctrl+C |
+| Tests | Go restricted test connection and tenant-scoped fixtures; Rust RLS test uses the connection directly when it is not a superuser |
+
+## Executed evidence
+
+```sh
+go test ./...                                   # green
+go vet ./...                                    # green
+LPS_TEST_POSTGRES_DSN=… go test ./internal/services -run TestVerifyPostgres -v
+# restricted role: PASS; superuser role: rejected
+```
+
+Real PostgreSQL 18.7 on `127.0.0.1:55432`:
+
+- Go Studio Admin SaaS (`lps new --compose-only`, roles provisioned with the
+  shipped SQL, `LPS_DATABASE_URL`/`LPS_MIGRATION_DATABASE_URL`):
+  `lps setup` completed services → migrate → secure (8 tables) → admin →
+  frontend → backend → verify; `lps verify` repeated the gate.
+- Rust Studio Admin SaaS: `lps setup` completed the same stages; `secure`
+  reported 6 protected tables; `cargo test --locked` passed including
+  `tests/rls.rs`.
+- Direct SQL with the application DSN:
+  unfiltered `select count(*) from starter_documents` → 0; cross-tenant insert
+  → `new row violates row-level security policy`; `set role <migrator>` →
+  `permission denied`; `disable row level security` and `owner to <app>` →
+  `must be owner`.
+- Negative gate: temporary `ALTER ROLE <app> SUPERUSER`; `lps verify --fast`
+  failed with `the runtime role is a superuser and bypasses every RLS policy`;
+  the role was restored to `NOSUPERUSER`.
+
+Real Linux dev cycle on the Go SaaS app:
+
+```text
+Application ready at http://127.0.0.1:8000
+/up -> 200   /login -> 200   /api/version -> 200
+SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
+```
+
+## Residual limits
+
+1. Managed Docker containers: blocked by the missing daemon/rootless runtime.
+   The provisioning SQL, labels, journal and reconciliation are unit-tested;
+   the real container, restart and interruption cases remain **BLOCKED**.
+2. Clean-host install after the toolchain staging change: prior CI evidence,
+   not repeated here.
+3. Windows/macOS dev loop and browser opening: **NOT RUN**.
+4. Disk-full, network interruption and abrupt kill for the journal: **NOT RUN**;
+   unit-level write failures and corrupt journals are covered.
+5. S3 inventory: fail-closed behaviour is tested; a real bucket listing and
+   assignment were not executed.
+6. Moving a Rust project with a warm target cache can fail on embedded paths;
+   a clean rebuild is required. The generated app itself is relocatable.
+
+Do not publish v1.0 until the blocked mandatory sub-tests have executed
+evidence or the owner approves a reduced scope in writing.
+
+---
+
+# Historical snapshot — 2026-12-06
 
 Repository: `https://github.com/JhonMA82/laravel-project-starter`
 Initial HEAD: `37f15700dec901b8f5ee2d987b0ced11d62cfbfc`

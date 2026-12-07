@@ -1,10 +1,18 @@
 // Package services provisions only the data services an application selected.
-// It prefers an existing reachable server, otherwise it starts an isolated
-// container and journals what it created. It never deletes user data.
+//
+// An explicitly configured external server is used as-is and is never replaced
+// by a local container. A server managed by LPS runs with a bootstrap identity
+// that only creates the database, a migrator identity that owns the schema and
+// an application identity with DML rights and no RLS bypass. The journal that
+// records managed resources is written before any external effect and its
+// secrets never enter it.
 package services
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -37,30 +45,137 @@ func (ExecRunner) Run(ctx context.Context, dir, name string, args []string) (str
 
 func (ExecRunner) LookPath(name string) (string, error) { return exec.LookPath(name) }
 
+// Modes describe where the database comes from.
+const (
+	ModeSQLite    = "sqlite"
+	ModeExternal  = "external"
+	ModeContainer = "container"
+	ModeAuto      = "auto"
+)
+
 // Options describes the selected service.
 type Options struct {
 	Dir        string
 	Identifier string
 	Database   string
-	Docker     bool
-	Runner     Runner
-	Wait       func(address string) error
-	ReadEnv    func(path string) (map[string]string, error)
-	WriteEnv   func(path string, values map[string]string) error
+	// Mode is sqlite, external, container or auto. Auto keeps the historical
+	// behaviour: reuse a reachable server, otherwise start a container.
+	Mode string
+	// Docker allows starting a managed container. It is not required when an
+	// external server is selected.
+	Docker bool
+	// Tenant reports whether the application enables tenancy. A PostgreSQL
+	// runtime role is refused when it can bypass RLS and tenancy is on.
+	Tenant bool
+	Runner Runner
+	Wait   func(address string) error
+	// ReadEnv and WriteEnv exist for tests and for callers that keep the
+	// environment in memory.
+	ReadEnv  func(path string) (map[string]string, error)
+	WriteEnv func(path string, values map[string]string) error
+	// Probe validates a DSN. Tests inject it; production uses Probe.
+	Probe func(ctx context.Context, database, dsn string) error
 }
 
 // Result reports what happened.
 type Result struct {
-	Database  string            `json:"database"`
-	URL       string            `json:"url"`
-	Created   bool              `json:"created"`
-	Container string            `json:"container,omitempty"`
-	Detail    string            `json:"detail"`
-	Env       map[string]string `json:"-"`
+	Database    string            `json:"database"`
+	URL         string            `json:"url"`
+	Mode        string            `json:"mode"`
+	Created     bool              `json:"created"`
+	Container   string            `json:"container,omitempty"`
+	Detail      string            `json:"detail"`
+	Env         map[string]string `json:"-"`
+	MigratorURL string            `json:"-"`
+}
+
+// Resolution is the decision made before toolchains are planned.
+type Resolution struct {
+	Mode   string
+	Detail string
+}
+
+// UnreachableError marks a server that refused TCP, the only failure that may
+// fall back to a managed container for a generated local DSN.
+type UnreachableError struct {
+	Address string
+	Err     error
+}
+
+func (e *UnreachableError) Error() string {
+	return fmt.Sprintf("no server accepts connections at %s: %v", e.Address, e.Err)
+}
+
+func (e *UnreachableError) Unwrap() error { return e.Err }
+
+// Resolve decides whether the application uses SQLite, an external server or a
+// container. A DSN chosen through LPS_DATABASE_URL is authoritative: it never
+// falls back to Docker. Authentication, database and privilege failures are
+// reported instead of being masked by a local container.
+func Resolve(ctx context.Context, options Options) (Resolution, error) {
+	if options.Runner == nil {
+		options.Runner = ExecRunner{}
+	}
+	switch options.Database {
+	case "sqlite":
+		return Resolution{Mode: ModeSQLite, Detail: "SQLite file"}, nil
+	case "postgres", "mysql":
+	default:
+		return Resolution{}, fmt.Errorf("unsupported database %q", options.Database)
+	}
+	envPath := filepath.Join(options.Dir, ".env")
+	values, err := readEnv(envPath)
+	if err != nil {
+		return Resolution{}, err
+	}
+	probe := options.Probe
+	if probe == nil {
+		probe = Probe
+	}
+	explicit := os.Getenv("LPS_DATABASE_URL")
+	dsn := values["DATABASE_URL"]
+	if explicit != "" {
+		dsn = explicit
+	}
+	parsed, err := parseDSN(dsn, options.Database)
+	if err != nil {
+		return Resolution{}, err
+	}
+	address := databaseAddress(parsed, options.Database)
+	if explicit != "" || !isLoopback(parsed.Hostname()) {
+		if err := probe(ctx, options.Database, dsn); err != nil {
+			if explicit != "" {
+				return Resolution{}, fmt.Errorf("LPS_DATABASE_URL is not usable: %w", err)
+			}
+			return Resolution{}, fmt.Errorf("the external %s server at %s is not usable: %w. Fix the DSN or start the server; LPS will not provision a local container for a remote host", options.Database, address, err)
+		}
+		if explicit != "" {
+			return Resolution{Mode: ModeExternal, Detail: "using LPS_DATABASE_URL"}, nil
+		}
+		return Resolution{Mode: ModeExternal, Detail: "using existing external server at " + address}, nil
+	}
+	if err := probe(ctx, options.Database, dsn); err == nil {
+		return Resolution{Mode: ModeExternal, Detail: "using existing local server at " + address}, nil
+	} else {
+		var unreachable *UnreachableError
+		if !errors.As(err, &unreachable) {
+			// A reachable server rejected the generated credentials. Replacing it
+			// with a container could hide a real external configuration, so fail.
+			return Resolution{}, fmt.Errorf("the %s server at %s is reachable but rejected the generated connection: %w. Use LPS_DATABASE_URL for an explicit external server or stop it to let LPS provision one", options.Database, address, err)
+		}
+	}
+	if !options.Docker {
+		return Resolution{}, fmt.Errorf("%s at %s is not reachable and container provisioning is disabled; start the server, set LPS_DATABASE_URL, or choose SQLite", options.Database, address)
+	}
+	if !containerRuntimeAvailable(ctx, options.Runner) {
+		return Resolution{}, fmt.Errorf("%s at %s is not reachable and Docker is not available; install and start Docker, set LPS_DATABASE_URL to an existing server, or choose SQLite", options.Database, address)
+	}
+	return Resolution{Mode: ModeContainer, Detail: "Docker will provision an isolated " + options.Database + " container"}, nil
 }
 
 // Ensure makes the selected database available. SQLite is a local file;
-// PostgreSQL and MySQL reuse a reachable server or start a pinned container.
+// PostgreSQL and MySQL reuse the selected external server or reconcile the
+// managed container.
 func Ensure(ctx context.Context, options Options) (Result, error) {
 	if options.Runner == nil {
 		options.Runner = ExecRunner{}
@@ -74,175 +189,522 @@ func Ensure(ctx context.Context, options Options) (Result, error) {
 	if options.WriteEnv == nil {
 		options.WriteEnv = writeEnv
 	}
+	if options.Probe == nil {
+		options.Probe = Probe
+	}
 	envPath := filepath.Join(options.Dir, ".env")
 	switch options.Database {
 	case "sqlite":
-		values, err := options.ReadEnv(envPath)
-		if err != nil {
-			return Result{}, err
-		}
-		path := sqlitePath(values["DATABASE_URL"])
-		if path == "" {
-			return Result{}, errors.New("DATABASE_URL does not name a SQLite file")
-		}
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(options.Dir, path)
-		}
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return Result{}, err
-		}
-		file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
-		if err != nil {
-			return Result{}, err
-		}
-		info, _ := file.Stat()
-		created := info != nil && info.Size() == 0
-		file.Close()
-		return Result{Database: "sqlite", URL: values["DATABASE_URL"], Created: created, Detail: "SQLite file ready", Env: values}, nil
+		return ensureSQLite(options, envPath)
 	case "postgres", "mysql":
-		return ensureServer(ctx, options, envPath)
+		mode := options.Mode
+		if mode == "" || mode == ModeAuto {
+			resolution, err := Resolve(ctx, options)
+			if err != nil {
+				return Result{}, err
+			}
+			mode = resolution.Mode
+		}
+		switch mode {
+		case ModeExternal:
+			return useExternal(ctx, options, envPath)
+		case ModeContainer:
+			return ensureContainer(ctx, options, envPath)
+		default:
+			return Result{}, fmt.Errorf("unsupported service mode %q", mode)
+		}
 	default:
 		return Result{}, fmt.Errorf("unsupported database %q", options.Database)
 	}
 }
 
-func ensureServer(ctx context.Context, options Options, envPath string) (Result, error) {
+func ensureSQLite(options Options, envPath string) (Result, error) {
 	values, err := options.ReadEnv(envPath)
 	if err != nil {
 		return Result{}, err
 	}
-	// An explicitly authorized existing server wins over provisioning.
+	path := sqlitePath(values["DATABASE_URL"])
+	if path == "" {
+		return Result{}, errors.New("DATABASE_URL does not name a SQLite file")
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(options.Dir, path)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return Result{}, err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return Result{}, err
+	}
+	info, _ := file.Stat()
+	created := info != nil && info.Size() == 0
+	file.Close()
+	return Result{Database: "sqlite", Mode: ModeSQLite, URL: values["DATABASE_URL"], Created: created, Detail: "SQLite file ready", Env: values}, nil
+}
+
+// useExternal keeps the operator's server untouched. It validates the
+// connection with the exact runtime DSN and refuses a privileged runtime role
+// when tenancy is enabled.
+func useExternal(ctx context.Context, options Options, envPath string) (Result, error) {
+	values, err := options.ReadEnv(envPath)
+	if err != nil {
+		return Result{}, err
+	}
 	if explicit := os.Getenv("LPS_DATABASE_URL"); explicit != "" {
 		values["DATABASE_URL"] = explicit
-		if err := options.WriteEnv(envPath, values); err != nil {
+	}
+	dsn := values["DATABASE_URL"]
+	if _, err := parseDSN(dsn, options.Database); err != nil {
+		return Result{}, err
+	}
+	if err := options.Probe(ctx, options.Database, dsn); err != nil {
+		return Result{}, fmt.Errorf("external %s connection failed: %w", options.Database, err)
+	}
+	if options.Database == "postgres" && options.Tenant {
+		if _, err := CheckPostgresRole(ctx, dsn); err != nil {
+			return Result{}, fmt.Errorf("the PostgreSQL runtime role cannot be used for tenancy: %w", err)
+		}
+	}
+	// Persist an explicitly supplied DSN, including the migrator channel, so a
+	// later `lps setup` reuses the same identities. Neither value is logged.
+	if err := options.WriteEnv(envPath, values); err != nil {
+		return Result{}, err
+	}
+	migrator := os.Getenv("LPS_MIGRATION_DATABASE_URL")
+	if migrator != "" {
+		if _, err := parseDSN(migrator, options.Database); err != nil {
+			return Result{}, fmt.Errorf("LPS_MIGRATION_DATABASE_URL is invalid: %w", err)
+		}
+		if err := writeEnvFile(filepath.Join(options.Dir, ".lps", "migrate.env"), map[string]string{"DATABASE_URL": migrator}); err != nil {
+			return Result{}, fmt.Errorf("save the migration connection: %w", err)
+		}
+	}
+	migratorURL, _ := readEnvValue(filepath.Join(options.Dir, ".lps", "migrate.env"), "DATABASE_URL")
+	return Result{
+		Database: options.Database, Mode: ModeExternal, URL: dsn,
+		Detail: "existing external service is reachable", Env: values, MigratorURL: migratorURL,
+	}, nil
+}
+
+// ensureContainer reconciles a journaled container or creates one. The intent
+// journal is written before `docker run`, so a crash leaves an identifiable
+// resource instead of an orphan.
+func ensureContainer(ctx context.Context, options Options, envPath string) (Result, error) {
+	values, err := options.ReadEnv(envPath)
+	if err != nil {
+		return Result{}, err
+	}
+	dsn := values["DATABASE_URL"]
+	parsed, err := parseDSN(dsn, options.Database)
+	if err != nil {
+		return Result{}, err
+	}
+	project := projectID(options.Dir)
+	journalPath := filepath.Join(options.Dir, ".lps", "services.json")
+	entry, exists, err := loadJournal(journalPath)
+	if err != nil {
+		return Result{}, err
+	}
+	name := containerName(options.Identifier, options.Database, project)
+	if exists && entry.Container != "" {
+		name = entry.Container
+	}
+	running, found, err := inspectContainer(ctx, options.Runner, name, project)
+	if err != nil {
+		return Result{}, err
+	}
+	if !found {
+		if err := refuseLegacyContainer(ctx, options.Runner, options.Identifier, options.Database); err != nil {
 			return Result{}, err
 		}
 	}
-	dsn := values["DATABASE_URL"]
-	if dsn == "" {
-		return Result{}, errors.New(".env has no DATABASE_URL")
-	}
-	parsed, err := url.Parse(dsn)
-	if err != nil || parsed.Host == "" {
-		return Result{}, fmt.Errorf("DATABASE_URL is not a valid %s URL", options.Database)
-	}
-	address := parsed.Host
-	if !strings.Contains(address, ":") {
-		if options.Database == "postgres" {
-			address += ":5432"
-		} else {
-			address += ":3306"
+	if found {
+		if !running {
+			if output, err := options.Runner.Run(ctx, options.Dir, "docker", []string{"start", name}); err != nil {
+				return Result{}, fmt.Errorf("start the existing %s container: %v: %s", options.Database, err, strings.TrimSpace(output))
+			}
 		}
-	}
-	if err := options.Wait(address); err == nil {
-		return Result{Database: options.Database, URL: dsn, Detail: "existing service is reachable", Env: values}, nil
-	}
-	if !options.Docker {
-		return Result{}, fmt.Errorf("%s at %s is not reachable; start it or rerun with Docker enabled", options.Database, address)
-	}
-	if _, err := options.Runner.LookPath("docker"); err != nil {
-		return Result{}, fmt.Errorf("Docker is required to provision %s but was not found on PATH", options.Database)
+		port := entry.Port
+		if port == 0 {
+			port, err = publishedPort(ctx, options.Runner, name, options.Database)
+			if err != nil {
+				return Result{}, err
+			}
+		}
+		return finishContainer(ctx, options, envPath, values, parsed, name, port, project, entry.Image, false)
 	}
 	port, err := freePort()
 	if err != nil {
 		return Result{}, err
 	}
-	name := containerName(options.Identifier, options.Database)
-	image := "postgres:16-alpine"
-	containerPort := 5432
-	envArgs := []string{
-		"-e", "POSTGRES_USER=" + userFrom(dsn),
-		"-e", "POSTGRES_PASSWORD=" + passwordFrom(parsed),
-		"-e", "POSTGRES_DB=" + databaseFrom(parsed),
+	if exists && entry.Port != 0 && portFree(entry.Port) {
+		port = entry.Port
 	}
-	volume := "/var/lib/postgresql/data"
+	image, containerPort, volumePath := imageFor(options.Database)
+	if exists && entry.Image != "" {
+		image = entry.Image
+	}
+	intent := Journal{
+		Schema: journalSchema, Project: project, Database: options.Database,
+		Container: name, Port: port, Image: image, Status: "creating",
+		AppUser: userFrom(parsed), AppDatabase: databaseFrom(parsed),
+	}
+	if err := saveJournal(journalPath, intent); err != nil {
+		return Result{}, fmt.Errorf("record the service intent before creating it: %w", err)
+	}
+	bootstrapPassword, err := randomSecret(24)
+	if err != nil {
+		return Result{}, err
+	}
+	containerEnv := filepath.Join(options.Dir, ".lps", "container.env")
+	migratorPassword, err := migratorSecret(options.Dir)
+	if err != nil {
+		return Result{}, err
+	}
+	containerSecrets := map[string]string{
+		"POSTGRES_USER": "postgres", "POSTGRES_DB": "postgres", "POSTGRES_PASSWORD": bootstrapPassword,
+	}
 	if options.Database == "mysql" {
-		image = "mysql:8.4"
-		containerPort = 3306
-		envArgs = []string{
-			"-e", "MYSQL_USER=" + userFrom(dsn),
-			"-e", "MYSQL_PASSWORD=" + passwordFrom(parsed),
-			"-e", "MYSQL_DATABASE=" + databaseFrom(parsed),
-			"-e", "MYSQL_RANDOM_ROOT_PASSWORD=yes",
+		containerSecrets = map[string]string{
+			"MYSQL_ROOT_PASSWORD": bootstrapPassword,
+			"MYSQL_DATABASE":      databaseFrom(parsed),
+			"MYSQL_USER":          roleName(userFrom(parsed), "migrator"),
+			"MYSQL_PASSWORD":      migratorPassword,
 		}
-		volume = "/var/lib/mysql"
+	}
+	if err := writeEnvFile(containerEnv, containerSecrets); err != nil {
+		return Result{}, fmt.Errorf("write the container secrets file: %w", err)
 	}
 	args := []string{
 		"run", "-d", "--name", name,
 		"--label", "com.lps.managed=true",
+		"--label", "com.lps.project=" + project,
+		"--label", "com.lps.database=" + options.Database,
+		"--env-file", containerEnv,
 		"-p", "127.0.0.1:" + strconv.Itoa(port) + ":" + strconv.Itoa(containerPort),
+		"-v", volumeName(project, options.Database) + ":" + volumePath,
+		image,
 	}
-	args = append(args, envArgs...)
-	args = append(args, "-v", name+"-data:"+volume, image)
 	if output, err := options.Runner.Run(ctx, options.Dir, "docker", args); err != nil {
+		_ = saveJournal(journalPath, Journal{Schema: journalSchema, Project: project, Database: options.Database, Container: name, Port: port, Image: image, Status: "failed"})
 		return Result{}, fmt.Errorf("start %s container: %v: %s", options.Database, err, strings.TrimSpace(output))
 	}
-	newAddress := "127.0.0.1:" + strconv.Itoa(port)
-	if err := waitUntil(ctx, options.Wait, newAddress, 60*time.Second); err != nil {
-		return Result{}, fmt.Errorf("%s container did not become ready at %s: %w", options.Database, newAddress, err)
-	}
+	return finishContainer(ctx, options, envPath, values, parsed, name, port, project, image, true)
+}
+
+// finishContainer waits for readiness, applies least-privilege roles, verifies
+// the application DSN and persists the journal and environment.
+func finishContainer(ctx context.Context, options Options, envPath string, values map[string]string, parsed *url.URL, name string, port int, project, image string, created bool) (Result, error) {
+	mysqlConfigRemote := ""
 	if options.Database == "mysql" {
-		if err := waitMySQL(ctx, options.Runner, options.Dir, name, userFrom(dsn), passwordFrom(parsed), databaseFrom(parsed)); err != nil {
-			return Result{}, fmt.Errorf("mysql container did not accept queries: %w", err)
+		rootConfig, err := mysqlClientConfig(options.Dir)
+		if err != nil {
+			return Result{}, err
 		}
+		defer os.Remove(rootConfig)
+		mysqlConfigRemote = "/tmp/lps-root.cnf"
+		if output, err := options.Runner.Run(ctx, options.Dir, "docker", []string{"cp", rootConfig, name + ":" + mysqlConfigRemote}); err != nil {
+			return Result{}, fmt.Errorf("copy the MySQL client configuration: %v: %s", err, strings.TrimSpace(output))
+		}
+		defer func() {
+			_, _ = options.Runner.Run(context.Background(), options.Dir, "docker", []string{"exec", name, "rm", "-f", mysqlConfigRemote})
+		}()
 	}
-	parsed.Host = newAddress
-	values["DATABASE_URL"] = parsed.String()
+	if err := waitDatabase(ctx, options.Runner, options.Dir, name, options.Database, port, mysqlConfigRemote); err != nil {
+		return Result{}, err
+	}
+	migratorURL, err := provisionRoles(ctx, options, name, parsed, port, mysqlConfigRemote)
+	if err != nil {
+		return Result{}, err
+	}
+	parsed.Host = "127.0.0.1:" + strconv.Itoa(port)
+	appURL := parsed.String()
+	values["DATABASE_URL"] = appURL
 	if err := options.WriteEnv(envPath, values); err != nil {
 		return Result{}, err
 	}
-	journal := map[string]any{
-		"database": options.Database, "container": name, "port": port,
-		"image": image, "createdAt": time.Now().UTC().Format(time.RFC3339),
+	if image == "" {
+		image = imageForJournal(options.Database)
 	}
 	journalPath := filepath.Join(options.Dir, ".lps", "services.json")
-	if err := os.MkdirAll(filepath.Dir(journalPath), 0o755); err == nil {
-		if data, err := json.MarshalIndent(journal, "", "  "); err == nil {
-			_ = os.WriteFile(journalPath, append(data, '\n'), 0o644)
-		}
+	journal := Journal{
+		Schema: journalSchema, Project: project, Database: options.Database,
+		Container: name, Port: port, Image: image, Status: "running",
+		AppUser: userFrom(parsed), AppDatabase: databaseFrom(parsed),
 	}
-	return Result{Database: options.Database, URL: parsed.String(), Created: true, Container: name, Detail: "isolated container started", Env: values}, nil
+	if err := saveJournal(journalPath, journal); err != nil {
+		return Result{}, fmt.Errorf("persist the running service: %w", err)
+	}
+	if options.Database == "postgres" {
+		// The bootstrap password is not needed again: psql inside the container
+		// authenticates over its local socket.
+		_ = os.Remove(filepath.Join(options.Dir, ".lps", "container.env"))
+	}
+	return Result{
+		Database: options.Database, Mode: ModeContainer, URL: appURL, Created: created,
+		Container: name, Detail: "managed container is ready", Env: values, MigratorURL: migratorURL,
+	}, nil
 }
 
-func waitUntil(ctx context.Context, wait func(string) error, address string, timeout time.Duration) error {
-	deadline := time.Now().Add(timeout)
-	var last error
-	for time.Now().Before(deadline) {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if last = wait(address); last == nil {
-			return nil
-		}
-		time.Sleep(500 * time.Millisecond)
+// provisionRoles creates the migrator and application identities. It is
+// idempotent so a resume after a crash converges.
+func provisionRoles(ctx context.Context, options Options, container string, app *url.URL, port int, mysqlConfigRemote string) (string, error) {
+	migratorPassword, err := migratorSecret(options.Dir)
+	if err != nil {
+		return "", err
 	}
-	if last == nil {
-		last = errors.New("timeout")
+	migratorUser := roleName(userFrom(app), "migrator")
+	sql, err := provisionSQL(options.Database, userFrom(app), passwordFrom(app), migratorUser, migratorPassword, databaseFrom(app))
+	if err != nil {
+		return "", err
 	}
-	return last
-}
-
-// waitMySQL waits until the container accepts an authenticated query for the
-// application's database. An open port alone is not readiness: MySQL accepts
-// TCP before the entrypoint has created the user and database.
-func waitMySQL(ctx context.Context, runner Runner, dir, container, user, password, database string) error {
-	deadline := time.Now().Add(60 * time.Second)
-	var last error
-	for time.Now().Before(deadline) {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		output, err := runner.Run(ctx, dir, "docker", []string{
-			"exec", container, "mysql", "--protocol=tcp", "-h", "127.0.0.1",
-			"-u", user, "-p" + password, "-e", "select 1", database,
+	dir := filepath.Join(options.Dir, ".lps")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	sqlPath := filepath.Join(dir, "provision.sql")
+	if err := writeFileAtomic(sqlPath, []byte(sql), 0o600); err != nil {
+		return "", err
+	}
+	defer os.Remove(sqlPath)
+	remote := "/tmp/lps-provision.sql"
+	if output, err := options.Runner.Run(ctx, options.Dir, "docker", []string{"cp", sqlPath, container + ":" + remote}); err != nil {
+		return "", fmt.Errorf("copy the provisioning script into the container: %v: %s", err, strings.TrimSpace(output))
+	}
+	defer func() {
+		_, _ = options.Runner.Run(context.Background(), options.Dir, "docker", []string{"exec", container, "rm", "-f", remote})
+	}()
+	var output string
+	if options.Database == "postgres" {
+		output, err = options.Runner.Run(ctx, options.Dir, "docker", []string{
+			"exec", container, "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-f", remote,
 		})
-		if err == nil {
-			return nil
+	} else {
+		if mysqlConfigRemote == "" {
+			return "", errors.New("the MySQL client configuration is missing")
 		}
-		last = fmt.Errorf("%v: %s", err, strings.TrimSpace(output))
+		output, err = options.Runner.Run(ctx, options.Dir, "docker", []string{
+			"exec", container, "mysql", "--defaults-extra-file=" + mysqlConfigRemote, "-f", remote,
+		})
+	}
+	if err != nil {
+		return "", fmt.Errorf("apply the %s role provisioning: %v: %s", options.Database, err, redactOutput(output))
+	}
+	migratorDSN := *app
+	migratorDSN.User = url.UserPassword(migratorUser, migratorPassword)
+	migratorDSN.Host = "127.0.0.1:" + strconv.Itoa(port)
+	if err := writeEnvFile(filepath.Join(options.Dir, ".lps", "migrate.env"), map[string]string{"DATABASE_URL": migratorDSN.String()}); err != nil {
+		return "", fmt.Errorf("save the migration connection: %w", err)
+	}
+	// Verify the exact application DSN before declaring success. A container
+	// that starts but rejects the app credentials is a failed provision.
+	deadline := time.Now().Add(30 * time.Second)
+	var last error
+	for time.Now().Before(deadline) {
+		if last = options.Probe(ctx, options.Database, app.String()); last == nil {
+			return migratorDSN.String(), nil
+		}
 		time.Sleep(500 * time.Millisecond)
 	}
-	return last
+	return "", fmt.Errorf("the application DSN was installed but does not connect: %w", last)
+}
+
+func imageFor(database string) (image string, port int, volume string) {
+	if database == "mysql" {
+		return "mysql:8.4", 3306, "/var/lib/mysql"
+	}
+	return "postgres:16-alpine", 5432, "/var/lib/postgresql/data"
+}
+
+func imageForJournal(database string) string {
+	image, _, _ := imageFor(database)
+	return image
+}
+
+func waitDatabase(ctx context.Context, runner Runner, dir, container, database string, port int, mysqlConfigRemote string) error {
+	deadline := time.Now().Add(90 * time.Second)
+	var last error
+	for time.Now().Before(deadline) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		var args []string
+		if database == "postgres" {
+			args = []string{"exec", container, "pg_isready", "-U", "postgres", "-d", "postgres"}
+		} else {
+			if mysqlConfigRemote == "" {
+				return errors.New("the MySQL client configuration is missing")
+			}
+			args = []string{"exec", container, "mysqladmin", "--defaults-extra-file=" + mysqlConfigRemote, "--protocol=tcp", "-h", "127.0.0.1", "ping", "--silent"}
+		}
+		if output, err := runner.Run(ctx, dir, "docker", args); err == nil {
+			return nil
+		} else {
+			last = fmt.Errorf("%v: %s", err, strings.TrimSpace(output))
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return fmt.Errorf("%s container did not become ready at 127.0.0.1:%d: %w", database, port, last)
+}
+
+// refuseLegacyContainer detects a container created before the project hash and
+// labels existed. Creating a new container beside it would orphan its volume
+// and silently abandon the project's data, so the operator must remediate it.
+func refuseLegacyContainer(ctx context.Context, runner Runner, identifier, database string) error {
+	name := legacyContainerName(identifier, database)
+	output, err := runner.Run(ctx, "", "docker", []string{"inspect", "--format", `{{index .Config.Labels "com.lps.managed"}}|{{index .Config.Labels "com.lps.project"}}`, name})
+	if err != nil {
+		if strings.Contains(strings.ToLower(output), "no such") {
+			return nil
+		}
+		return nil
+	}
+	parts := strings.Split(strings.TrimSpace(output), "|")
+	if len(parts) == 2 && parts[0] == "true" && parts[1] == "" {
+		return fmt.Errorf("found the legacy managed container %s without project identity; follow docs/upgrades/postgres-roles.md to migrate its volume and credentials before creating a new one", name)
+	}
+	return nil
+}
+
+func legacyContainerName(identifier, database string) string {
+	slug := sanitizeName(identifier)
+	if slug == "" {
+		slug = "app"
+	}
+	name := "lps-" + slug + "-" + database
+	if len(name) > 63 {
+		name = name[:63]
+	}
+	return strings.TrimRight(name, "-")
+}
+
+func inspectContainer(ctx context.Context, runner Runner, name, project string) (running, found bool, err error) {
+	format := `{{.State.Running}}|{{index .Config.Labels "com.lps.project"}}|{{index .Config.Labels "com.lps.managed"}}`
+	output, runErr := runner.Run(ctx, "", "docker", []string{"inspect", "--format", format, name})
+	if runErr != nil {
+		trimmed := strings.TrimSpace(output)
+		if strings.Contains(strings.ToLower(trimmed), "no such") {
+			return false, false, nil
+		}
+		return false, false, fmt.Errorf("inspect the managed container: %v: %s", runErr, redactOutput(trimmed))
+	}
+	parts := strings.Split(strings.TrimSpace(output), "|")
+	if len(parts) != 3 {
+		return false, false, fmt.Errorf("unexpected docker inspect output for %s", name)
+	}
+	if parts[2] != "true" {
+		return false, false, fmt.Errorf("a container named %s exists but is not managed by LPS; refusing to touch it", name)
+	}
+	if parts[1] != project {
+		return false, false, fmt.Errorf("a container named %s exists for another LPS project; refusing to touch it", name)
+	}
+	return parts[0] == "true", true, nil
+}
+
+func publishedPort(ctx context.Context, runner Runner, name, database string) (int, error) {
+	port := "5432/tcp"
+	if database == "mysql" {
+		port = "3306/tcp"
+	}
+	output, err := runner.Run(ctx, "", "docker", []string{"port", name, port})
+	if err != nil {
+		return 0, fmt.Errorf("read the published port of %s: %v: %s", name, err, redactOutput(output))
+	}
+	value := strings.TrimSpace(output)
+	if index := strings.LastIndex(value, ":"); index >= 0 {
+		value = value[index+1:]
+	}
+	number, err := strconv.Atoi(value)
+	if err != nil || number <= 0 {
+		return 0, fmt.Errorf("unexpected published port %q for %s", strings.TrimSpace(output), name)
+	}
+	return number, nil
+}
+
+func containerRuntimeAvailable(ctx context.Context, runner Runner) bool {
+	if _, err := runner.LookPath("docker"); err != nil {
+		return false
+	}
+	probe, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	_, err := runner.Run(probe, "", "docker", []string{"info", "--format", "{{.ServerVersion}}"})
+	return err == nil
+}
+
+func migratorSecret(dir string) (string, error) {
+	if value, _ := readEnvValue(filepath.Join(dir, ".lps", "migrate.env"), "DATABASE_URL"); value != "" {
+		parsed, err := url.Parse(value)
+		if err == nil && parsed.User != nil {
+			if password, ok := parsed.User.Password(); ok && password != "" {
+				return password, nil
+			}
+		}
+	}
+	password, err := randomSecret(24)
+	if err != nil {
+		return "", err
+	}
+	return password, nil
+}
+
+func mysqlClientConfig(dir string) (string, error) {
+	values, err := readEnv(filepath.Join(dir, ".lps", "container.env"))
+	if err != nil {
+		return "", err
+	}
+	password := values["MYSQL_ROOT_PASSWORD"]
+	if password == "" {
+		return "", errors.New("the managed MySQL root password is missing from .lps/container.env")
+	}
+	path := filepath.Join(dir, ".lps", "client.cnf")
+	content := "[client]\nuser=root\npassword=" + password + "\n"
+	if err := writeFileAtomic(path, []byte(content), 0o600); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+func readEnvValue(path, key string) (string, error) {
+	values, err := readEnv(path)
+	if err != nil {
+		return "", err
+	}
+	return values[key], nil
+}
+
+func parseDSN(dsn, database string) (*url.URL, error) {
+	parsed, err := url.Parse(dsn)
+	if err != nil || parsed.Host == "" || parsed.Scheme == "" {
+		return nil, fmt.Errorf("DATABASE_URL is not a valid %s URL", database)
+	}
+	if database == "postgres" && parsed.Scheme != "postgres" && parsed.Scheme != "postgresql" {
+		return nil, fmt.Errorf("DATABASE_URL must use the postgres scheme")
+	}
+	if database == "mysql" && parsed.Scheme != "mysql" {
+		return nil, fmt.Errorf("DATABASE_URL must use the mysql scheme")
+	}
+	return parsed, nil
+}
+
+func databaseAddress(parsed *url.URL, database string) string {
+	address := parsed.Host
+	if !strings.Contains(address, ":") {
+		if database == "postgres" {
+			address += ":5432"
+		} else {
+			address += ":3306"
+		}
+	}
+	return address
+}
+
+func isLoopback(host string) bool {
+	switch strings.ToLower(host) {
+	case "127.0.0.1", "localhost", "::1", "":
+		return true
+	}
+	return false
 }
 
 func waitTCP(address string) error {
@@ -262,13 +724,69 @@ func freePort() (int, error) {
 	return listener.Addr().(*net.TCPAddr).Port, nil
 }
 
-func containerName(identifier, database string) string {
-	name := "lps-" + strings.ReplaceAll(identifier, "_", "-") + "-" + database
-	name = strings.ToLower(name)
-	if len(name) > 63 {
-		name = name[:63]
+func portFree(port int) bool {
+	listener, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
+	if err != nil {
+		return false
 	}
-	return strings.TrimRight(name, "-")
+	_ = listener.Close()
+	return true
+}
+
+func projectID(dir string) string {
+	absolute, err := filepath.Abs(dir)
+	if err != nil {
+		absolute = dir
+	}
+	sum := sha256.Sum256([]byte(filepath.Clean(absolute)))
+	return hex.EncodeToString(sum[:8])
+}
+
+func containerName(identifier, database, project string) string {
+	slug := sanitizeName(identifier)
+	if slug == "" {
+		slug = "app"
+	}
+	suffix := "-" + project[:8] + "-" + database
+	max := 63 - len(suffix)
+	if len(slug) > max {
+		slug = slug[:max]
+	}
+	return strings.TrimRight("lps-"+slug+suffix, "-")
+}
+
+func volumeName(project, database string) string {
+	return "lps-" + project[:12] + "-" + database + "-data"
+}
+
+func sanitizeName(value string) string {
+	value = strings.ToLower(value)
+	var builder strings.Builder
+	for _, char := range value {
+		switch {
+		case char >= 'a' && char <= 'z', char >= '0' && char <= '9', char == '-', char == '_', char == '.':
+			builder.WriteRune(char)
+		default:
+			builder.WriteByte('-')
+		}
+	}
+	return strings.Trim(builder.String(), "-.")
+}
+
+func roleName(user, suffix string) string {
+	limit := 63 - len(suffix) - 1
+	if len(user) > limit {
+		user = user[:limit]
+	}
+	return user + "_" + suffix
+}
+
+func randomSecret(bytes int) (string, error) {
+	buf := make([]byte, bytes)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(buf), nil
 }
 
 func sqlitePath(dsn string) string {
@@ -285,12 +803,11 @@ func sqlitePath(dsn string) string {
 	return ""
 }
 
-func userFrom(dsn string) string {
-	parsed, err := url.Parse(dsn)
-	if err != nil || parsed.User == nil {
+func userFrom(dsn *url.URL) string {
+	if dsn.User == nil {
 		return "app"
 	}
-	return parsed.User.Username()
+	return dsn.User.Username()
 }
 
 func passwordFrom(parsed *url.URL) string {
@@ -343,7 +860,7 @@ func writeEnv(path string, values map[string]string) error {
 		}
 		key = strings.TrimSpace(key)
 		if value, ok := values[key]; ok {
-			lines[index] = key + "=" + value
+			lines[index] = key + "=" + quoteEnvValue(value)
 			seen[key] = true
 		}
 	}
@@ -355,7 +872,117 @@ func writeEnv(path string, values map[string]string) error {
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		lines = append(lines, key+"="+values[key])
+		lines = append(lines, key+"="+quoteEnvValue(values[key]))
 	}
-	return os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600)
+	return writeFileAtomic(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600)
+}
+
+// quoteEnvValue keeps dotenv values that contain whitespace or comment
+// characters from being rewritten as invalid lines. Docker --env-file files do
+// not use this helper.
+func quoteEnvValue(value string) string {
+	if value == "" {
+		return ""
+	}
+	if strings.ContainsAny(value, " \t#\"") {
+		return `"` + strings.ReplaceAll(strings.ReplaceAll(value, `\`, `\\`), `"`, `\"`) + `"`
+	}
+	return value
+}
+
+func writeEnvFile(path string, values map[string]string) error {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	lines := make([]string, 0, len(keys))
+	for _, key := range keys {
+		lines = append(lines, key+"="+quoteEnvValue(values[key]))
+	}
+	return writeFileAtomic(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600)
+}
+
+func redactOutput(value string) string {
+	trimmed := strings.TrimSpace(value)
+	if len(trimmed) > 2000 {
+		trimmed = trimmed[len(trimmed)-2000:]
+	}
+	return trimmed
+}
+
+// Journal is the durable record of one managed data service. It never stores
+// passwords or DSNs.
+type Journal struct {
+	Schema      int    `json:"schema"`
+	Project     string `json:"project"`
+	Database    string `json:"database"`
+	Container   string `json:"container,omitempty"`
+	Port        int    `json:"port,omitempty"`
+	Image       string `json:"image,omitempty"`
+	Status      string `json:"status"`
+	AppUser     string `json:"appUser,omitempty"`
+	AppDatabase string `json:"appDatabase,omitempty"`
+	UpdatedAt   string `json:"updatedAt"`
+}
+
+const journalSchema = 1
+
+func loadJournal(path string) (Journal, bool, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return Journal{}, false, nil
+	}
+	if err != nil {
+		return Journal{}, false, fmt.Errorf("read the service journal: %w", err)
+	}
+	var entry Journal
+	if err := json.Unmarshal(data, &entry); err != nil {
+		return Journal{}, false, fmt.Errorf("the service journal %s is corrupt; inspect it and remove it explicitly before retrying: %w", path, err)
+	}
+	if entry.Schema == 0 {
+		return Journal{}, false, fmt.Errorf("the service journal %s was written by an older LPS release; follow docs/upgrades/postgres-roles.md before creating a new container", path)
+	}
+	if entry.Schema != journalSchema {
+		return Journal{}, false, fmt.Errorf("the service journal %s uses unsupported schema %d; migrate or remove it explicitly", path, entry.Schema)
+	}
+	return entry, true, nil
+}
+
+func saveJournal(path string, entry Journal) error {
+	entry.Schema = journalSchema
+	entry.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+	data, err := json.MarshalIndent(entry, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeFileAtomic(path, append(data, '\n'), 0o600)
+}
+
+func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	temp, err := os.CreateTemp(filepath.Dir(path), ".lps-*.tmp")
+	if err != nil {
+		return err
+	}
+	name := temp.Name()
+	defer os.Remove(name)
+	if err := temp.Chmod(perm); err != nil {
+		temp.Close()
+		return err
+	}
+	if _, err := temp.Write(data); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Sync(); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, path)
 }

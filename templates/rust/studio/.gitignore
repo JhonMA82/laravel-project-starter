@@ -22,3 +22,6 @@
 
 # Test and local SQLite databases
 /testing-*.sqlite*
+
+# Local LPS state (install journal, service journal, migrator DSN)
+.lps/

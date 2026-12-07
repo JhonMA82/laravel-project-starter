@@ -260,3 +260,99 @@ func TestInstallNodeRejectsBadChecksum(t *testing.T) {
 		t.Fatal("expected a checksum failure")
 	}
 }
+
+func TestFailedGoExtractionKeepsPreviousInstallation(t *testing.T) {
+	home := t.TempDir()
+	target := filepath.Join(home, ".local", "share", "lps", "toolchains", "go", "1.27.4")
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(target, "previous.txt")
+	if err := os.WriteFile(marker, []byte("working"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	archive := []byte("this is not a gzip archive")
+	sum := sha256.Sum256(archive)
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/meta":
+			_ = json.NewEncoder(writer).Encode([]map[string]any{{
+				"version": "go1.27.4", "stable": true,
+				"files": []map[string]string{{"filename": "go1.27.4.linux-amd64.tar.gz", "os": "linux", "arch": "amd64", "sha256": hex.EncodeToString(sum[:])}},
+			}})
+		default:
+			_, _ = writer.Write(archive)
+		}
+	}))
+	defer server.Close()
+	options := FixOptions{Home: home, GOOS: "linux", GOARCH: "amd64", GoVersion: "1.27.4", GoMetaURL: server.URL + "/meta", GoDownloadBase: server.URL + "/"}
+	if err := InstallGo(context.Background(), options, false); err == nil {
+		t.Fatal("expected the corrupt archive to fail")
+	}
+	if data, err := os.ReadFile(marker); err != nil || string(data) != "working" {
+		t.Fatalf("the previous installation was destroyed: %q err=%v", data, err)
+	}
+	stale, _ := filepath.Glob(filepath.Join(filepath.Dir(target), ".lps-stage-*"))
+	if len(stale) != 0 {
+		t.Fatalf("staging directories were left behind: %v", stale)
+	}
+}
+
+func TestInstallRustReusesExistingRustupAndKeepsDefault(t *testing.T) {
+	home := t.TempDir()
+	cargoHome := filepath.Join(home, ".cargo")
+	bin := filepath.Join(cargoHome, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	log := filepath.Join(home, "rustup.log")
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$RUSTUP_LOG\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "rustup"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CARGO_HOME", cargoHome)
+	t.Setenv("RUSTUP_HOME", filepath.Join(home, ".rustup"))
+	t.Setenv("RUSTUP_LOG", log)
+	options := FixOptions{
+		Home: home, GOOS: "linux", GOARCH: "amd64", RustVersion: "1.99.0",
+		Downloader: failingDownloader{},
+	}
+	if err := InstallRust(context.Background(), options, "rustc"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invocation := string(data)
+	for _, expected := range []string{"toolchain install 1.99.0", "--component rustfmt", "--component clippy", "--no-self-update"} {
+		if !strings.Contains(invocation, expected) {
+			t.Fatalf("rustup invocation missing %q: %s", expected, invocation)
+		}
+	}
+	if strings.Contains(invocation, "default") || strings.Contains(invocation, "set-default") {
+		t.Fatalf("the global Rust default was changed: %s", invocation)
+	}
+}
+
+type failingDownloader struct{}
+
+func (failingDownloader) Get(context.Context, string) ([]byte, error) {
+	return nil, os.ErrDeadlineExceeded
+}
+
+func TestInspectUsesTheProjectDirectory(t *testing.T) {
+	project := t.TempDir()
+	fakeBin := t.TempDir()
+	script := "#!/bin/sh\nif [ \"$(pwd)\" = \"$LPS_EXPECT_DIR\" ]; then echo 'rustc 1.100.1'; else echo 'rustc 1.50.0'; fi\n"
+	if err := os.WriteFile(filepath.Join(fakeBin, "rustc"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("LPS_EXPECT_DIR", project)
+	t.Setenv("PATH", fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	plan := Plan{Dir: project, Requirements: []Requirement{{Tool: "rustc", Reason: "test", MinVersion: "1.99", Required: true, Installer: "rustup"}}}
+	report := Inspect(plan)
+	if !report.OK || len(report.Checks) != 1 || !report.Checks[0].OK {
+		t.Fatalf("report = %#v", report)
+	}
+}

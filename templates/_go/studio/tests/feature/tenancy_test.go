@@ -139,8 +139,21 @@ func createOrganization(t *testing.T, client *laraveltest.Client, name string, o
 	return organization
 }
 
+// setTestTenant scopes fixture writes to a tenant when the test connection is
+// itself subject to RLS. It is local to the test transaction.
+func setTestTenant(t *testing.T, client *laraveltest.Client, organizationID int64) {
+	t.Helper()
+	if db.From(client.Context()).Dialect() != db.Postgres {
+		return
+	}
+	if _, err := db.Exec(client.Context(), "select set_config('app.organization_id', ?, true)", itoa64(organizationID)); err != nil {
+		t.Fatalf("set test tenant %d: %v", organizationID, err)
+	}
+}
+
 func addMembership(t *testing.T, client *laraveltest.Client, organizationID, userID int64, role string) {
 	t.Helper()
+	setTestTenant(t, client, organizationID)
 	if err := db.Table("starter_memberships").Insert(client.Context(), db.Values{
 		"organization_id": organizationID, "user_id": userID, "role": role, "created_at": time.Now().UTC(),
 	}); err != nil {
@@ -150,6 +163,7 @@ func addMembership(t *testing.T, client *laraveltest.Client, organizationID, use
 
 func addDocument(t *testing.T, client *laraveltest.Client, organizationID, userID int64, name string) int64 {
 	t.Helper()
+	setTestTenant(t, client, organizationID)
 	id, err := db.Table("starter_documents").InsertGetID(client.Context(), db.Values{
 		"organization_id": organizationID, "user_id": userID, "name": name,
 		"path": name, "mime": "application/pdf", "size": 1, "created_at": time.Now().UTC(),

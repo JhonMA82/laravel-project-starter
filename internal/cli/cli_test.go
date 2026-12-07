@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -355,7 +356,7 @@ func TestDevTimeoutStopsTheProcess(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(packageJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := run(t, "dev", "--target", dir, "--no-browser", "--timeout", "2s")
+	_, err := run(t, "dev", "--target", dir, "--no-browser", "--timeout", "5s")
 	if err == nil || !strings.Contains(err.Error(), "health check") {
 		t.Fatalf("dev error = %v", err)
 	}
@@ -375,5 +376,61 @@ func TestDevTimeoutStopsTheProcess(t *testing.T) {
 		if signalErr := process.Signal(syscall.Signal(0)); signalErr == nil {
 			t.Fatalf("development process %d survived the timeout", pid)
 		}
+	}
+}
+
+func TestDevOpensBrowserOnlyAfterReadiness(t *testing.T) {
+	if runtimeGOOS() == "windows" {
+		t.Skip("the fake launcher uses a Unix executable")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("APP_ENV=local\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "starter.json"), []byte(`{"backend":"laravel-go","template":"clean"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "node_modules", ".bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "node_modules", ".bin", "concurrently"), []byte(""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := `node -e "require('http').createServer((q,s)=>{s.end('ok')}).listen(process.env.PORT)"`
+	packageJSON := `{"scripts":{"dev":` + strconv.Quote(script) + `}}`
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(packageJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	opened := make(chan string, 4)
+	previous := openApplication
+	openApplication = func(url string) error {
+		opened <- url
+		return nil
+	}
+	t.Cleanup(func() { openApplication = previous })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- runDev(ctx, dir, 0, false, 15*time.Second) }()
+	select {
+	case url := <-opened:
+		if url != "http://127.0.0.1:8000" {
+			t.Fatalf("browser URL = %q", url)
+		}
+	case err := <-done:
+		t.Fatalf("dev exited before opening the browser: %v", err)
+	case <-time.After(20 * time.Second):
+		t.Fatal("the browser was not opened after readiness")
+	}
+	cancel()
+	select {
+	case url := <-opened:
+		t.Fatalf("the browser was opened more than once: %q", url)
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("dev shutdown: %v", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("dev did not stop after cancellation")
 	}
 }
