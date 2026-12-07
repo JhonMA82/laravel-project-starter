@@ -69,6 +69,7 @@ grant connect on database "${database}" to "${app_user}", "${migrator_user}";
 revoke all on schema public from public;
 alter schema public owner to "${migrator_user}";
 grant usage, create on schema public to "${migrator_user}";
+revoke all on schema public from "${app_user}";
 grant usage on schema public to "${app_user}";
 reassign owned by "${app_user}" to "${migrator_user}";
 grant select, insert, update, delete on all tables in schema public to "${app_user}";
@@ -77,6 +78,19 @@ alter default privileges for role "${migrator_user}" in schema public
   grant select, insert, update, delete on tables to "${app_user}";
 alter default privileges for role "${migrator_user}" in schema public
   grant usage, select on sequences to "${app_user}";
+do \$lps\$
+declare granted record;
+begin
+  for granted in
+    select g.rolname from pg_auth_members m
+    join pg_roles g on g.oid = m.roleid
+    join pg_roles u on u.oid = m.member
+    where u.rolname = '${app_user}'
+  loop
+    execute format('revoke %I from %I', granted.rolname, '${app_user}');
+  end loop;
+end
+\$lps\$;
 alter role "${app_user}" set search_path = public;
 alter role "${migrator_user}" set search_path = public;
 SQL

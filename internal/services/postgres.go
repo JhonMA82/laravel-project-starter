@@ -83,9 +83,9 @@ func CheckPostgresRole(ctx context.Context, dsn string) (PostgresReport, error) 
 		report.Problems = append(report.Problems, "the runtime role can create roles and grant itself elevated membership")
 	}
 	for _, membership := range report.Memberships {
-		if membership.Superuser || membership.BypassRLS || membership.CreateRole {
-			report.Problems = append(report.Problems, fmt.Sprintf("the runtime role can SET ROLE to privileged role %q", membership.Name))
-		}
+		// Any grant lets the runtime assume another identity; a migrator or
+		// database owner could disable policies even without BYPASSRLS.
+		report.Problems = append(report.Problems, fmt.Sprintf("the runtime role is a member of %q and can SET ROLE", membership.Name))
 	}
 	if len(report.Problems) > 0 {
 		return report, errors.New(strings.Join(report.Problems, "; "))
@@ -112,9 +112,9 @@ func VerifyPostgres(ctx context.Context, dsn string, requireTenant bool) (Postgr
 		report.Problems = append(report.Problems, "the runtime role can create roles and grant itself elevated membership")
 	}
 	for _, membership := range report.Memberships {
-		if membership.Superuser || membership.BypassRLS || membership.CreateRole {
-			report.Problems = append(report.Problems, fmt.Sprintf("the runtime role can SET ROLE to privileged role %q", membership.Name))
-		}
+		// Any grant lets the runtime assume another identity; a migrator or
+		// database owner could disable policies even without BYPASSRLS.
+		report.Problems = append(report.Problems, fmt.Sprintf("the runtime role is a member of %q and can SET ROLE", membership.Name))
 	}
 	tables, err := readProtectedTables(ctx, dsn)
 	if err != nil {

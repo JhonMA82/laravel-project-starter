@@ -53,6 +53,7 @@ grant connect on database "APP_DB" to "APP_USER", "APP_MIGRATOR";
 alter schema public owner to "APP_MIGRATOR";
 revoke all on schema public from public;
 grant usage, create on schema public to "APP_MIGRATOR";
+revoke all on schema public from "APP_USER";
 grant usage on schema public to "APP_USER";
 
 -- Transfer every object the old runtime role owned, including tables whose
@@ -65,6 +66,22 @@ alter default privileges for role "APP_MIGRATOR" in schema public
   grant select, insert, update, delete on tables to "APP_USER";
 alter default privileges for role "APP_MIGRATOR" in schema public
   grant usage, select on sequences to "APP_USER";
+
+do $lps$
+declare
+  granted record;
+begin
+  for granted in
+    select g.rolname
+    from pg_auth_members m
+    join pg_roles g on g.oid = m.roleid
+    join pg_roles u on u.oid = m.member
+    where u.rolname = 'APP_USER'
+  loop
+    execute format('revoke %I from %I', granted.rolname, 'APP_USER');
+  end loop;
+end
+$lps$;
 
 alter role "APP_USER" set search_path = public;
 alter role "APP_MIGRATOR" set search_path = public;

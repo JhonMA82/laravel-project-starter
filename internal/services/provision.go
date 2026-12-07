@@ -40,7 +40,24 @@ func postgresProvisionSQL(appUser, appPassword, migratorUser, migratorPassword, 
 	builder.WriteString("revoke all on schema public from public;\n")
 	fmt.Fprintf(&builder, "grant usage, create on schema public to %s;\n", migrator)
 	fmt.Fprintf(&builder, "alter schema public owner to %s;\n", migrator)
+	fmt.Fprintf(&builder, "revoke all on schema public from %s;\n", app)
 	fmt.Fprintf(&builder, "grant usage on schema public to %s;\n", app)
+	// Remove every granted role so SET ROLE cannot reach an owner or a
+	// privileged identity. The application role should be standalone.
+	fmt.Fprintf(&builder, `do $lps$
+declare granted record;
+begin
+  for granted in
+    select g.rolname from pg_auth_members m
+    join pg_roles g on g.oid = m.roleid
+    join pg_roles u on u.oid = m.member
+    where u.rolname = %s
+  loop
+    execute format('revoke %%I from %%I', granted.rolname, %s);
+  end loop;
+end
+$lps$;
+`, pgLiteral(appUser), pgLiteral(appUser))
 	// Transfer objects created by the legacy superuser application role to the
 	// migrator, so the runtime identity no longer owns protected tables.
 	fmt.Fprintf(&builder, "reassign owned by %s to %s;\n", app, migrator)
