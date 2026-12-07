@@ -19,9 +19,7 @@ async fn count_as(bypasses: bool, role: &str, scope: i64, table: &str) -> larave
             .await?;
         let count = db::table(table).count().await?;
         if bypasses {
-            tx.query(AssertSqlSafe("reset role".to_owned()))
-                .insert()
-                .await?;
+            tx.query(AssertSqlSafe("reset role".to_owned())).insert().await?;
         }
         Ok(count)
     })
