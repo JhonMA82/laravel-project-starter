@@ -21,6 +21,7 @@ import (
 
 	"github.com/JhonMA82/laravel-project-starter/internal/compose"
 	"github.com/JhonMA82/laravel-project-starter/internal/envmgr"
+	"github.com/JhonMA82/laravel-project-starter/internal/oslock"
 	"github.com/JhonMA82/laravel-project-starter/internal/services"
 )
 
@@ -350,7 +351,11 @@ func acquireLock(path string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	return lockFile(path + ".lock")
+	release, err := oslock.Acquire(path + ".lock")
+	if err != nil {
+		return nil, fmt.Errorf("another install is running for this project (%s): %w", path, err)
+	}
+	return release, nil
 }
 
 // Run executes the selected stages in order and persists progress after each.

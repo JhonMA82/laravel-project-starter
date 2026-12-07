@@ -24,6 +24,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/JhonMA82/laravel-project-starter/internal/oslock"
 )
 
 // Requirement is one tool the install plan needs.
@@ -427,6 +429,21 @@ func InstallGo(ctx context.Context, options FixOptions, updatePath bool) error {
 		return errors.New("Go archive checksum mismatch")
 	}
 	target := filepath.Join(options.Home, ".local", "share", "lps", "toolchains", "go", options.GoVersion)
+	bin := filepath.Join(target, "go", "bin")
+	release, err := toolchainLock(options.Home, "go-"+options.GoVersion)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if toolchainBinary(bin, "go") {
+		if err := recordToolPath(options.Home, bin); err != nil {
+			return err
+		}
+		if updatePath {
+			os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		}
+		return nil
+	}
 	if err := publishDirectory(target, func(staging string) error {
 		if strings.HasSuffix(archiveName, ".zip") {
 			return extractZip(data, staging)
@@ -435,7 +452,6 @@ func InstallGo(ctx context.Context, options FixOptions, updatePath bool) error {
 	}); err != nil {
 		return err
 	}
-	bin := filepath.Join(target, "go", "bin")
 	if err := recordToolPath(options.Home, bin); err != nil {
 		return err
 	}
@@ -558,6 +574,11 @@ func InstallRust(ctx context.Context, options FixOptions, component string) erro
 		rustupHome = filepath.Join(options.Home, ".rustup")
 	}
 	env := []string{"CARGO_HOME=" + cargoHome, "RUSTUP_HOME=" + rustupHome}
+	release, err := toolchainLock(options.Home, "rust-"+options.RustVersion)
+	if err != nil {
+		return err
+	}
+	defer release()
 	rustup := existingRustup(cargoHome)
 	if rustup == "" {
 		triple := rustupTriple(options.GOOS, options.GOARCH)
@@ -688,6 +709,24 @@ func InstallNode(ctx context.Context, options FixOptions, updatePath bool) error
 		return errors.New("Node archive checksum mismatch")
 	}
 	target := filepath.Join(options.Home, ".local", "share", "lps", "toolchains", "node", options.NodeVersion)
+	bin := filepath.Join(target, name, "bin")
+	if options.GOOS == "windows" {
+		bin = filepath.Join(target, name)
+	}
+	release, err := toolchainLock(options.Home, "node-"+options.NodeVersion)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if toolchainBinary(bin, "node") {
+		if err := recordToolPath(options.Home, bin); err != nil {
+			return err
+		}
+		if updatePath {
+			os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		}
+		return nil
+	}
 	if err := publishDirectory(target, func(staging string) error {
 		if strings.HasSuffix(archiveName, ".zip") {
 			return extractZip(data, staging)
@@ -695,10 +734,6 @@ func InstallNode(ctx context.Context, options FixOptions, updatePath bool) error
 		return extractTarGz(data, staging)
 	}); err != nil {
 		return err
-	}
-	bin := filepath.Join(target, name, "bin")
-	if options.GOOS == "windows" {
-		bin = filepath.Join(target, name)
 	}
 	if err := recordToolPath(options.Home, bin); err != nil {
 		return err
@@ -725,6 +760,11 @@ func recordToolPath(home, bin string) error {
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return err
 	}
+	release, err := oslock.AcquireBlocking(filepath.Join(root, ".paths.lock"))
+	if err != nil {
+		return err
+	}
+	defer release()
 	path := filepath.Join(root, "paths.txt")
 	existing, _ := os.ReadFile(path)
 	for _, line := range strings.Split(string(existing), "\n") {
@@ -732,15 +772,57 @@ func recordToolPath(home, bin string) error {
 			return nil
 		}
 	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	data := strings.TrimRight(string(existing), "\n")
+	if data != "" {
+		data += "\n"
+	}
+	data += bin + "\n"
+	return writeFileAtomic(path, []byte(data), 0o644)
+}
+
+func toolchainLock(home, name string) (func(), error) {
+	dir := filepath.Join(home, ".local", "share", "lps", "toolchains", ".locks")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	return oslock.AcquireBlocking(filepath.Join(dir, name+".lock"))
+}
+
+func toolchainBinary(bin, name string) bool {
+	for _, candidate := range []string{name, name + ".exe"} {
+		if info, err := os.Stat(filepath.Join(bin, candidate)); err == nil && !info.IsDir() {
+			return true
+		}
+	}
+	return false
+}
+
+func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	temp, err := os.CreateTemp(filepath.Dir(path), ".lps-*.tmp")
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintln(file, bin); err != nil {
-		file.Close()
+	name := temp.Name()
+	defer os.Remove(name)
+	if err := temp.Chmod(perm); err != nil {
+		temp.Close()
 		return err
 	}
-	return file.Close()
+	if _, err := temp.Write(data); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Sync(); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, path)
 }
 
 // AddManagedPaths prepends the toolchains installed by LPS to PATH. It runs in

@@ -104,6 +104,11 @@ No incluye:
   PostgreSQL admin/saas for Go and Rust with the restricted-role script and
   the portable Ubuntu/Windows/macOS apps. `GOOS=windows` and `GOOS=darwin`
   cross-builds green.
+- G15 fault injection: `internal/oslock` shared by install and toolchains;
+  abrupt-kill lock release, live-owner refusal, truncated HTTP, extraction
+  write failure keeping the previous install, concurrent toolchain installs
+  and cancelled installs tested. Physical ENOSPC/real network cut remain
+  **NOT RUN**.
 - BLOCKED: Docker daemon ausente (`/var/run/docker.sock` no existe; rootless
   Docker sin `rootlesskit`/`slirp4netns`) → contenedor real no ejecutado.
   Windows/macOS dev loop no disponible. Disco lleno y corte de red no

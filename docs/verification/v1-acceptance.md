@@ -30,7 +30,7 @@ physical disk-full/network-interruption matrix are **BLOCKED/NOT RUN**.
 | G12 Inertia / UI | **PASS (prior)** | Captures remain from `0d8fb0b`; no UI change in this pass |
 | G13 Generators | **PASS (prior)** | No generator change in this pass |
 | G14 Skills | **PASS (prior, model evaluation NOT RUN)** | No skill change in this pass |
-| G15 Journal | **BLOCKED** | OS locks, corrupt journal, intent-before-effect, atomic writes, cancellation context and output recovery tested. Real disk-full, network interruption and abrupt kill are **NOT RUN** |
+| G15 Journal | **BLOCKED (fault injection PASS; physical ENOSPC NOT RUN)** | OS locks, live-owner refusal, abrupt-kill release, corrupt journal, truncated HTTP response, extraction write failure keeping the previous install, concurrent toolchain target serialization, cancellation and output recovery tested. Physical disk-full and a real network cut were not executed; `ulimit -f` was not enforced by this filesystem |
 | G16 Runner | **PARTIAL** | Dev-loop **Ubuntu, Windows and macOS PASS** in `47914016736`. Readiness, `/up`, `/login`, stop and port release are covered. Browser visual opening and the full per-OS failure matrix (busy port, premature exit, timeout) remain **NOT RUN** |
 | G17 Distribution | **PASS (prior)** | No signing change in this pass; no public release |
 | G18 Platform | **PASS** | Run 47914016736: platform-install Windows/macOS Go/Rust and clean-install Go/Rust passed |
@@ -133,6 +133,17 @@ SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
 - The acceptance workflow is `workflow_dispatch`; its logs are not part of this
   report until it is dispatched and attached.
 
+## P1 verification (2026-12-07)
+
+- Distribution: `go test ./internal/selfupdate ./internal/releasesign ./internal/cli`
+  green; the local signed-bundle and negative cases remain the evidence. No
+  public release or trust anchor was published.
+- Spatie: decisions per backend recorded in
+  `docs/research/spatie-package-audit.md`; Permission and Health remain
+  adopted, Activitylog/Media Library/Query Builder are evaluated but not
+  selected with functional package tests still **NOT RUN**, and the remaining
+  packages have no demonstrated product need.
+
 ## Residual limits
 
 1. Managed Docker: PostgreSQL Go/Rust passed the real harness. The managed
@@ -142,8 +153,10 @@ SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
 3. Windows/macOS dev loop: readiness and shutdown passed on all three; visual
    browser opening and the full per-OS failure matrix still need a graphical
    session or dedicated fault-injection jobs.
-4. Disk-full, network interruption and abrupt kill for the journal: **NOT RUN**;
-   unit-level write failures and corrupt journals are covered.
+4. Physical disk-full and a real network cut: **NOT RUN**. Fault injection
+   covers truncated HTTP, write failure, cancellation, abrupt kill, corrupt
+   journals and concurrent toolchain installs; `ulimit -f` did not enforce
+   FSIZE on this filesystem.
 5. S3 inventory: the reviewed `--storage-inventory` path and the S3Mock CI job
    passed; an app-level inventory using the generated storage driver and a real
    assignment were not executed.

@@ -89,3 +89,20 @@ go build github.com/spatie/laravel-medialibrary-go
 go test ./tests/feature -run TestHealthEndpointRequiresTheTokenAndRunsChecks -v
 cargo test --locked --test health
 ```
+
+## Decisiones tras la pasada funcional (2026-12-07)
+
+| Paquete | Go | Rust | Decisión | Evidencia / límite |
+| --- | --- | --- | --- | --- |
+| Permission | 0.1.3 adoptado | 0.1.3 adoptado | Adoptado y verificado | Migraciones, registrar, roles/equipos y pruebas de asignación en ambos backends |
+| Health | 0.1.2 adoptado | 0.1.5 adoptado | Adoptado y verificado | Checks Database/Cache/Disk y endpoints con token; 403/200/503 |
+| Activitylog | 0.1.2 compila con `go.laravel.com 0.2.0` | 0.2.2 declarado | Evaluado, **no seleccionado** | La auditoría nativa ya incluye tenant, redacción, correlación y RLS; no se duplica la fuente de verdad. Pruebas funcionales de integración del paquete: **NOT RUN**; son requisito si se adopta |
+| Media Library | 0.1.1 compila con 0.2.0 | 0.1.6 declarado | Evaluado, **no seleccionado** | Documentos nativos cubren discos privados, autorización y cuotas; integración funcional del paquete: **NOT RUN** |
+| Query Builder | 0.1.0 compila con 0.2.0 | 0.1.1 declarado | Evaluado, **no seleccionado** | El query builder del framework y los filtros tipados ya cubren el contrato; integración funcional del paquete: **NOT RUN** |
+| Backup, PDF, Schedule Monitor, Response Cache, CSP, Honeypot, Suspicious Login, Webhooks, Stripe | — | — | Pendiente / sin necesidad de producto demostrada | No se añaden dependencias ni pantallas sin un caso de uso; reevaluar con una aplicación real |
+| Simple Excel, Mailcoach | 404 | 404 | No existe | No se inventa el paquete |
+
+La regla de adopción sigue siendo upstream-first: una compilación correcta no
+basta para adoptar; hacen falta pruebas funcionales representativas, migración
+forward-only, registro nativo y ausencia de duplicación. Los paquetes no
+seleccionados no se añaden a Clean ni a Studio.

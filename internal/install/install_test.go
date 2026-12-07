@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -355,4 +356,91 @@ func TestSkipAdminOmitsTheFirstAdministrator(t *testing.T) {
 			t.Fatal("the admin stage ran despite --skip-admin")
 		}
 	}
+}
+
+type cancelledRunner struct{}
+
+func (cancelledRunner) Run(ctx context.Context, _, _ string, _ []string, _ []string) (string, error) {
+	<-ctx.Done()
+	return "", ctx.Err()
+}
+
+func TestCancelledInstallFailsWithoutCompletingStages(t *testing.T) {
+	dir := app(t, "laravel-go", "clean")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	options := Options{
+		Dir:      dir,
+		Manifest: compose.Manifest{Backend: "laravel-go", Profile: "clean", Database: "sqlite", StarterVersion: "test"},
+		Runner:   cancelledRunner{}, Install: true,
+	}
+	if _, err := Run(ctx, options); err == nil {
+		t.Fatal("a cancelled install was reported as successful")
+	}
+	current, err := loadState(filepath.Join(dir, ".lps", "install.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := current.Completed["dependencies"]; ok {
+		t.Fatal("a cancelled dependency stage was marked complete")
+	}
+}
+
+func TestLockHolderHelper(t *testing.T) {
+	if os.Getenv("LPS_LOCK_HELPER") != "1" {
+		return
+	}
+	release, err := acquireLock(os.Getenv("LPS_LOCK_PATH"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if err := os.WriteFile(os.Getenv("LPS_LOCK_READY"), []byte("1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(60 * time.Second)
+}
+
+func TestAbruptProcessReleaseReleasesTheLock(t *testing.T) {
+	if testing.Short() {
+		t.Skip("spawns a helper process")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, ".lps", "install.json")
+	ready := filepath.Join(dir, "lock-ready")
+	command := exec.Command(os.Args[0], "-test.run=TestLockHolderHelper", "-test.timeout=2m")
+	command.Env = append(os.Environ(),
+		"LPS_LOCK_HELPER=1",
+		"LPS_LOCK_PATH="+path,
+		"LPS_LOCK_READY="+ready,
+	)
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = command.Process.Kill()
+		_ = command.Wait()
+	}()
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if _, err := os.Stat(ready); err != nil {
+		t.Fatalf("helper did not take the lock: %v", err)
+	}
+	if _, err := acquireLock(path); err == nil {
+		t.Fatal("the lock was stolen while its owner was alive")
+	}
+	if err := command.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = command.Wait()
+	release, err := acquireLock(path)
+	if err != nil {
+		t.Fatalf("the kernel did not release the lock after the kill: %v", err)
+	}
+	release()
 }

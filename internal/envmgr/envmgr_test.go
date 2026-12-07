@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -354,5 +355,87 @@ func TestInspectUsesTheProjectDirectory(t *testing.T) {
 	report := Inspect(plan)
 	if !report.OK || len(report.Checks) != 1 || !report.Checks[0].OK {
 		t.Fatalf("report = %#v", report)
+	}
+}
+
+func TestConcurrentGoInstallsShareTheTarget(t *testing.T) {
+	archive := tarGz(t, map[string]string{"go/bin/go": "#!/bin/sh\necho go version go1.27.4\n"})
+	sum := sha256.Sum256(archive)
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/meta":
+			_ = json.NewEncoder(writer).Encode([]map[string]any{{
+				"version": "go1.27.4", "stable": true,
+				"files": []map[string]string{{"filename": "go1.27.4.linux-amd64.tar.gz", "os": "linux", "arch": "amd64", "sha256": hex.EncodeToString(sum[:])}},
+			}})
+		default:
+			_, _ = writer.Write(archive)
+		}
+	}))
+	defer server.Close()
+	home := t.TempDir()
+	options := FixOptions{Home: home, GOOS: "linux", GOARCH: "amd64", GoVersion: "1.27.4", GoMetaURL: server.URL + "/meta", GoDownloadBase: server.URL + "/"}
+	var wg sync.WaitGroup
+	errs := make(chan error, 2)
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errs <- InstallGo(context.Background(), options, false)
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	binary := filepath.Join(home, ".local", "share", "lps", "toolchains", "go", "1.27.4", "go", "bin", "go")
+	if _, err := os.Stat(binary); err != nil {
+		t.Fatal(err)
+	}
+	stale, _ := filepath.Glob(filepath.Join(filepath.Dir(binary), "..", "..", ".lps-stage-*"))
+	if len(stale) != 0 {
+		t.Fatalf("staging directories were left behind: %v", stale)
+	}
+}
+
+func TestTruncatedDownloadIsRejected(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Length", "100")
+		_, _ = writer.Write([]byte("short"))
+	}))
+	defer server.Close()
+	_, err := HTTPDownloader{}.Get(context.Background(), server.URL)
+	if err == nil {
+		t.Fatal("a truncated response was accepted")
+	}
+}
+
+func TestPublishDirectoryWriteFailureKeepsPrevious(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("permission checks do not apply to root")
+	}
+	home := t.TempDir()
+	target := filepath.Join(home, ".local", "share", "lps", "toolchains", "go", "1.27.4")
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(target, "previous.txt")
+	if err := os.WriteFile(marker, []byte("working"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	parent := filepath.Dir(target)
+	if err := os.Chmod(parent, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(parent, 0o755) })
+	err := publishDirectory(target, func(string) error { return nil })
+	if err == nil {
+		t.Fatal("publish succeeded on a read-only parent")
+	}
+	if data, readErr := os.ReadFile(marker); readErr != nil || string(data) != "working" {
+		t.Fatalf("the previous installation was destroyed: %q err=%v", data, readErr)
 	}
 }
