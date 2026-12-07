@@ -121,8 +121,8 @@ No v1.0 release is prepared or published.
   `lps setup --force --skip-install --skip-build --skip-verify --skip-admin`
   to reconcile it. `acceptance.yml` runs it for Go and Rust. Not executed on
   this host because the daemon is absent.
-- **Windows/macOS dev**: CI run `47898058107` passed the dev-loop on Ubuntu,
-  Windows and macOS. `scripts/dev-loop-check.mjs` starts the real `lps dev`,
+- **Windows/macOS dev**: CI run `47914016736` passed the dev-loop on Ubuntu,
+  Windows and macOS (macOS first attempt timed out; the rerun passed). `scripts/dev-loop-check.mjs` starts the real `lps dev`,
   waits for the readiness line, checks `/up` and `/login`, then uses SIGINT on
   Unix and `taskkill /T` on Windows; it requires the port to be free afterwards.
   `acceptance.yml` runs it on Ubuntu, Windows and macOS. The Linux run passed
