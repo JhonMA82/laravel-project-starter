@@ -1,8 +1,10 @@
-# Prepared acceptance runbooks
+# Acceptance runbooks
 
-These gates need infrastructure that is not present on the development host.
-Nothing here publishes v1.0. Run each gate on a disposable runner and attach the
-output to `docs/verification/v1-acceptance.md`.
+The current evidence is CI run `47934327059` (17/17 jobs green): managed
+PostgreSQL/MySQL, the S3 application-driver inventory, the three-OS dev loop,
+clean installs and platform installs. This runbook remains for re-running the
+gates on a disposable runner; the development host has no Docker daemon. Nothing
+here publishes v1.0.
 
 ## Managed Docker container (G05)
 
@@ -16,10 +18,12 @@ scripts/acceptance-docker.sh ./lps rust
 
 The script:
 
-1. creates a Go/Rust Studio Admin SaaS project on PostgreSQL with LPS-managed
-   Docker and runs the full install and verify;
-2. reads the application role from the container and requires
-   `rolsuper=false`, `rolbypassrls=false`, `rolcreatedb=false`;
+1. creates a Go/Rust Studio Admin SaaS project on PostgreSQL and MySQL with
+   LPS-managed Docker and runs the full install and verify;
+2. reads the PostgreSQL application role and requires `rolsuper=false`,
+   `rolbypassrls=false`, `rolcreatedb=false`; checks the MySQL runtime has DML
+   only on the application database and the migrator can read its numbered
+   test-database copies;
 3. creates a second project with the same name in another directory and
    requires a different container and volume;
 4. stops the first container and reruns
@@ -28,8 +32,8 @@ The script:
 5. removes only the containers and volumes it created.
 
 CI: `.github/workflows/acceptance.yml` → `docker-provisioner` (matrix `go`,
-`rust`). It is `workflow_dispatch` because it needs the Docker daemon and a
-toolchain matrix. The local host reports `BLOCKED` when the daemon is absent.
+`rust`, `postgres`, `mysql`). Executed green in run `47934327059`; the local
+host has no daemon.
 
 ## Development runner on Windows and macOS (G16)
 
@@ -74,19 +78,18 @@ empty `unowned` list allows the plan; any object remains a conflict. The file
 is read-only and no object is moved, copied or deleted.
 
 CI: `.github/workflows/acceptance.yml` → `s3-provisioner`. It starts S3Mock,
-creates the bucket, uploads two unowned and one owned object, runs the inventory
-script, and exercises the fail-closed path, the conflict and the empty plan.
-The application's own storage driver is not invoked by this gate; a full
-storage-level assignment still needs a S3Mock bucket wired into the generated
-app and a reviewed migration.
+creates the bucket, uploads two unowned and one owned object, fills the
+generated app's S3 settings and runs `lps capabilities add tenancy`. The app
+answers `starter:storage:inventory` with its configured disk and credentials;
+the job exercises the app-driver conflict, the unreachable-disk fail-closed
+path, the reviewed inventory and the empty plan for Go and Rust. Assignment
+stays a reviewed operation.
 
 ## What remains before v1.0
 
-- The Docker and dev-loop acceptance workflows must be dispatched and their
-  logs attached to the report.
-- Windows/macOS visual browser opening needs a graphical session and is not
-  covered by CI.
-- The S3 harness proves the reviewed inventory contract; a full app-level
-  inventory using the generated storage driver remains pending.
+- Windows/macOS visual browser opening and the full per-OS failure matrix need
+  a graphical session or dedicated fault-injection jobs; the three-OS readiness
+  and shutdown loop already passes.
 - Disk-full, network interruption and abrupt-kill cases for G15 still need
   system-level fault injection.
+- No v1.0 tag or release is published.

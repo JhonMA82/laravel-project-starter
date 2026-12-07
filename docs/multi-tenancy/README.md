@@ -113,7 +113,12 @@ rollback;
 
 ## S3-backed private storage
 
-Tenancy activation refuses an S3 disk because LPS cannot inventory a bucket it
-was not authorized to list. See `docs/upgrades/tenancy-activation.md` for the
-reviewed inventory and assignment procedure. Local `scopes/0` files are counted
-by the preflight; an unreadable directory is an error, never an empty result.
+Tenancy activation inventories an S3 disk by running the generated
+application's `starter:storage:inventory` command with the disk and credentials
+from `.env`. The Go app compares the listed keys with `starter_documents.path`;
+the Rust app uses `starter_documents.object_key`. If the app cannot list the
+bucket, the preflight fails closed. For an offline review, pass
+`--storage-inventory <file>` produced by `scripts/s3-inventory.sh`; see
+`docs/upgrades/tenancy-activation.md` for the inventory and assignment
+procedure. Local `scopes/0` files are counted by the preflight; an unreadable
+directory is an error, never an empty result.

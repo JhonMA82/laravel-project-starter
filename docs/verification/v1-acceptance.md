@@ -2,15 +2,16 @@
 
 Repository: `https://github.com/JhonMA82/laravel-project-starter`
 Initial HEAD: `0d8fb0b665a7f11a20637e2c19b60ced3882c8ae` (clean tree)
-Corrective work: commits `ed9e81c`, `1d84ec5`, `4f2fa02`, `34c2d2e`, `320d238`, `ac47b6e`, `c7b5b3d` on `main`
-Code HEAD: `f376503` (G15 locks/fault injection); this report is the following docs commit
-Acceptance run: `47919824713`, **15/15 jobs green**
-CI: [run 47888765079](https://github.com/JhonMA82/laravel-project-starter/actions/runs/47888765079), 22/22 jobs green (its PostgreSQL Go SaaS job was rerun once after a transient `proxy.golang.org` stream error)
-Verdict: **v1.0 pending**. The external PostgreSQL runtime isolation (Go and
-Rust), the Linux development cycle and the new journal/lock gates have executed
-evidence. The real Docker-managed container path, a repeat of the clean-host
-toolchain install after these changes, the Windows/macOS dev cycle and the
-physical disk-full/network-interruption matrix are **BLOCKED/NOT RUN**.
+Corrective work: commits `ed9e81c`, `1d84ec5`, `4f2fa02`, `34c2d2e`, `320d238`, `ac47b6e`, `c7b5b3d`, `4cb5dec`, `1f08b2a`, `d306460`, `e8f0aa9`, `2ab3d8d`, `48cff88`, `ebb0ac6` on `main`; `0c7d223` adds the MySQL test-grant regression test after the green run
+Code HEAD: `ebb0ac6` (accepted by run `47934327059`); `0c7d223` is test-only
+Acceptance run: `47934327059`, **17/17 jobs green**
+CI: [run 47934327059](https://github.com/JhonMA82/laravel-project-starter/actions/runs/47934327059), 17/17 jobs green; prior [run 47888765079](https://github.com/JhonMA82/laravel-project-starter/actions/runs/47888765079) was 22/22
+Verdict: **v1.0 pending**. External and managed PostgreSQL, managed MySQL, the
+S3 application-driver inventory (Go and Rust), the Linux/Windows/macOS
+development cycle, the clean installer, the platform installs, RLS and the
+tenancy preflight have executed evidence. The physical journal failure matrix
+(G15) and the G16 browser-visual/full per-OS failure matrix remain open. No
+v1.0 tag or release is published.
 
 ## Corrective gate review
 
@@ -18,24 +19,24 @@ physical disk-full/network-interruption matrix are **BLOCKED/NOT RUN**.
 | --- | --- | --- |
 | G01 Baseline | **PASS** | HEAD `0d8fb0b`, clean tree; `go test ./...`, `go vet ./...`, Windows and macOS cross-builds green; acceptance run 47914016736: 15/15 jobs |
 | G02 Legacy | **PASS (prior)** | Prior `legacy-check`; this pass added no interpreter or package-manager runtime dependency |
-| G03 Installer | **PASS** | Acceptance run 47914016736: `clean-install` Go and Rust passed in an Ubuntu container with no Go/Rust/Node; platform apps passed on Windows/macOS |
-| G04 Toolchains | **PASS** | Clean-install Go/Rust passed after staged extraction and Rustup reuse; `TestFailedGoExtractionKeepsPreviousInstallation`, `TestInstallRustReusesExistingRustupAndKeepsDefault`, `TestInspectUsesTheProjectDirectory` |
-| G05 Services | **BLOCKED (PostgreSQL managed/external PASS; managed MySQL NOT RUN)** | External PostgreSQL 18.7 executed without Docker; managed PostgreSQL passed the real Docker acceptance for Go and Rust (restricted role, same-name projects, reconciliation). The managed MySQL container was not executed; its command line/SQL are unit-tested. |
+| G03 Installer | **PASS** | Acceptance run `47934327059`: `clean-install` Go and Rust passed in an Ubuntu container with no Go/Rust/Node; platform apps passed on Windows/macOS |
+| G04 Toolchains | **PASS** | Run `47934327059`: clean-install Go/Rust passed after staged extraction and Rustup reuse; `TestFailedGoExtractionKeepsPreviousInstallation`, `TestInstallRustReusesExistingRustupAndKeepsDefault`, `TestInspectUsesTheProjectDirectory` |
+| G05 Services | **PASS** | Run `47934327059`: external PostgreSQL 18.7 executed without Docker; managed PostgreSQL and managed MySQL passed the real Docker acceptance for Go and Rust. PostgreSQL uses bootstrap/migrator/application identities and a restricted runtime role; MySQL uses a protected root defaults file, a migrator with scoped test-copy grants, and an application role limited to the application database. Two same-name projects and stop/start reconciliation passed. |
 | G06 Data | **PASS (prior)** | 24 combinations on `0d8fb0b`; this pass changed PostgreSQL provisioning and generated tests, so only Go/Rust SaaS PostgreSQL were re-run |
 | G07 Tenancy / RLS | **PASS (external path)** | Local Go/Rust SaaS and CI PostgreSQL admin/saas jobs: Go SaaS 8 protected tables and Rust SaaS 6 verified with the exact `.env` DSN; runtime roles `rolsuper=f`, `rolbypassrls=f`, `rolcreatedb=f`; cross-write rejected by PostgreSQL; `SET ROLE`, `ALTER TABLE ... DISABLE RLS` and ownership transfer rejected; Rust and Go RLS tests pass with the migrator connection under FORCE RLS. Managed PostgreSQL path passed the Docker harness; the runtime gate is repeated by `lps verify` |
-| G08 Tenancy activation | **PASS (reviewed inventory)** | Local `scopes/0` counting and unreadable directories fail closed; S3 requires `--storage-inventory` generated by `scripts/s3-inventory.sh` with pagination. Run 47914016736 `s3-provisioner` passed fail-closed, two-object conflict and empty plan against S3Mock. An app-driver inventory and a real assignment remain **NOT RUN** |
-| G09 Secrets | **PASS** | Application/migrator passwords differ; `.lps/migrate.env` mode `0600`; journal has no secret; `docker run` uses `--env-file`; MySQL uses a protected defaults file; `.env` rewriting quotes values; tests assert no password in argv |
+| G08 Tenancy activation | **PASS** | Local `scopes/0` counting and unreadable directories fail closed. S3 is inventoried by the generated application (`starter:storage:inventory`) with its configured driver and credentials, and by the reviewed `--storage-inventory` fallback from `scripts/s3-inventory.sh`. Run `47934327059` `s3-provisioner` passed, for Go and Rust against S3Mock, the app-driver inventory, the unreachable-disk fail-closed path, the two-unowned-object conflict and the empty plan. Assignment remains a manual, reviewed operation. |
+| G09 Secrets | **PASS** | Application/migrator passwords differ; `.lps/migrate.env` mode `0600`; journal has no secret; `docker run` uses `--env-file`; MySQL uses a protected defaults file and never puts the password in argv; the migrator's test-copy grant is scoped and the runtime role receives none; `.env` rewriting quotes values; tests assert no password in argv |
 | G10 Spatie | **PASS (prior)** | No package changes in this pass |
 | G11 Foundation | **PASS (prior)** | No foundation changes in this pass |
 | G12 Inertia / UI | **PASS (prior)** | Captures remain from `0d8fb0b`; no UI change in this pass |
 | G13 Generators | **PASS (prior)** | No generator change in this pass |
 | G14 Skills | **PASS (prior, model evaluation NOT RUN)** | No skill change in this pass |
 | G15 Journal | **BLOCKED (fault injection PASS; physical ENOSPC NOT RUN)** | OS locks, live-owner refusal, abrupt-kill release, corrupt journal, truncated HTTP response, extraction write failure keeping the previous install, concurrent toolchain target serialization, cancellation and output recovery tested. Physical disk-full and a real network cut were not executed; `ulimit -f` was not enforced by this filesystem |
-| G16 Runner | **PARTIAL** | Dev-loop **Ubuntu, Windows and macOS PASS** in `47914016736`. Readiness, `/up`, `/login`, stop and port release are covered. Browser visual opening and the full per-OS failure matrix (busy port, premature exit, timeout) remain **NOT RUN** |
+| G16 Runner | **PARTIAL** | Dev-loop **Ubuntu, Windows and macOS PASS** in `47934327059` (the Windows taskkill race is fixed). Readiness, `/up`, `/login`, stop and port release are covered. Browser visual opening and the full per-OS failure matrix (busy port, premature exit, timeout) remain **NOT RUN** |
 | G17 Distribution | **PASS (prior)** | No signing change in this pass; no public release |
-| G18 Platform | **PASS** | Run 47914016736: platform-install Windows/macOS Go/Rust and clean-install Go/Rust passed |
+| G18 Platform | **PASS** | Run `47934327059`: platform-install Windows/macOS Go/Rust and clean-install Go/Rust passed |
 | G19 Autonomy / upstream | **PASS** | Generated apps live outside the LPS repo; a Rust app moved directories and worked after restoring the cache-compatible path; embedded paths are a documented clean-rebuild limit |
-| G20 Coherence | **PASS** | README, multi-tenancy, upgrade runbook, acceptance and ledger updated; no secret in the documentation; acceptance run 47914016736 green |
+| G20 Coherence | **PASS** | README, multi-tenancy, upgrade runbook, acceptance and ledger updated; no secret in the documentation; acceptance run `47934327059` green |
 
 ## What changed
 
@@ -46,9 +47,10 @@ physical disk-full/network-interruption matrix are **BLOCKED/NOT RUN**.
 | Journal | Intent before `docker run`, atomic write, explicit corruption/schema errors, reconciliation of stopped containers, project-hash names, legacy-container refusal, no volume deletion |
 | Recovery | `flock`/`LockFileEx` project lock (no age-based stealing), lock before preflight, cancellable context from the root command, atomic `.env`/state writes |
 | Toolchains | Staged extraction with rollback, atomic Rustup installer, existing Rustup/CARGO_HOME/RUSTUP_HOME reuse, pinned project toolchain inspected from the project directory |
-| Storage | Tenancy preflight refuses S3 and unknown disks; unreadable local storage is an error |
-| Dev | 3-minute readiness default, real health + login, one browser opening after readiness, process-group cleanup on Ctrl+C |
-| Tests | Go restricted test connection and tenant-scoped fixtures; Rust RLS test uses the connection directly when it is not a superuser |
+| Storage | Tenancy preflight inventory for S3: the generated app lists its configured disk (`starter:storage:inventory`), fails closed when it cannot, and accepts the reviewed `--storage-inventory` fallback; local `scopes/0` counting and unreadable-directory failure |
+| Managed MySQL | Wait for the final TCP server, not the socket-only initialization server; pipe the role SQL through stdin; grant the migrator its numbered test-database copies while keeping the runtime role out of them |
+| Dev / harness | Windows `taskkill` race tolerated after readiness; S3 acceptance fills the generated `.env` with the S3Mock settings; three-OS dev loop executed |
+| Tests | Go restricted test connection and tenant-scoped fixtures; Rust RLS test uses the connection directly when it is not a superuser; MySQL test-copy grant and wildcard escaping pinned by `services_test.go` |
 
 ## Executed evidence
 
@@ -59,7 +61,13 @@ GOOS=windows GOARCH=amd64 go build ./...        # green
 GOOS=darwin GOARCH=arm64 go build ./...         # green
 LPS_TEST_POSTGRES_DSN=… go test ./internal/services -run TestVerifyPostgres -v
 # restricted role: PASS; superuser role: rejected
+go test ./internal/services ./internal/upgrade ./internal/cli ./internal/install
+# MySQL test-copy grant and S3 application-driver preflight tests: PASS
 ```
+
+CI `47934327059` on `ebb0ac6`: **17/17 jobs**, including managed PostgreSQL
+and managed MySQL for Go/Rust, the S3 application-driver inventory for Go/Rust,
+the three-OS dev loop, clean-install and platform installs.
 
 CI `47888765079` on `c7b5b3d`: 22/22 jobs, including the restricted
 PostgreSQL provisioning for Go/Rust admin and SaaS and the portable
@@ -93,6 +101,14 @@ SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
 
 ## Acceptance harness run
 
+- 2026-12-07, run `47934327059` on `ebb0ac6`: **17/17 green**
+  (managed PostgreSQL and MySQL Go/Rust, S3 application-driver inventory
+  Go/Rust, dev-loop Ubuntu/Windows/macOS, clean-install Go/Rust,
+  platform-install Windows/macOS, build).
+  - The run fixed, in order, the MySQL readiness race (socket ping reached the
+    initialization server), the MySQL script invocation (a bare path was read
+    as a database name), the Rust S3 column (`object_key`, not `path`) and the
+    missing scoped grant for the migrator's test-database copies.
 - 2026-12-07, run `47919824713` on `f376503`: **15/15 green**
   (Docker Go/Rust, S3, dev-loop Ubuntu/Windows/macOS, clean-install Go/Rust,
   platform-install Windows/macOS, build).
@@ -119,22 +135,24 @@ SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
     `47900547039` on `3921f25` is **queued** at the time of this report.
 - No v1.0 tag or release is published.
 
-## Prepared, not executed
+## Harness coverage
 
-- **Docker**: `scripts/acceptance-docker.sh` + `acceptance.yml` `docker-provisioner`
-  (Go/Rust). Covers restricted runtime role, two same-name projects and restart
-  reconciliation.
+- **Docker**: `scripts/acceptance-docker.sh` + `acceptance.yml`
+  `docker-provisioner` (Go/Rust). Executed in run `47934327059` for managed
+  PostgreSQL and MySQL; covers the restricted runtime role, the MySQL
+  protected defaults file and test-copy grant, two same-name projects and
+  restart reconciliation. External PostgreSQL ran without a Docker fallback.
 - **Windows/macOS dev**: `scripts/dev-loop-check.mjs` + `acceptance.yml`
-  `dev-loop`. The Linux run passed; Windows/macOS await a dispatched runner.
-  Windows process-tree termination now uses a new process group plus
-  `taskkill /T`.
-- **S3**: `scripts/s3-inventory.sh` and
-  `lps capabilities add tenancy --storage-inventory <file>`. Local checks:
-  no inventory fails closed; two unowned objects conflict with
-  `s3 objects scopes/0/: 2`; an empty inventory produces the plan.
-  `acceptance.yml` `s3-provisioner` repeats this against S3Mock with pagination.
-- The acceptance workflow is `workflow_dispatch`; its logs are not part of this
-  report until it is dispatched and attached.
+  `dev-loop`. Ubuntu, Windows and macOS passed in run `47934327059`; Windows
+  process-tree termination tolerates a `taskkill` race after readiness. The
+  browser-visual opening and the full per-OS failure matrix are not covered.
+- **S3**: `starter:storage:inventory` in the Go and Rust Studio apps plus
+  `lps capabilities add tenancy --storage-inventory <file>`. Executed in run
+  `47934327059` against S3Mock for both backends: app-driver conflict with two
+  unowned objects, unreachable-disk fail-closed, reviewed inventory, and empty
+  plan. The app driver reads `path` in Go and `object_key` in Rust.
+- The acceptance workflow is `workflow_dispatch`; its logs are attached by run
+  id in this report.
 
 ## P1 verification (2026-12-07)
 
@@ -149,10 +167,12 @@ SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
 
 ## Residual limits
 
-1. Managed Docker: PostgreSQL Go/Rust passed the real harness. The managed
-   MySQL container was not executed.
-2. Clean-host install after the toolchain staging change: prior CI evidence,
-   not repeated here.
+1. Managed Docker: PostgreSQL and MySQL Go/Rust passed the real harness in
+   `47934327059`; the local host still has no Docker daemon, so the evidence is
+   the CI job.
+2. Clean-host install after the toolchain staging change: the clean-install
+   Go/Rust jobs passed in `47934327059`; an incompatible pre-existing
+   toolchain reinstall was not repeated.
 3. Windows/macOS dev loop: readiness and shutdown passed on all three; visual
    browser opening and the full per-OS failure matrix still need a graphical
    session or dedicated fault-injection jobs.
@@ -160,9 +180,9 @@ SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
    covers truncated HTTP, write failure, cancellation, abrupt kill, corrupt
    journals and concurrent toolchain installs; `ulimit -f` did not enforce
    FSIZE on this filesystem.
-5. S3 inventory: the reviewed `--storage-inventory` path and the S3Mock CI job
-   passed; an app-level inventory using the generated storage driver and a real
-   assignment were not executed.
+5. S3 inventory: the application-driver inventory and the reviewed fallback
+   executed for Go and Rust against S3Mock; assignment remains a manual,
+   reviewed operation, not an automated migration.
 6. Moving a Rust project with a warm target cache can fail on embedded paths;
    a clean rebuild is required. The generated app itself is relocatable.
 

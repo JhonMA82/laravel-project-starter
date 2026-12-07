@@ -1,10 +1,12 @@
 # Progress — v1 closure
 
 - Spec: `02-DOCS/wiki/sdd/specs/v1-closure.md`
-- Status: v1 gates closed except the full journal failure matrix and the per-OS
-  dev-loop smoke test. The clean installer, real Docker provisioner, all 24 data
-  combinations, release installs on Windows/macOS and the visual comparison have
-  executed evidence. No public release has been published.
+- Status: v1 gates closed except the physical journal failure matrix (G15) and
+  the G16 browser-visual/full per-OS failure matrix. The clean installer, real
+  Docker provisioner (PostgreSQL and MySQL), all 24 data combinations, release
+  installs on Windows/macOS, the three-OS dev loop, the S3 application-driver
+  inventory and the visual comparison have executed evidence. No public release
+  or v1.0 tag has been published.
 
 ## Ledger
 
@@ -15,7 +17,7 @@
 | C3 Rust generators | done | `cargo clippy --locked --all-targets -- -D warnings`; generated resource migration/tests passed in a copied app |
 | C4 Environment Manager | done | `go test ./internal/envmgr`; CI `47620108115` clean `ubuntu:24.04`: installed Go 1.27.4, Rust 1.99.0 and Node 24.11.0; an empty HOME/PATH run installed Go/Node and the second invocation found them |
 | C5 Unified install | done | `lps new` completed dependencies→verify for Go and Rust Clean in clean containers; `.lps/install.json`; `lps setup --json` one envelope and skipped stages; toolchain preflight runs inside `lps new`/`setup` |
-| C6 Services | done | `go test ./internal/services`; SQLite, local PostgreSQL 17.12 and MySQL 8.0.33 real; CI `47620108115` `docker-provisioner` started a real Postgres container through `lps new`, provisioned it and verified the app |
+| C6 Services | done | `go test ./internal/services`; SQLite, local PostgreSQL 17.12 and MySQL 8.0.33 real; CI `47934327059` `docker-provisioner` provisioned managed PostgreSQL and managed MySQL for Go and Rust: restricted runtime role, MySQL protected defaults file, migrator test-copy grants, two same-name projects and restart reconciliation. External PostgreSQL 18.7 ran without Docker |
 | C7 Rust 0.2 | done | `cargo check/clippy/test --locked` in Studio; `cargo check --locked` generated Clean/Studio SQLite |
 | C8 Go foundation | done | generated Go Studio `go test ./...`: auth flows, token API, RBAC, tenancy |
 | C9 Shared frontend | done | `npm ci`, `npm run types:check`, `npm run build` in generated Studio; composition test |
@@ -24,17 +26,17 @@
 | C12 Windows/macOS platforms | done | CI `47620108115`: the cross-built release binary created and verified Go and Rust Clean apps on `windows-latest` and `macos-latest`; `windows-latest` also exposed and fixed the SQLite test URL, `macos-latest` passed both backends |
 | C13 Rust Studio MySQL | done | MySQL 8.0.33 local: `lps new` + `lps verify` for admin (30 tables), saas (34) and enterprise (34); suites ran in `app_rust_studio*_test_1` slots (31-35 tables); HTTP `/up`, `/login`, `/api/version` returned 200; `cargo clippy --all-targets -D warnings` green |
 | C14 PostgreSQL remaining combos | done | PostgreSQL 17.12 local: `lps new` + `lps verify` for Go Clean (9 tables), Rust Clean (9), Go Enterprise (27) and Rust Enterprise (34); tests ran in `lps_pg_*` test slots; HTTP 200 on `/up`, `/login`, `/api/version` for both enterprise apps. All 24 backend/profile/database combinations are verified |
-| C15 Tenancy activation preflight | done | `lps capabilities add tenancy` counts rows with `organization_id` (Go) or `scope_id` (Rust) at 0 across SQLite, PostgreSQL and MySQL; it refuses with the table counts and only plans after assignment. Evidence: SQLite 2 rows, PostgreSQL 17.12 3 rows, MySQL 8.0.33 4 rows refused; re-run passed after the update; `go test ./internal/upgrade ./internal/cli` |
+| C15 Tenancy activation preflight | done | `lps capabilities add tenancy` counts rows with `organization_id` (Go) or `scope_id` (Rust) at 0 across SQLite, PostgreSQL and MySQL; it refuses with the table counts and only plans after assignment. Evidence: SQLite 2 rows, PostgreSQL 17.12 3 rows, MySQL 8.0.33 4 rows refused; re-run passed after the update; `go test ./internal/upgrade ./internal/cli`. CI `47934327059` `s3-provisioner`: the Go and Rust apps inventory their configured S3 disk with `starter:storage:inventory`, fail closed when unreachable, report two unowned objects and accept a reviewed empty inventory |
 | C17 Journal and dev runner | done | Stage fingerprints hash manifest, lockfiles, migrations, source trees and the logical database; upstream invalidation and output checks. Journal is atomic with surfaced errors and a per-project lock. `lps dev` fails on timeout, stops the process group and bounds cleanup. Tests cover invalidation, missing output, save failure, concurrent/stale lock, command timeout and a real dev timeout with PID cleanup |
 | C18 Spatie Health | done | Health Go 0.1.2 and Rust 0.1.5 adopted in Studio with Database/Cache/Disk checks, per-project `HEALTH_SECRET_TOKEN`, and token-protected `/health` (`/health/results` on Rust). Go test covers 403/200/503; Rust test covers 403/200. Permission remains adopted; Activitylog/Media/Query Builder compile on Go but stay unselected to avoid duplicating native tenancy/audit/documents/query contracts |
 | C16 Signed self-update | done (local signed bundle); no public release | Ed25519 signature over `checksums.txt` with embedded trust anchors, pinned release URLs, semver downgrade guard and no unsigned fallback. Tests cover valid, tampered, wrong signer, missing signature, empty anchor, bad hash, downgrade, dry-run and write failure; a local signed bundle updated a test binary and negative bundles were refused. GoReleaser signs via `lps-sign`; the release workflow verifies and attests provenance |
 | C19 Visual fidelity | done | Generated from `14b5488` on SQLite: Go Studio Admin Playwright 7/7; Rust Studio Admin 9 passed, 3 feature-gated skipped; desktop/tablet/mobile light+dark screenshots reviewed (no overflow, theme/keyboard work); `docs/verification/evidence/g12` |
-| C20 PostgreSQL roles/RLS | done (external); managed container BLOCKED | 2026-12-07: PostgreSQL 18.7 real; Go and Rust SaaS `lps setup` complete with `LPS_DATABASE_URL`/`LPS_MIGRATION_DATABASE_URL`, no Docker daemon. `secure` verified 8 (Go) and 6 (Rust) protected tables; runtime roles `rolsuper=f`, `rolbypassrls=f`, `rolcreatedb=f`; direct SQL rejected cross-tenant writes, `SET ROLE`, `DISABLE RLS` and ownership transfer; `lps verify` repeats the gate and rejects a temporary superuser. Managed-container SQL/commands unit-tested; real container blocked by missing daemon/rootless deps |
+| C20 PostgreSQL roles/RLS | done (external and managed) | 2026-12-07: PostgreSQL 18.7 real; Go and Rust SaaS `lps setup` complete with `LPS_DATABASE_URL`/`LPS_MIGRATION_DATABASE_URL`, no Docker daemon. `secure` verified 8 (Go) and 6 (Rust) protected tables; runtime roles `rolsuper=f`, `rolbypassrls=f`, `rolcreatedb=f`; direct SQL rejected cross-tenant writes, `SET ROLE`, `DISABLE RLS` and ownership transfer; `lps verify` repeats the gate and rejects a temporary superuser. CI `47934327059` also ran the managed PostgreSQL container for Go and Rust (restricted runtime, same-name projects, reconciliation). MySQL managed roles are covered by C6 |
 | C21 Service source/journal | done (unit) + external system | `Resolve` before toolchains; explicit DSN never falls back; project-hash container names, legacy refusal, intent-before-run, atomic journal, reconciliation; `go test ./internal/services ./internal/install`; external Go/Rust installs |
-| C22 Locks/context/dev | done (Linux); Windows/macOS BLOCKED | `flock`/`LockFileEx`, corrupt journal, cancellation tests; real `lps dev` on Go SaaS: `/up`, `/login`, `/api/version` 200, SIGINT exit 0, no listeners/orphans; browser-once-after-ready test |
+| C22 Locks/context/dev | done (three OS) | `flock`/`LockFileEx`, corrupt journal, cancellation tests; real `lps dev` on Go SaaS: `/up`, `/login`, `/api/version` 200, SIGINT exit 0, no listeners/orphans; browser-once-after-ready test. CI `47934327059` dev-loop passed on Ubuntu, Windows and macOS; Windows tolerates a `taskkill` race after readiness. Browser visual opening and the full per-OS failure matrix remain not run |
 | C25 G15 fault injection | done (fault injection); physical ENOSPC NOT RUN | `oslock` shared by install and toolchains; abrupt-kill lock release, live-owner refusal, truncated download, extraction write failure keeps the previous install, concurrent Go installs serialize, cancelled install leaves no completed stage, journal corruption/write failure. `go test ./...` and cross-builds green. Physical disk-full/real network cut remain NOT RUN |
-| C24 Acceptance harnesses | Docker/S3/dev-loop executed | CI `47898058107`: dev-loop Ubuntu/Windows/macOS PASS, clean-install Go/Rust PASS, platform-install Windows/macOS PASS; Run `47919824713` on `f376503`: **15/15 green** (and `47914016736` on `8756cc1` before the G15 lock changes). — Docker Go/Rust, S3, clean-install Go/Rust, platform install Windows/macOS, dev-loop Ubuntu/Windows/macOS. The run exposed and fixed a double-quoted application password. Managed MySQL and the app-driver S3 inventory remain open; no v1.0. `scripts/acceptance-docker.sh` (Go/Rust managed container, role check, same-name projects, restart reconciliation), `scripts/dev-loop-check.mjs` (Ubuntu/Windows/macOS; Linux passed), `scripts/s3-inventory.sh` + `--storage-inventory` (no inventory fail-closed; 2 unowned conflict; empty plan) and the `acceptance.yml` jobs `docker-provisioner`, `dev-loop`, `s3-provisioner`. `lps setup --skip-admin` and Windows process-tree termination added. No v1.0 publication |
-| C23 Toolchains/S3 | done (unit) / clean host NOT RUN | Staged extraction with rollback, atomic Rustup install, existing Rustup/CARGO_HOME reuse, project-dir inspection, pinned clean Rust toolchain; S3/unknown disk fail-closed and unreadable local storage error; clean-host reinstall not repeated |
+| C24 Acceptance harnesses | Docker/MySQL/S3/dev-loop executed | CI `47934327059` on `ebb0ac6`: **17/17 green** — managed PostgreSQL/MySQL, S3 app-driver Go/Rust, clean-install Go/Rust, platform installs, dev-loop. Prior CI `47898058107`: dev-loop Ubuntu/Windows/macOS PASS, clean-install Go/Rust PASS, platform-install Windows/macOS PASS; Run `47919824713` on `f376503`: **15/15 green** (and `47914016736` on `8756cc1` before the G15 lock changes). — Docker Go/Rust, S3, clean-install Go/Rust, platform install Windows/macOS, dev-loop Ubuntu/Windows/macOS. The run exposed and fixed a double-quoted application password. Managed MySQL and the app-driver S3 inventory passed in `47934327059`; no v1.0. `scripts/acceptance-docker.sh` (Go/Rust managed container, role check, same-name projects, restart reconciliation), `scripts/dev-loop-check.mjs` (Ubuntu/Windows/macOS; Linux passed), `scripts/s3-inventory.sh` + `--storage-inventory` (no inventory fail-closed; 2 unowned conflict; empty plan) and the `acceptance.yml` jobs `docker-provisioner`, `dev-loop`, `s3-provisioner`. `lps setup --skip-admin` and Windows process-tree termination added. No v1.0 publication |
+| C23 Toolchains/S3 | done (S3 app driver and clean install) | Staged extraction with rollback, atomic Rustup install, existing Rustup/CARGO_HOME reuse, project-dir inspection, pinned clean Rust toolchain; S3 app-driver inventory and unknown-disk fail-closed, unreadable local storage error; clean-install Go/Rust passed in `47934327059`. An incompatible pre-existing toolchain reinstall was not repeated |
 
 ## Corrective evidence (2026-12-07)
 
@@ -56,10 +58,11 @@
   explicit, intent journal before `docker run`, journal write failure aborts,
   toolchain extraction failure keeps the previous install, Rustup reuse keeps
   the global default, S3 activation refused.
-- BLOCKED: real managed container (Docker daemon absent; rootless without
-  `rootlesskit`/`slirp4netns`), Windows/macOS dev, physical disk-full/network
-  interruption, clean-host reinstall after the toolchain change, real S3
-  inventory.
+- Executed in CI `47934327059`: real managed PostgreSQL/MySQL, the three-OS dev
+  loop, the S3 application-driver inventory and the clean-install jobs. Still
+  NOT RUN: physical disk-full/network interruption, the G16 browser-visual and
+  per-OS failure matrix, and an incompatible pre-existing toolchain reinstall.
+  The local host has no Docker daemon; the container evidence is the CI run.
 
 ## Executed evidence (2026-12-06 UTC)
 
