@@ -65,11 +65,23 @@ type Result struct {
 	Changes []string `json:"changes,omitempty"`
 }
 
+// BuildOptions carries reviewed preflight inputs.
+type BuildOptions struct {
+	// StorageInventory is a read-only JSON listing of S3 objects without an
+	// owner. It is required when the application's private disk is s3.
+	StorageInventory string
+}
+
 // Build reads a generated application and produces the plan that enables the
 // requested capabilities. A capability already provided by the current profile
 // is reported as already enabled; an unknown, backend-incompatible or
 // Clean-template request is refused.
 func Build(cat *catalog.Catalog, dir string, requested []string) (*Plan, error) {
+	return BuildWithOptions(cat, dir, requested, BuildOptions{})
+}
+
+// BuildWithOptions is Build with explicit reviewed preflight inputs.
+func BuildWithOptions(cat *catalog.Catalog, dir string, requested []string, options BuildOptions) (*Plan, error) {
 	target, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
@@ -211,7 +223,7 @@ func Build(cat *catalog.Catalog, dir string, requested []string) (*Plan, error) 
 		))
 	}
 	if targetProfile.Tenancy && !manifest.Tenancy {
-		inventory, err := dataInspector(target, manifest)
+		inventory, err := dataInspector(target, manifest, options.StorageInventory)
 		if err != nil {
 			return nil, &catalog.Error{
 				Code:    "conflict",

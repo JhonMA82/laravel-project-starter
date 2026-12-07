@@ -13,9 +13,10 @@ import (
 
 func newCapabilitiesAddCommand() *cobra.Command {
 	var (
-		target string
-		dryRun bool
-		yes    bool
+		target           string
+		dryRun           bool
+		yes              bool
+		storageInventory string
 	)
 	cmd := &cobra.Command{
 		Use:   "add <capability>...",
@@ -33,7 +34,7 @@ func newCapabilitiesAddCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			plan, err := upgrade.Build(cat, target, args)
+			plan, err := upgrade.BuildWithOptions(cat, target, args, upgrade.BuildOptions{StorageInventory: storageInventory})
 			if err != nil {
 				return err
 			}
@@ -80,6 +81,7 @@ func newCapabilitiesAddCommand() *cobra.Command {
 	cmd.Flags().StringVar(&target, "target", ".", "generated application directory")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the plan and write nothing")
 	cmd.Flags().BoolVar(&yes, "yes", false, "apply the plan without an interactive confirmation")
+	cmd.Flags().StringVar(&storageInventory, "storage-inventory", "", "read-only JSON listing of unowned S3 objects (required when FILESYSTEM_DISK=s3)")
 	return cmd
 }
 

@@ -59,13 +59,22 @@ The preflight reads `FILESYSTEM_DISK` from `.env` and is fail-closed:
 - `local`: counts every file under `storage/app/private/scopes/0`. A missing
   directory means there are no files yet; a permission or I/O error is an
   error, never an empty result.
-- `s3`: activation is blocked. LPS does not assume permission to list a bucket,
-  and an access-denied response is not evidence that the bucket is empty.
+- `s3`: activation is blocked unless a reviewed `--storage-inventory` file is
+  supplied. LPS does not assume permission to list a bucket, and an
+  access-denied response is not evidence that the bucket is empty.
 - Any other disk: blocked with the disk name; verify its objects through the
   provider or switch to a supported disk.
 
 To activate tenancy with S3-backed documents, an operator with a read-only,
-prefix-scoped credential must first produce a reviewed inventory:
+prefix-scoped credential must first produce a reviewed inventory. `scripts/s3-inventory.sh` lists with pagination and subtracts the keys already
+mapped to a tenant; the CLI only reads the resulting JSON:
+
+```sh
+AWS_ENDPOINT_URL=http://127.0.0.1:9000 \
+  scripts/s3-inventory.sh lps-test scopes/0/ owned-keys.txt s3-inventory.json
+lps capabilities add tenancy --target app --dry-run \
+  --storage-inventory s3-inventory.json
+```
 
 1. List objects under the application's configured bucket and prefix, not the
    whole bucket. Record key, owner metadata, size and last modification.

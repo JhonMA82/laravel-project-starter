@@ -24,6 +24,7 @@ type installFlags struct {
 	skipMigrate bool
 	skipBuild   bool
 	skipVerify  bool
+	skipAdmin   bool
 	force       bool
 	noStart     bool
 	start       bool
@@ -69,6 +70,7 @@ func newSetupCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&flags.skipMigrate, "skip-migrate", false, "skip database provisioning and migrations")
 	cmd.Flags().BoolVar(&flags.skipBuild, "skip-build", false, "skip the production build")
 	cmd.Flags().BoolVar(&flags.skipVerify, "skip-verify", false, "skip the generated test and type checks")
+	cmd.Flags().BoolVar(&flags.skipAdmin, "skip-admin", false, "skip the first-administrator stage")
 	cmd.Flags().BoolVar(&flags.force, "force", false, "rerun stages already completed")
 	cmd.Flags().BoolVar(&flags.noStart, "no-start", false, "never start the development server")
 	cmd.Flags().BoolVar(&flags.start, "start", false, "start the development server after setup (non-interactive)")
@@ -77,14 +79,15 @@ func newSetupCommand() *cobra.Command {
 
 func performInstall(ctx context.Context, dir string, manifest compose.Manifest, flags installFlags) (install.Result, error) {
 	options := install.Options{
-		Dir:      dir,
-		Manifest: manifest,
-		Docker:   manifest.Database != "sqlite",
-		Install:  !flags.skipInstall,
-		Migrate:  !flags.skipMigrate,
-		Build:    !flags.skipBuild,
-		Verify:   !flags.skipVerify,
-		Force:    flags.force,
+		Dir:       dir,
+		Manifest:  manifest,
+		Docker:    manifest.Database != "sqlite",
+		Install:   !flags.skipInstall,
+		Migrate:   !flags.skipMigrate,
+		Build:     !flags.skipBuild,
+		Verify:    !flags.skipVerify,
+		Force:     flags.force,
+		SkipAdmin: flags.skipAdmin,
 		Progress: func(stage, detail string) {
 			progressf("  %-12s %s\n", stage, detail)
 		},

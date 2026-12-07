@@ -109,8 +109,34 @@ No incluye:
   Windows/macOS dev loop no disponible. Disco lleno y corte de red no
   simulados físicamente.
 
+## Prepared acceptance harnesses (2026-12-07)
+
+No v1.0 release is prepared or published.
+
+- **Docker**: `scripts/acceptance-docker.sh` creates Go/Rust Studio Admin SaaS
+  projects with LPS-managed PostgreSQL, checks the container role
+  (`rolsuper=f`, `rolbypassrls=f`, `rolcreatedb=f`), creates a second project
+  with the same name, stops the first container and requires
+  `lps setup --force --skip-install --skip-build --skip-verify --skip-admin`
+  to reconcile it. `acceptance.yml` runs it for Go and Rust. Not executed on
+  this host because the daemon is absent.
+- **Windows/macOS dev**: `scripts/dev-loop-check.mjs` starts the real `lps dev`,
+  waits for the readiness line, checks `/up` and `/login`, then uses SIGINT on
+  Unix and `taskkill /T` on Windows; it requires the port to be free afterwards.
+  `acceptance.yml` runs it on Ubuntu, Windows and macOS. The Linux run passed
+  (`{"status":"ok","platform":"linux","stop":"SIGINT"}`); Windows/macOS await
+  dispatch. Windows now creates a new process group and kills the tree.
+- **S3**: `lps capabilities add tenancy --storage-inventory <file>` accepts a
+  read-only, reviewed inventory instead of holding bucket credentials.
+  `scripts/s3-inventory.sh` lists with AWS CLI pagination and subtracts the
+  owned keys. Local evidence: no inventory → fail-closed with the flag hint;
+  two unowned objects → conflict `s3 objects scopes/0/: 2`; empty inventory →
+  plan, exit 0. `acceptance.yml` runs the same flow against MinIO.
+
 ## Next
 
+Dispatch `acceptance.yml` on a runner, attach the logs to
+`docs/verification/v1-acceptance.md` and only then close G05/G16/G08.
 Registrar la evidencia en `docs/verification/v1-acceptance.md` y el ledger;
 repetir G03/G04 en un host limpio y G05/G16 en un runner con Docker y sesión
 gráfica cuando estén disponibles.

@@ -71,27 +71,38 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [go, rust]
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           name: lps-linux
           path: dist
-      - name: Provision PostgreSQL with the real Docker path
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          cache: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - uses: dtolnay/rust-toolchain@1.99.0
+        if: matrix.backend == 'rust'
+        with:
+          components: rustfmt, clippy
+      - name: Run the managed Docker acceptance
         run: |
           chmod +x dist/lps-linux
-          dist/lps-linux new demo \
-            --backend go \
-            --template clean \
-            --profile clean \
-            --database postgres \
-            --target app \
-            --yes --no-start
-          dist/lps-linux verify --target app
+          scripts/acceptance-docker.sh dist/lps-linux "${{ matrix.backend }}"
       - name: Diagnostics on failure
         if: failure()
         run: |
           docker ps -a
-          find app/.lps -maxdepth 1 -type f \( -name services.json -o -name install.json \) -print -exec cat {} \;
+          docker volume ls
 
   platform-install:
     needs: build
@@ -122,3 +133,117 @@ jobs:
             --target app \
             --yes --no-start
           "./dist/${{ matrix.binary }}" verify --target app
+
+  dev-loop:
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, artifact: lps-linux, binary: lps-linux }
+          - { os: windows-latest, artifact: lps.exe, binary: lps.exe }
+          - { os: macos-latest, artifact: lps-macos, binary: lps-macos }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          cache: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - name: Generate a Clean Go app
+        shell: bash
+        run: |
+          chmod +x "dist/${{ matrix.binary }}" || true
+          "./dist/${{ matrix.binary }}" new demo \
+            --backend go --template clean --profile clean --database sqlite \
+            --target app --yes --no-start
+      - name: Run the real dev cycle
+        shell: bash
+        run: |
+          node scripts/dev-loop-check.mjs \
+            --binary "dist/${{ matrix.binary }}" \
+            --target app \
+            --timeout-seconds 300
+      - name: Diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          find app/.lps -maxdepth 1 -type f \( -name install.json -o -name services.json \) -print -exec cat {} \;
+
+  s3-provisioner:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: lps-linux
+          path: dist
+      - name: Install AWS CLI and jq
+        run: sudo apt-get update && sudo apt-get install -y awscli jq
+      - name: Start MinIO
+        run: |
+          docker run -d --name lps-minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
+            minio/minio server /data
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:9000/minio/health/live && break
+            sleep 1
+          done
+      - name: Create the bucket and unowned objects
+        env:
+          AWS_ACCESS_KEY_ID: minioadmin
+          AWS_SECRET_ACCESS_KEY: minioadmin
+          AWS_DEFAULT_REGION: us-east-1
+        run: |
+          aws --endpoint-url http://127.0.0.1:9000 s3 mb s3://lps-test
+          printf 'a' > a.pdf; printf 'b' > b.pdf; printf 'owned' > owned.pdf
+          aws --endpoint-url http://127.0.0.1:9000 s3 cp a.pdf s3://lps-test/scopes/0/a.pdf
+          aws --endpoint-url http://127.0.0.1:9000 s3 cp b.pdf s3://lps-test/scopes/0/b.pdf
+          aws --endpoint-url http://127.0.0.1:9000 s3 cp owned.pdf s3://lps-test/scopes/0/owned.pdf
+          printf 'scopes/0/owned.pdf\n' > owned-keys.txt
+          AWS_ENDPOINT_URL=http://127.0.0.1:9000 \
+            scripts/s3-inventory.sh lps-test scopes/0/ owned-keys.txt inventory.json
+          test "$(jq '.unowned | length' inventory.json)" = "2"
+      - name: Compose a Rust S3 application
+        run: |
+          chmod +x dist/lps-linux
+          dist/lps-linux new demo \
+            --backend rust --template studio-admin --profile admin \
+            --database sqlite --storage s3 --target app --yes --compose-only
+      - name: S3 preflight is fail-closed and uses the reviewed inventory
+        env:
+          AWS_ACCESS_KEY_ID: minioadmin
+          AWS_SECRET_ACCESS_KEY: minioadmin
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_ENDPOINT_URL: http://127.0.0.1:9000
+        run: |
+          set +e
+          dist/lps-linux capabilities add tenancy --target app --dry-run --json > without.json
+          status=$?
+          set -e
+          test "$status" -ne 0
+          grep -q 'storage-inventory' without.json
+          set +e
+          dist/lps-linux capabilities add tenancy --target app --dry-run --json --storage-inventory inventory.json > conflict.json
+          status=$?
+          set -e
+          test "$status" -ne 0
+          grep -q 's3 objects' conflict.json
+          printf '{"disk":"s3","prefix":"scopes/0/","unowned":[]}\n' > empty.json
+          dist/lps-linux capabilities add tenancy --target app --dry-run --json --storage-inventory empty.json > plan.json
+          test "$(jq -r '.status' plan.json)" = "ok"
+      - name: Stop MinIO
+        if: always()
+        run: docker rm -f lps-minio >/dev/null 2>&1 || true

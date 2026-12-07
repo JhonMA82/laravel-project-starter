@@ -90,18 +90,39 @@ Application ready at http://127.0.0.1:8000
 SIGINT -> exit 0; no listeners on 8000/5173; no leftover npm/vite processes
 ```
 
+## Prepared, not executed
+
+- **Docker**: `scripts/acceptance-docker.sh` + `acceptance.yml` `docker-provisioner`
+  (Go/Rust). Covers restricted runtime role, two same-name projects and restart
+  reconciliation.
+- **Windows/macOS dev**: `scripts/dev-loop-check.mjs` + `acceptance.yml`
+  `dev-loop`. The Linux run passed; Windows/macOS await a dispatched runner.
+  Windows process-tree termination now uses a new process group plus
+  `taskkill /T`.
+- **S3**: `scripts/s3-inventory.sh` and
+  `lps capabilities add tenancy --storage-inventory <file>`. Local checks:
+  no inventory fails closed; two unowned objects conflict with
+  `s3 objects scopes/0/: 2`; an empty inventory produces the plan.
+  `acceptance.yml` `s3-provisioner` repeats this against MinIO with pagination.
+- The acceptance workflow is `workflow_dispatch`; its logs are not part of this
+  report until it is dispatched and attached.
+
 ## Residual limits
 
 1. Managed Docker containers: blocked by the missing daemon/rootless runtime.
    The provisioning SQL, labels, journal and reconciliation are unit-tested;
-   the real container, restart and interruption cases remain **BLOCKED**.
+   `acceptance.yml` now has the Go/Rust Docker harness, but the real run remains
+   **BLOCKED** until a runner dispatches it.
 2. Clean-host install after the toolchain staging change: prior CI evidence,
    not repeated here.
-3. Windows/macOS dev loop and browser opening: **NOT RUN**.
+3. Windows/macOS dev loop and browser opening: the dev-loop harness and CI job
+   are prepared; only Linux executed. Windows/macOS remain **NOT RUN** until
+   dispatched, and visual browser opening still needs a graphical session.
 4. Disk-full, network interruption and abrupt kill for the journal: **NOT RUN**;
    unit-level write failures and corrupt journals are covered.
-5. S3 inventory: fail-closed behaviour is tested; a real bucket listing and
-   assignment were not executed.
+5. S3 inventory: the reviewed `--storage-inventory` path and the MinIO CI job
+   are prepared; an app-level inventory using the generated storage driver and
+   a real assignment were not executed.
 6. Moving a Rust project with a warm target cache can fail on embedded paths;
    a clean rebuild is required. The generated app itself is relocatable.
 

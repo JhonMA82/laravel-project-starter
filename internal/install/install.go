@@ -64,6 +64,7 @@ type Options struct {
 	Build          bool
 	Verify         bool
 	Force          bool
+	SkipAdmin      bool
 	Admin          AdminOptions
 	Progress       func(stage, detail string)
 	StatePath      string
@@ -403,9 +404,21 @@ func Run(ctx context.Context, options Options) (Result, error) {
 			continue
 		}
 		if !options.Force && !upstreamRan(stage, ran) && completed(current, options, stage) {
-			result.Stages = append(result.Stages, StageResult{Name: stage, Status: "skipped", Detail: "already completed"})
-			options.Progress(stage, "already completed; skipped")
-			continue
+			if stage == "services" {
+				// A completed journal does not prove the service is still running.
+				// Reconcile it before trusting the skip; a changed port invalidates
+				// the stored fingerprint below.
+				if _, err := ensureService(ctx, options); err != nil {
+					result.Stages = append(result.Stages, StageResult{Name: stage, Status: "failed", Detail: err.Error()})
+					result.OK = false
+					return result, fmt.Errorf("%s: %w", stage, err)
+				}
+			}
+			if completed(current, options, stage) {
+				result.Stages = append(result.Stages, StageResult{Name: stage, Status: "skipped", Detail: "already completed"})
+				options.Progress(stage, "already completed; skipped")
+				continue
+			}
 		}
 		options.Progress(stage, "running")
 		ran[stage] = true
@@ -443,7 +456,7 @@ func enabled(options Options, stage string) bool {
 	case "secure":
 		return options.Migrate && options.Manifest.Database == "postgres"
 	case "admin":
-		return options.Migrate && options.Manifest.Profile != "clean"
+		return options.Migrate && options.Manifest.Profile != "clean" && !options.SkipAdmin
 	case "frontend", "backend":
 		return options.Build
 	case "verify":
@@ -472,11 +485,7 @@ func execute(ctx context.Context, options Options, stage string) (string, error)
 		return "", run(ctx, options, stage, "cargo", []string{"fetch", "--locked"})
 	case "services":
 		options.Progress(stage, "provisioning "+options.Manifest.Database)
-		_, err := services.Ensure(ctx, services.Options{
-			Dir: dir, Identifier: options.Manifest.Backend + "-" + filepath.Base(dir),
-			Database: options.Manifest.Database, Mode: options.ServiceMode,
-			Docker: options.Docker, Tenant: options.Manifest.Tenancy, Runner: options.Services,
-		})
+		_, err := ensureService(ctx, options)
 		return "", err
 	case "migrate":
 		// Migrations run through the dedicated migrator identity when the
@@ -521,6 +530,14 @@ func execute(ctx context.Context, options Options, stage string) (string, error)
 		return "", nil
 	}
 	return "", nil
+}
+
+func ensureService(ctx context.Context, options Options) (services.Result, error) {
+	return services.Ensure(ctx, services.Options{
+		Dir: options.Dir, Identifier: options.Manifest.Backend + "-" + filepath.Base(options.Dir),
+		Database: options.Manifest.Database, Mode: options.ServiceMode,
+		Docker: options.Docker, Tenant: options.Manifest.Tenancy, Runner: options.Services,
+	})
 }
 
 func run(ctx context.Context, options Options, stage, name string, args []string) error {

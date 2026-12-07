@@ -3,6 +3,7 @@ package upgrade
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -39,7 +40,7 @@ var identifier = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
 // inspectTenancyData reads the generated application's .env and counts rows
 // whose tenancy column is still zero. A missing SQLite file or an unset
 // DATABASE_URL means there is no data yet.
-func inspectTenancyData(dir string, manifest compose.Manifest) (*DataInventory, error) {
+func inspectTenancyData(dir string, manifest compose.Manifest, storageInventory string) (*DataInventory, error) {
 	values, err := readEnvFile(filepath.Join(dir, ".env"))
 	if err != nil {
 		return nil, err
@@ -50,7 +51,7 @@ func inspectTenancyData(dir string, manifest compose.Manifest) (*DataInventory, 
 	}
 	dsn := values["DATABASE_URL"]
 	if dsn == "" {
-		return finishInventory(dir, manifest, &DataInventory{Database: database})
+		return finishInventory(dir, manifest, &DataInventory{Database: database}, storageInventory)
 	}
 	driver, dsn, path, err := databaseConnection(database, dsn, dir)
 	if err != nil {
@@ -58,7 +59,7 @@ func inspectTenancyData(dir string, manifest compose.Manifest) (*DataInventory, 
 	}
 	if driver == "sqlite" {
 		if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
-			return finishInventory(dir, manifest, &DataInventory{Database: "sqlite"})
+			return finishInventory(dir, manifest, &DataInventory{Database: "sqlite"}, storageInventory)
 		}
 	}
 	db, err := sql.Open(driver, dsn)
@@ -93,7 +94,47 @@ func inspectTenancyData(dir string, manifest compose.Manifest) (*DataInventory, 
 			inventory.Total += count
 		}
 	}
-	return finishInventory(dir, manifest, inventory)
+	return finishInventory(dir, manifest, inventory, storageInventory)
+}
+
+type storageInventoryFile struct {
+	Disk    string `json:"disk"`
+	Prefix  string `json:"prefix"`
+	Unowned []struct {
+		Key   string `json:"key"`
+		Bytes int64  `json:"bytes,omitempty"`
+	} `json:"unowned"`
+}
+
+// mergeStorageInventory adds the reviewed S3 objects that have no owner. It
+// never lists a bucket itself and never chooses an owner: an operator produces
+// the file with a read-only, prefix-scoped credential.
+func mergeStorageInventory(inventory *DataInventory, path string) (*DataInventory, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read the S3 inventory %s: %w", path, err)
+	}
+	var listing storageInventoryFile
+	if err := json.Unmarshal(data, &listing); err != nil {
+		return nil, fmt.Errorf("the S3 inventory %s is not valid JSON: %w", path, err)
+	}
+	if listing.Disk != "s3" {
+		return nil, fmt.Errorf("the S3 inventory %s declares disk %q; expected s3", path, listing.Disk)
+	}
+	for _, object := range listing.Unowned {
+		if strings.TrimSpace(object.Key) == "" {
+			return nil, fmt.Errorf("the S3 inventory %s has an unowned object with an empty key", path)
+		}
+	}
+	if len(listing.Unowned) > 0 {
+		label := "s3 objects"
+		if listing.Prefix != "" {
+			label += " " + listing.Prefix
+		}
+		inventory.Tables = append(inventory.Tables, TableCount{Table: label, Count: int64(len(listing.Unowned))})
+		inventory.Total += int64(len(listing.Unowned))
+	}
+	return inventory, nil
 }
 
 func readEnvFile(path string) (map[string]string, error) {
@@ -262,7 +303,7 @@ func zeroRows(ctx context.Context, db *sql.DB, driver, table, column string) (in
 // configured disk decides where to look: local files under scopes/0, or the
 // S3 prefix. A disk this preflight cannot inspect fails closed instead of
 // being treated as empty.
-func finishInventory(dir string, manifest compose.Manifest, inventory *DataInventory) (*DataInventory, error) {
+func finishInventory(dir string, manifest compose.Manifest, inventory *DataInventory, storageInventory string) (*DataInventory, error) {
 	if manifest.Backend != "laravel-rust" {
 		return inventory, nil
 	}
@@ -277,7 +318,10 @@ func finishInventory(dir string, manifest compose.Manifest, inventory *DataInven
 	switch disk {
 	case "local":
 	case "s3":
-		return nil, fmt.Errorf("private storage uses the S3 disk; tenancy activation is blocked because LPS cannot inventory objects it was not authorized to list. Export the object listing for the configured bucket/prefix, verify ownership, and activate tenancy with a reviewed assignment")
+		if storageInventory == "" {
+			return nil, fmt.Errorf("private storage uses the S3 disk; tenancy activation is blocked because LPS cannot inventory objects it was not authorized to list. Generate a reviewed read-only inventory with scripts/s3-inventory.sh and pass --storage-inventory <file>")
+		}
+		return mergeStorageInventory(inventory, storageInventory)
 	default:
 		return nil, fmt.Errorf("private storage uses the %q disk, which this preflight cannot inspect; verify its objects or switch to a supported disk before enabling tenancy", disk)
 	}

@@ -335,3 +335,24 @@ func TestAdminNameWithSpacesIsQuoted(t *testing.T) {
 		t.Fatalf("the admin name is not quoted for the Rust dotenv parser: %s", data)
 	}
 }
+
+func TestSkipAdminOmitsTheFirstAdministrator(t *testing.T) {
+	dir := app(t, "laravel-go", "admin")
+	options := Options{
+		Dir:       dir,
+		Manifest:  compose.Manifest{Backend: "laravel-go", Profile: "admin", Database: "sqlite", StarterVersion: "test"},
+		Runner:    &fakeRunner{},
+		Install:   true,
+		Migrate:   true,
+		SkipAdmin: true,
+	}
+	result, err := Run(context.Background(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stage := range result.Stages {
+		if stage.Name == "admin" {
+			t.Fatal("the admin stage ran despite --skip-admin")
+		}
+	}
+}
