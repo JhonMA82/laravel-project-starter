@@ -315,8 +315,12 @@ func TestPostgresContainerSeparatesRoles(t *testing.T) {
 	if !strings.Contains(journalBeforeRun, `"status": "creating"`) {
 		t.Fatalf("intent journal was not written before docker run: %s", journalBeforeRun)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".lps", "container.env")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("the PostgreSQL bootstrap secret was not removed: %v", err)
+	containerEnv, err := os.Stat(filepath.Join(dir, ".lps", "container.env"))
+	if err != nil {
+		t.Fatalf("the PostgreSQL bootstrap secret was not kept: %v", err)
+	}
+	if containerEnv.Mode().Perm() != 0o600 {
+		t.Fatalf("the PostgreSQL bootstrap secret has mode %v", containerEnv.Mode().Perm())
 	}
 	if len(probed) == 0 {
 		t.Fatal("the application DSN was not probed")
@@ -441,6 +445,12 @@ func TestReconcileStartsExistingContainer(t *testing.T) {
 	name := containerName("demo-app", "postgres", project)
 	journal := Journal{Schema: journalSchema, Project: project, Database: "postgres", Container: name, Port: 55432, Image: "postgres:16-alpine", Status: "running"}
 	if err := saveJournal(filepath.Join(dir, ".lps", "services.json"), journal); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".lps"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".lps", "container.env"), []byte("POSTGRES_USER=postgres\nPOSTGRES_DB=postgres\nPOSTGRES_PASSWORD=reconcile\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	runner := newFakeRunner()

@@ -29,9 +29,11 @@ edited `.env` cannot silently bypass it.
 `lps` starts PostgreSQL with a bootstrap identity, writes an intent journal
 before `docker run`, creates the migrator and application roles with different
 passwords, and records only the container, port and application identity in
-`.lps/services.json`. The journal never contains a password. A resume starts an
-existing stopped container and reapplies the idempotent grants; it never
-deletes the volume.
+`.lps/services.json`. The journal never contains a password. The bootstrap credential stays in
+`.lps/container.env` (mode `0600`, ignored by Git) so a later resume can
+reconcile the container and rotate the role passwords; the application never
+loads that file. A resume starts an existing stopped container and reapplies the
+idempotent grants; it never deletes the volume.
 
 Containers created by older LPS releases used the application DSN as
 `POSTGRES_USER` (a superuser) and have no project label. They are refused

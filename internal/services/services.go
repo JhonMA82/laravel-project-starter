@@ -438,11 +438,9 @@ func finishContainer(ctx context.Context, options Options, envPath string, value
 	if err := saveJournal(journalPath, journal); err != nil {
 		return Result{}, fmt.Errorf("persist the running service: %w", err)
 	}
-	if options.Database == "postgres" {
-		// The bootstrap password is not needed again: psql inside the container
-		// authenticates over its local socket.
-		_ = os.Remove(filepath.Join(options.Dir, ".lps", "container.env"))
-	}
+	// Keep the bootstrap credential in .lps/container.env (0600, ignored by
+	// Git). A later resume needs it to reconcile the container and rotate the
+	// migrator/application roles; it is never loaded by the application.
 	return Result{
 		Database: options.Database, Mode: ModeContainer, URL: appURL, Created: created,
 		Container: name, Detail: "managed container is ready", Env: values, MigratorURL: migratorURL,
