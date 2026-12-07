@@ -24,7 +24,7 @@ async fn storage_inventory(_console: &mut Console) -> laravel::Result<()> {
         keys.push(item?);
     }
     let owned = db::transaction(async |tx| {
-        Ok(db::query!(tx, "select path from starter_documents")
+        Ok(db::query!(tx, "select object_key from starter_documents")
             .select_as::<String>()
             .await?)
     })
