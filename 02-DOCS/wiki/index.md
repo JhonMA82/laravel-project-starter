@@ -27,6 +27,7 @@ Start here. Every durable note, spec and report is linked from this page.
 
 - [Generadores nativos Go: módulo y dashboard](ftd/go-native-generators.md) — cierre de la brecha Q6 con `make-module` y `make-dashboard`.
 - [Prompt de contraseña del administrador](ftd/admin-password-prompt.md) — reintento y generación con Enter, sin bajar el mínimo de 16.
+- [Instalación completa en la TUI](ftd/tui-install.md) — credenciales del admin, progreso por etapas y recibo final.
 
 ## Harness
 
