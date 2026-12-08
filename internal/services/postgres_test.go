@@ -48,14 +48,29 @@ func TestExpectedProtectedTablesFollowsCapabilities(t *testing.T) {
 	if strings.Join(base, ",") != "starter_documents,starter_notifications,audit_events" {
 		t.Fatalf("base tenant tables = %v", base)
 	}
-	enterprise := expectedProtectedTables(PostgresOptions{
+	rustEnterprise := expectedProtectedTables(PostgresOptions{
 		RequireTenant: true,
 		Backend:       "laravel-rust",
 		Capabilities:  []string{"audit", "documents", "notifications", "approvals", "exports", "webhooks"},
 	})
+	for _, name := range []string{"starter_approvals", "starter_exports", "starter_webhook_inbox"} {
+		if !contains(rustEnterprise, name) {
+			t.Fatalf("Rust enterprise tables %v are missing %s", rustEnterprise, name)
+		}
+	}
+	for _, name := range []string{"starter_webhook_endpoints", "starter_webhook_deliveries"} {
+		if contains(rustEnterprise, name) {
+			t.Fatalf("Rust enterprise demanded a Go-only table %s: %v", name, rustEnterprise)
+		}
+	}
+	goEnterprise := expectedProtectedTables(PostgresOptions{
+		RequireTenant: true,
+		Backend:       "laravel-go",
+		Capabilities:  []string{"audit", "documents", "notifications", "approvals", "exports", "webhooks"},
+	})
 	for _, name := range []string{"starter_approvals", "starter_exports", "starter_webhook_inbox", "starter_webhook_endpoints", "starter_webhook_deliveries"} {
-		if !contains(enterprise, name) {
-			t.Fatalf("enterprise tables %v are missing %s", enterprise, name)
+		if !contains(goEnterprise, name) {
+			t.Fatalf("Go enterprise tables %v are missing %s", goEnterprise, name)
 		}
 	}
 	if tenantTables := expectedProtectedTables(PostgresOptions{RequireTenant: false, Capabilities: []string{"documents"}}); tenantTables != nil {

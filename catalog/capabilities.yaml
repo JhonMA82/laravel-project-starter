@@ -66,10 +66,10 @@ capabilities:
     status: verified
   - id: webhooks
     name: Signed webhooks
-    description: Outgoing signed webhooks with retries, and incoming replay protection.
+    description: Signed incoming webhooks with replay protection; Go adds queued outgoing delivery with retries.
     backends: [laravel-go, laravel-rust]
-    status: verified
-    note: Both backends implement signed inbound and outgoing webhooks; Go retries with queue backoff.
+    status: partial
+    note: Go implements signed incoming and outgoing webhooks with queue backoff. Rust implements signed incoming webhooks only; Rust outgoing delivery remains an owner decision.
   - id: health
     name: Health checks
     description: Database, cache and disk probes behind a token-protected health endpoint.

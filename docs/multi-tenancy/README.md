@@ -82,6 +82,9 @@ Rust:
   `tenant_scope` middleware opens a transaction per request and sets
   `app.scope_id`; bearer and inbound-webhook paths set the same scope.
 - `starter_api_tokens` is outside RLS for the same authentication reason.
+- Rust installs signed incoming webhooks (`starter_webhook_inbox`); the
+  outgoing endpoint/delivery tables are Go-only. Rust outgoing delivery is an
+  owner decision pending, not a silently accepted reduction.
 - `tests/rls.rs` proves reads and cross-tenant writes. It uses a non-owner
   probe when the test connection bypasses RLS, and the connection itself when
   it is subject to `FORCE ROW LEVEL SECURITY`.

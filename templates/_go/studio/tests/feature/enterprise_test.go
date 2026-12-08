@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -17,6 +18,7 @@ import (
 
 	"app/models"
 	"app/starter"
+	"app/tenant"
 	"app/tests"
 )
 
@@ -165,9 +167,12 @@ func TestOutgoingWebhookIsSignedAndDelivered(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encrypt: %v", err)
 	}
-	if _, err := db.Table("starter_webhook_endpoints").InsertGetID(base.Context(), db.Values{
-		"organization_id": organization.ID, "url": server.URL, "secret": encrypted,
-		"active": true, "created_at": time.Now().UTC(), "updated_at": time.Now().UTC(),
+	if err := tenant.WithDBTenant(base.Context(), organization.ID, func(txCtx context.Context) error {
+		_, err := db.Table("starter_webhook_endpoints").InsertGetID(txCtx, db.Values{
+			"organization_id": organization.ID, "url": server.URL, "secret": encrypted,
+			"active": true, "created_at": time.Now().UTC(), "updated_at": time.Now().UTC(),
+		})
+		return err
 	}); err != nil {
 		t.Fatalf("endpoint: %v", err)
 	}
@@ -189,7 +194,9 @@ func TestOutgoingWebhookIsSignedAndDelivered(t *testing.T) {
 		t.Fatal("webhook was not delivered")
 	}
 	var delivery models.WebhookDelivery
-	if err := db.Table("starter_webhook_deliveries").Where("organization_id", "=", organization.ID).FirstInto(base.Context(), &delivery); err != nil {
+	if err := tenant.WithDBTenant(base.Context(), organization.ID, func(txCtx context.Context) error {
+		return db.Table("starter_webhook_deliveries").Where("organization_id", "=", organization.ID).FirstInto(txCtx, &delivery)
+	}); err != nil {
 		t.Fatalf("delivery: %v", err)
 	}
 	if delivery.Status != "delivered" {
@@ -206,9 +213,12 @@ func TestOutgoingWebhookIsTenantScoped(t *testing.T) {
 	}))
 	defer server.Close()
 	encrypted, _ := crypt.EncryptString(base.Context(), "secret")
-	if _, err := db.Table("starter_webhook_endpoints").InsertGetID(base.Context(), db.Values{
-		"organization_id": organization.ID, "url": server.URL, "secret": encrypted,
-		"active": true, "created_at": time.Now().UTC(), "updated_at": time.Now().UTC(),
+	if err := tenant.WithDBTenant(base.Context(), organization.ID, func(txCtx context.Context) error {
+		_, err := db.Table("starter_webhook_endpoints").InsertGetID(txCtx, db.Values{
+			"organization_id": organization.ID, "url": server.URL, "secret": encrypted,
+			"active": true, "created_at": time.Now().UTC(), "updated_at": time.Now().UTC(),
+		})
+		return err
 	}); err != nil {
 		t.Fatalf("endpoint: %v", err)
 	}

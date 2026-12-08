@@ -246,7 +246,12 @@ func expectedProtectedTables(options PostgresOptions) []string {
 		tables = append(tables, "starter_exports")
 	}
 	if enabled["webhooks"] {
-		tables = append(tables, "starter_webhook_inbox", "starter_webhook_endpoints", "starter_webhook_deliveries")
+		tables = append(tables, "starter_webhook_inbox")
+		// The Rust template installs signed inbound webhooks only; Go adds the
+		// queued outgoing endpoint/delivery tables.
+		if options.Backend != "laravel-rust" {
+			tables = append(tables, "starter_webhook_endpoints", "starter_webhook_deliveries")
+		}
 	}
 	return tables
 }
