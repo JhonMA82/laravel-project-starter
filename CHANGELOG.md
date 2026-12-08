@@ -6,6 +6,8 @@
 - Inventario S3 homologado: `unowned` y `missing` bloquean la activación; el archivo debe certificar `complete`, vigencia y prefijo, y en PostgreSQL/MySQL las claves se recuentan con la conexión migrator para que RLS no oculte filas. Los comandos nativos de ambos backends y `scripts/s3-inventory.sh` emiten el contrato completo.
 - CI de estabilización: matriz de 24 combinaciones por backend/perfil/base, job `postgres-security` con PostgreSQL real, `studio-verify` en aceptación para Go/Rust Studio y dev-loop Go/Rust en Ubuntu/Windows/macOS con puerto ocupado, cierre normal y navegador instrumentado.
 - `lps dev` fija `SERVER_PORT`/`SERVER_HOST`, no solo `PORT`, para que la URL de readiness, Vite y el backend coincidan cuando el puerto está ocupado.
+- Enterprise PostgreSQL: los tests Go de webhooks abren la transacción tenant (`tenant.WithDBTenant`); el gate exige las tablas de webhooks según el backend. Rust solo implementa webhooks entrantes firmados: `webhooks` queda `partial` y la entrega saliente pendiente de decisión del propietario. El worker Rust compila en `target/queue` y Windows cierra con `.lps/dev.stop`.
+- CI final del candidato `1a9c2a1`: verificación **29/29** y aceptación **26/26**, incluidas 24/24 combinaciones, `postgres-security`, S3Mock, Studio Go/Rust y dev-loop Go/Rust en Ubuntu/Windows/macOS.
 
 - Cierre correctivo 1.0: `.env.example` sin secretos, `APP_KEY` y credenciales de base de datos únicas por proyecto, planes/JSON sin valores sensibles y utilidad de redacción.
 - Eliminación total de Python operativo: mantenimiento upstream portado a Go (`lps upstream ...`), servidores E2E en Node ESM, generadores Rust nativos (`starter:make-*`) y gate `lps legacy-check` en CI.

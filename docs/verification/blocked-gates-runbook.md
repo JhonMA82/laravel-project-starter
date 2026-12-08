@@ -1,10 +1,11 @@
 # Acceptance runbooks
 
-The current evidence is CI run `47934327059` (17/17 jobs green): managed
-PostgreSQL/MySQL, the S3 application-driver inventory, the three-OS dev loop,
-clean installs and platform installs. This runbook remains for re-running the
-gates on a disposable runner; the development host has no Docker daemon. Nothing
-here publishes v1.0.
+The current evidence is verification run `47962372977` (**29/29**) and
+acceptance run `47962381921` (**26/26**) on `1a9c2a1`: 24/24 data combinations,
+real `postgres-security`, managed PostgreSQL/MySQL, the S3 application-driver
+inventory, the six-job dev loop, clean installs and platform installs. This
+runbook remains for re-running the gates on a disposable runner; the
+development host has no Docker daemon. Nothing here publishes v1.0.
 
 ## Managed Docker container (G05)
 
@@ -61,9 +62,11 @@ Windows reports the instrumented browser check as **not run** because there is
 no cross-platform shim for `rundll32`.
 
 CI: `.github/workflows/acceptance.yml` → `dev-loop` (Go/Rust × Ubuntu,
-Windows, macOS). The failure paths (early exit, missing frontend, timeout,
-browser-once-after-ready) run on the three portable OS jobs in
-`.github/workflows/verification.yml`; the Windows browser test skips by design.
+Windows, macOS) is **6/6 green** in run `47962381921`. The failure paths
+(early exit, missing frontend, timeout, browser-once-after-ready) run on the
+three portable OS jobs in `.github/workflows/verification.yml`; the Windows
+browser test skips by design. Windows Go/Rust use `.lps/dev.stop`; Windows
+`--browser-shim` honestly reports `not-run`.
 
 ## Physical journal failures (G15) — BLOCKED on the development host
 
@@ -182,13 +185,21 @@ Assignment stays a reviewed operation.
 
 ## What remains before v1.0
 
-- The candidate must run `verification.yml` (24 data combinations plus the
-  `postgres-security` probes) and `acceptance.yml` (`studio-verify` plus the
-  Go/Rust dev-loop on three OS) on the same SHA. Run ids and SHA must be added
-  to `v1-acceptance.md` before calling the suites green.
+- The candidate suites are green on `1a9c2a1`: verification `47962372977`
+  (29/29) and acceptance `47962381921` (26/26).
 - G15: physical ENOSPC and a real network cut still need the executable
-  procedure above on a disposable runner; a unit test is not equivalent.
-- G16: the instrumented browser launcher runs on Linux/macOS; Windows reports
-  it not run, and a real graphical desktop opening still needs a graphical
-  session.
-- No v1.0 tag or release is published.
+  procedure above on a disposable runner; a unit test is not equivalent. This
+  is the only gate still BLOCKED.
+- G16: all six dev-loop jobs pass; the instrumented browser launcher runs on
+  Linux/macOS, Windows reports it not run, and a real graphical desktop opening
+  still needs a graphical session. G16 remains PARTIAL until the owner accepts
+  that or a graphical check runs.
+- G17: the signed-bundle acceptance was not repeated on this candidate; the
+  self-update unit tests pass. No release/tag/key was created.
+- G04: the clean Ubuntu container and platform installs pass; a Windows/macOS
+  clean host without preinstalled Go/Rust/Node was not re-executed.
+- Rust outgoing webhooks: signed inbound webhooks are implemented; outgoing
+  endpoint/delivery remains an owner decision (`catalog/capabilities.yaml`
+  marks `webhooks` as `partial`).
+- No v1.0 tag or release is published. The owner decides whether the residual
+  limits are acceptable for v1.0.

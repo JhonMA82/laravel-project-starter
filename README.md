@@ -105,7 +105,7 @@ The matrix is enforced by `catalog/compatibility.yaml` and mirrors it. A combina
 - Light/dark themes, command palette, responsive navigation, empty/loading/error states.
 - Health checks (database, cache, disk) at `/health` and authorized `/health/results`, protected by a per-project `HEALTH_SECRET_TOKEN`.
 
-The Rust Studio Admin additionally ships outgoing webhook retries and its native resource generator. The Go template ships approvals, exports and signed inbound webhooks for the Enterprise profile.
+The Go Studio Enterprise template adds queued outgoing webhook delivery with retries; the Rust Studio Enterprise template ships signed inbound webhooks and its native resource generator. Rust outgoing delivery is an owner decision pending, not a silent capability claim.
 
 ## Architecture
 
@@ -180,7 +180,7 @@ The generated-app checks run in a directory outside this repository. See `docs/v
 
 These are verified gaps, not promises:
 
-- **Outgoing webhook retries** are implemented through the queue; the Go test suite covers signing and tenant scoping, while a long-running retry schedule is a production-queue behavior.
+- **Outgoing webhook retries** are implemented through the queue in Go; the Go test suite covers signing and tenant scoping, while a long-running retry schedule is a production-queue behavior. Rust implements signed inbound webhooks; outgoing endpoint/delivery remains an owner decision (`catalog/capabilities.yaml` marks `webhooks` as `partial`).
 - **MySQL and PostgreSQL** are verified across all 24 backend/profile/database combinations (PostgreSQL 17.12 and MySQL 8.0.33 locally, plus CI). PostgreSQL RLS protects both backends: Go covers documents, notifications, approvals, exports and the webhook tables; Rust covers every `scope_id` table through migration `0008`, the request middleware and the API/webhook transaction seam. API tokens stay application-scoped in both because auth resolves them before the organization is known. For PostgreSQL, `lps setup` and `lps verify` run a `secure` gate with the exact runtime DSN: the application role must not be a superuser, have `BYPASSRLS`/`CREATEROLE`, own a protected table or lack DML; migrations use a separate migrator identity in `.lps/migrate.env`. Docker is optional when an external PostgreSQL/MySQL server exists; an explicit `LPS_DATABASE_URL` never falls back to a local container.
 - **macOS and Windows** binaries are not claimed as verified by this environment. The CI matrix is the place to prove them.
 - **Rust** uses the official 0.2.0 framework and skeleton; the upgrade was recompiled, linted and tested for both templates.

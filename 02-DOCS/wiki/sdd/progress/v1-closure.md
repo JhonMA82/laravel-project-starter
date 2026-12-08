@@ -5,11 +5,13 @@
 - Initial HEAD: `047e9f3`. General verification run `47936765551` failed 8/22
   jobs on Rust Studio `clippy::needless_question_mark`; acceptance run
   `47934327059` was on `ebb0ac6` and never compiled Rust Studio.
-- Status: **v1.0 pending acceptance**. Local creator and generated-app checks
-  are green. The 24-combination matrix, `postgres-security`, `studio-verify`,
-  the S3Mock job and the six dev-loop jobs are automated but their candidate
-  run ids are pending. G15 remains **BLOCKED** (physical ENOSPC/network cut);
-  G16 Windows browser and a real graphical open remain **NOT RUN**.
+- Status: **v1.0 pending acceptance**. Final candidate `1a9c2a1`:
+  verification `47962372977` **29/29** and acceptance `47962381921` **26/26**
+  green, including 24/24 data combinations, real `postgres-security`, S3Mock,
+  Studio Go/Rust and the six dev-loop jobs. G15 remains **BLOCKED** (physical
+  ENOSPC/network cut); G16 Windows browser and a real graphical open remain
+  **NOT RUN**; G17 signed-bundle acceptance and G04 clean Windows/macOS hosts
+  were not repeated; Rust outgoing webhooks are `partial` and owner-pending.
 - Clippy: generated Rust Studio on the pinned 1.99.0 toolchain passed fmt,
   clippy `-D warnings`, 14 tests, types, build and `lps verify`.
 - PostgreSQL: shared role rules now reject CREATEDB, database/schema ownership
