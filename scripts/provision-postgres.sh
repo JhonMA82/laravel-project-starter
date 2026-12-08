@@ -72,7 +72,9 @@ grant usage, create on schema public to "${migrator_user}";
 revoke all on schema public from "${app_user}";
 grant usage on schema public to "${app_user}";
 reassign owned by "${app_user}" to "${migrator_user}";
+revoke all on all tables in schema public from "${app_user}";
 grant select, insert, update, delete on all tables in schema public to "${app_user}";
+revoke all on all sequences in schema public from "${app_user}";
 grant usage, select on all sequences in schema public to "${app_user}";
 alter default privileges for role "${migrator_user}" in schema public
   grant select, insert, update, delete on tables to "${app_user}";

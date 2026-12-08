@@ -61,9 +61,11 @@ $lps$;
 	// Transfer objects created by the legacy superuser application role to the
 	// migrator, so the runtime identity no longer owns protected tables.
 	fmt.Fprintf(&builder, "reassign owned by %s to %s;\n", app, migrator)
+	fmt.Fprintf(&builder, "revoke all on all tables in schema public from %s;\n", app)
 	for _, statement := range []string{"select", "insert", "update", "delete"} {
 		fmt.Fprintf(&builder, "grant %s on all tables in schema public to %s;\n", statement, app)
 	}
+	fmt.Fprintf(&builder, "revoke all on all sequences in schema public from %s;\n", app)
 	fmt.Fprintf(&builder, "grant usage, select on all sequences in schema public to %s;\n", app)
 	fmt.Fprintf(&builder, "alter default privileges for role %s in schema public grant select, insert, update, delete on tables to %s;\n", migrator, app)
 	fmt.Fprintf(&builder, "alter default privileges for role %s in schema public grant usage, select on sequences to %s;\n", migrator, app)

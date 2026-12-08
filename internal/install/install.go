@@ -617,7 +617,11 @@ func verifyPostgresRuntime(ctx context.Context, dir string, manifest compose.Man
 		return "", errors.New("the PostgreSQL runtime DSN is missing from .env")
 	}
 	requireTenant := manifest.Tenancy || strings.EqualFold(values["STARTER_TENANCY"], "true") || manifest.Profile == "saas" || manifest.Profile == "enterprise"
-	report, err := services.VerifyPostgres(ctx, dsn, requireTenant)
+	report, err := services.VerifyPostgresWithOptions(ctx, dsn, services.PostgresOptions{
+		RequireTenant: requireTenant,
+		Backend:       manifest.Backend,
+		Capabilities:  manifest.Capabilities,
+	})
 	if err != nil {
 		return "", fmt.Errorf("verify the PostgreSQL runtime connection: %w", err)
 	}
