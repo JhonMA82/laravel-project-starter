@@ -1,7 +1,7 @@
 ---
 author: Juan José
 branch: main
-status: in-progress
+status: done
 ---
 # Instalación completa en la TUI, con credenciales y progreso
 
@@ -42,7 +42,7 @@ No incluye:
 - [x] A 50×12 ninguna línea desborda y por debajo se muestra `terminal too small`.
 - [x] `LPS_ASCII=1` usa barra/spinner ASCII; `LPS_ACCESSIBLE`/`TERM=dumb` y `--yes` conservan el flujo plano, con las credenciales recogidas si hubo asistente.
 - [x] `go build ./...` y `go test ./...` verdes; `rsc risk` consultado y reviewer si el tier es ≥1: tier 1, `TUIInstallReview` → APPROVE WITH NITS.
-- [ ] Evidencia y commit en `main`.
+- [x] Evidencia y commit en `main`: `7611211`.
 
 ## Evidence
 
@@ -65,4 +65,4 @@ No incluye:
 
 ## Next
 
-Commit en `main` y cierre de la ficha.
+Commit en `main`: `7611211` (2026-12-08).
