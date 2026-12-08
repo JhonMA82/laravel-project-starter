@@ -382,6 +382,9 @@ func readProtectedTables(ctx context.Context, dsn string, options PostgresOption
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// Release the first result set before opening the policy query on the same
+	// connection.
+	rows.Close()
 	if len(tables) == 0 {
 		return tables, nil
 	}

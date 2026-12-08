@@ -167,8 +167,16 @@ func TestPostgresTenantIsolationIntegration(t *testing.T) {
 	if tag.RowsAffected() != 0 {
 		t.Fatalf("scope 1 deleted %d rows of another tenant", tag.RowsAffected())
 	}
+	if _, err := tx.Exec(ctx, `savepoint cross_tenant`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := tx.Exec(ctx, `insert into starter_documents (organization_id, path) values (2, 'cross')`); err == nil {
 		t.Fatal("a cross-tenant insert was accepted")
+	}
+	// PostgreSQL aborts the transaction on an RLS violation; the savepoint lets
+	// the same transaction prove that an own-tenant insert still succeeds.
+	if _, err := tx.Exec(ctx, `rollback to savepoint cross_tenant`); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := tx.Exec(ctx, `insert into starter_documents (organization_id, path) values (1, 'mine')`); err != nil {
 		t.Fatalf("an own-tenant insert was rejected: %v", err)
@@ -226,11 +234,22 @@ func TestPostgresRuntimeCannotEscalateIntegration(t *testing.T) {
 		"alter table starter_documents owner to " + pgIdent(fixture.appUser),
 		"drop policy tenant_isolation on starter_documents",
 		"create table app_owned (id integer)",
-		"grant select on starter_documents to public",
 	} {
 		if _, err := fixture.runtime.Exec(ctx, statement); err == nil {
 			t.Errorf("the runtime role accepted %q", statement)
 		}
+	}
+	// A non-owner GRANT to PUBLIC only emits a warning in PostgreSQL. The gate
+	// must still find the table unchanged, so check the effective state below.
+	if _, err := fixture.runtime.Exec(ctx, "grant select on starter_documents to public"); err != nil {
+		t.Logf("grant to PUBLIC returned %v; the effective state is checked next", err)
+	}
+	clean, err := VerifyPostgresWithOptions(ctx, fixture.runtimeDSN, tenantGateOptions())
+	if err != nil {
+		t.Fatalf("the runtime probe failed: %v", err)
+	}
+	if len(clean.Problems) > 0 {
+		t.Fatalf("a rejected escalation attempt changed the protected state: %v", clean.Problems)
 	}
 	// A real grant creates a real SET ROLE path, so the gate must reject the
 	// membership instead of trusting a failed probe.
