@@ -13,6 +13,8 @@ This section supersedes the corrective snapshot below for the current tree.
 - Final code candidate: `1a9c2a1742d01333953a38ff3dc0da3cb07e10e5`.
 - Owner decision (2026-12-07): **Arch is the primary platform**; Windows/macOS
   deliverables may wait while Arch works correctly.
+- Owner acceptance (2026-12-07): the documented limits were accepted
+  explicitly; **v1.0 accepted for Arch**, without a release or tag.
 - Verification
   [47962372977](https://github.com/JhonMA82/laravel-project-starter/actions/runs/47962372977):
   **29/29 green**. Includes the 24 data combinations (8 backend/profile ×
@@ -49,13 +51,13 @@ This section supersedes the corrective snapshot below for the current tree.
   `lps verify` PASS for a generated Rust Studio; Go Studio build/vet/test and
   `lps verify` PASS; creator build/test/vet/gofmt/legacy PASS; Linux Go and
   Rust dev cycles PASS; `go test ./internal/selfupdate -v` PASS.
-- **Verdict: v1.0 pending acceptance for the primary Arch platform.** See
-  [final-report-2026-12-07.md](final-report-2026-12-07.md) for the full
-  G01–G20 table and the exact residual limits: G15/G17 Arch evidence is
-  executed; G16 Windows browser and G04 clean Windows/macOS host are deferred
-  by the owner; the remaining decisions are Rust outgoing webhooks and the
-  crash injection on a real Docker daemon (the Arch run used Podman's
-  Docker-compatible socket). No release/tag was published.
+- **Verdict: v1.0 accepted for the primary Arch platform (owner decision,
+  2026-12-07).** See [final-report-2026-12-07.md](final-report-2026-12-07.md)
+  for the full G01–G20 table. G15/G17 Arch evidence is executed; the accepted
+  limits are Rust outgoing webhooks (`partial`), the crash injection on a real
+  Docker daemon (the Arch run used Podman's Docker-compatible socket) and the
+  deferred Windows/macOS browser/clean-host work. No release/tag was
+  published.
 
 ---
 

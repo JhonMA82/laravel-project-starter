@@ -5,14 +5,15 @@ Initial HEAD: `047e9f32dac71011f1ba766807512192ba9d7a54`
 Final code candidate: `1a9c2a1742d01333953a38ff3dc0da3cb07e10e5`
 Owner decision (2026-12-07): **Arch is the primary platform**; Windows/macOS
 deliverables may wait while Arch works correctly.
-Verdict: **v1.0 pending acceptance for the primary Arch platform**. The
-candidate suites are green (29/29 verification, 26/26 acceptance); the physical
-G15 ENOSPC/network/journal/service-crash cases are executed on Arch, and the
-candidate signed update (G17) passed with a test key. Acceptance is withheld
-only for the explicit owner decisions in §5: Rust outgoing webhooks and the
-crash injection on a real Docker daemon (the Arch run used the Docker CLI
-against rootless Podman). Windows/macOS work is deferred by the owner. No
-release, tag, official key or remote secret was changed.
+Owner acceptance (2026-12-07): the documented limits were accepted explicitly.
+Verdict: **v1.0 accepted for the primary Arch platform**. The candidate suites
+are green (29/29 verification, 26/26 acceptance); the physical G15
+ENOSPC/network/journal/service-crash cases are executed on Arch, and the
+candidate signed update (G17) passed with a test key. The accepted limits are:
+Rust outgoing webhooks (`partial`), the crash injection on a real Docker daemon
+(the Arch run used the Docker CLI against rootless Podman), and the deferred
+Windows/macOS browser and clean-host work. No release, tag, official key or
+remote secret was changed.
 
 ## 1. Defects confirmed at the audited HEAD
 
@@ -177,7 +178,10 @@ tag. Logs and the test public key/checksums/signature:
 | G19 Autonomy / Upstream | **PASS** | Generated apps live outside the checkout; local and CI installs run independently. |
 | G20 Coherence | **PASS** | README, catalog, tenancy docs, runbooks and this report match the executed evidence; the Rust outgoing gap is recorded as `partial`. |
 
-## 5. Residual limits and owner decisions
+## 5. Accepted residual limits (owner decision 2026-12-07)
+
+The owner accepted these limits explicitly; they remain post-v1 work, not
+open v1 acceptance blockers.
 
 1. **G15 Arch evidence:** toolchain-extraction ENOSPC, project-journal ENOSPC
    with the previous state intact, a real proxy network cut and the
@@ -207,9 +211,9 @@ tag. Logs and the test public key/checksums/signature:
   published.
 - Candidate suites: verification **29/29**, acceptance **26/26**, both on
   `1a9c2a1`.
-- **Verdict: v1.0 pending acceptance for the primary Arch platform.** The code
-  and suites are green; G15 physical/journal/network and the service
-  crash/reconcile ran on Arch; G17 candidate signed update ran on Arch.
-  Windows/macOS work is deferred by the owner's 2026-12-07 priority. The
-  remaining owner decisions are Rust outgoing webhooks and the crash injection
-  on a real Docker daemon. No PASS is claimed for an unexecuted test.
+- **Verdict: v1.0 accepted for the primary Arch platform (owner decision,
+  2026-12-07).** The code and suites are green; G15 physical/journal/network and
+  the service crash/reconcile ran on Arch; G17 candidate signed update ran on
+  Arch. The accepted limits are Rust outgoing webhooks, the crash injection on
+  a real Docker daemon, and the deferred Windows/macOS browser/clean-host work.
+  No release or tag was published; no PASS is claimed for an unexecuted test.

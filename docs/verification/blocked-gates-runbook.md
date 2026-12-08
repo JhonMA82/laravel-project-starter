@@ -205,8 +205,10 @@ Rust. The job exercises the app-driver inventory, the unreachable-disk
 fail-closed path, the reviewed inventory and the empty complete plan.
 Assignment stays a reviewed operation.
 
-## What remains before v1.0
+## Post-v1 work (owner accepted the documented limits)
 
+- v1.0 is accepted for Arch by the owner's 2026-12-07 decision; no release or
+  tag was published.
 - The candidate suites are green on `1a9c2a1`: verification `47962372977`
   (29/29) and acceptance `47962381921` (26/26).
 - G15: the physical ENOSPC, journal, real network-cut and managed-service
@@ -225,5 +227,5 @@ Assignment stays a reviewed operation.
 - Rust outgoing webhooks: signed inbound webhooks are implemented; outgoing
   endpoint/delivery remains an owner decision (`catalog/capabilities.yaml`
   marks `webhooks` as `partial`).
-- No v1.0 tag or release is published. The owner decides whether the residual
-  limits are acceptable for v1.0.
+- No v1.0 tag or release is published. The residual limits are accepted as
+  post-v1 work.

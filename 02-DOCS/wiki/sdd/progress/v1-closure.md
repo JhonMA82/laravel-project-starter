@@ -5,7 +5,8 @@
 - Initial HEAD: `047e9f3`. General verification run `47936765551` failed 8/22
   jobs on Rust Studio `clippy::needless_question_mark`; acceptance run
   `47934327059` was on `ebb0ac6` and never compiled Rust Studio.
-- Status: **v1.0 pending acceptance for the primary Arch platform**. Final
+- Status: **v1.0 accepted for the primary Arch platform** (owner decision,
+  2026-12-07; no release/tag). Final
   candidate `1a9c2a1`: verification `47962372977` **29/29** and acceptance
   `47962381921` **26/26** green, including 24/24 data combinations, real
   `postgres-security`, S3Mock, Studio Go/Rust and the six dev-loop jobs. On

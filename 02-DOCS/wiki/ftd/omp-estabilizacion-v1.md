@@ -149,16 +149,14 @@ No incluye:
 - Rust outgoing webhooks: el catálogo queda `partial`; solo hay webhooks
   entrantes firmados en Rust. Decisión del propietario pendiente, no reducción
   silenciosa.
-- Veredicto: **v1.0 pendiente de aceptación para la plataforma primaria Arch**.
-  Las suites están verdes; G15 físico/journal/red y el crash de servicio están
-  ejecutados; G17 candidato firmado está ejecutado. Quedan como decisiones del
-  propietario Rust outgoing y el crash injection sobre un daemon Docker real;
-  las limitaciones no-Arch están diferidas por el propietario.
+- Veredicto: **v1.0 aceptada para la plataforma primaria Arch** (decisión del
+  propietario, 2026-12-07). Las suites están verdes; G15 físico/journal/red y
+  el crash de servicio están ejecutados; G17 candidato firmado está ejecutado.
+  Límites aceptados y post-v1: Rust outgoing, crash injection sobre un daemon
+  Docker real y el trabajo no-Arch diferido. Sin release ni tag.
 
 ## Next
 
-El propietario ya fijó Arch como plataforma primaria. Queda decidir Rust
-outgoing y si el crash injection sobre un daemon Docker real es necesario
-(la evidencia Arch usó el CLI Docker con Podman; el CI real Docker cubre los
-servicios normales). Sin esas decisiones, el veredicto sigue siendo v1.0
-pendiente de aceptación para Arch; no se publica release ni tag.
+v1.0 queda aceptada para Arch por decisión del propietario. Los pendientes
+(Rust outgoing, crash con daemon Docker real, browser/clean-host Windows/macOS)
+son post-v1 y están documentados. No se publica release ni tag.
