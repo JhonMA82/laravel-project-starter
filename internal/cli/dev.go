@@ -68,7 +68,14 @@ func runDev(parent context.Context, target string, port int, noBrowser bool, tim
 	defer cancel()
 	command := exec.CommandContext(ctx, "npm", "run", "dev")
 	command.Dir = dir
-	command.Env = append(os.Environ(), "PORT="+strconv.Itoa(port), "APP_URL=http://127.0.0.1:"+strconv.Itoa(port), "LARAVEL_BYPASS_ENV_CHECK=1")
+	// Both frameworks listen on SERVER_PORT; PORT only matters on Laravel
+	// Cloud. Pin the host too, so the readiness URL and the listener agree.
+	command.Env = append(os.Environ(),
+		"PORT="+strconv.Itoa(port),
+		"SERVER_PORT="+strconv.Itoa(port),
+		"SERVER_HOST=127.0.0.1",
+		"APP_URL=http://127.0.0.1:"+strconv.Itoa(port),
+		"LARAVEL_BYPASS_ENV_CHECK=1")
 	command.Stdout = os.Stdout
 	command.Stderr = os.Stderr
 	command.Stdin = os.Stdin

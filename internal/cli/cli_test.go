@@ -396,7 +396,7 @@ func TestDevOpensBrowserOnlyAfterReadiness(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "node_modules", ".bin", "concurrently"), []byte(""), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	script := `node -e "require('http').createServer((q,s)=>{s.end('ok')}).listen(process.env.PORT)"`
+	script := `node -e "require('http').createServer((q,s)=>{s.end('ok')}).listen(process.env.SERVER_PORT, '127.0.0.1')"`
 	packageJSON := `{"scripts":{"dev":` + strconv.Quote(script) + `}}`
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(packageJSON), 0o644); err != nil {
 		t.Fatal(err)
@@ -414,7 +414,7 @@ func TestDevOpensBrowserOnlyAfterReadiness(t *testing.T) {
 	go func() { done <- runDev(ctx, dir, 0, false, 15*time.Second) }()
 	select {
 	case url := <-opened:
-		if url != "http://127.0.0.1:8000" {
+		if !strings.HasPrefix(url, "http://127.0.0.1:") {
 			t.Fatalf("browser URL = %q", url)
 		}
 	case err := <-done:

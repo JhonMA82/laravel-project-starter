@@ -32,6 +32,50 @@ jobs:
           name: ${{ matrix.name }}
           path: dist/${{ matrix.name }}
 
+  studio-verify:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [go, rust]
+        profile: [admin, saas, enterprise]
+    env:
+      STARTER_ADMIN_NAME: CI Admin
+      STARTER_ADMIN_EMAIL: admin@example.test
+      STARTER_ADMIN_PASSWORD: ci-verification-password-0001
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: lps-linux
+          path: dist
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          cache: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          components: rustfmt, clippy
+      - name: Generate, install and verify Studio
+        run: |
+          chmod +x dist/lps-linux
+          dist/lps-linux new demo \
+            --backend ${{ matrix.backend }} \
+            --template studio-admin \
+            --profile ${{ matrix.profile }} \
+            --database sqlite \
+            --target app \
+            --yes --no-start
+          dist/lps-linux setup --target app
+          dist/lps-linux verify --target app
+
   clean-install:
     needs: build
     runs-on: ubuntu-latest
@@ -147,9 +191,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, artifact: lps-linux, binary: lps-linux }
-          - { os: windows-latest, artifact: lps.exe, binary: lps.exe }
-          - { os: macos-latest, artifact: lps-macos, binary: lps-macos }
+          - { os: ubuntu-latest, artifact: lps-linux, binary: lps-linux, backend: go }
+          - { os: ubuntu-latest, artifact: lps-linux, binary: lps-linux, backend: rust }
+          - { os: windows-latest, artifact: lps.exe, binary: lps.exe, backend: go }
+          - { os: windows-latest, artifact: lps.exe, binary: lps.exe, backend: rust }
+          - { os: macos-latest, artifact: lps-macos, binary: lps-macos, backend: go }
+          - { os: macos-latest, artifact: lps-macos, binary: lps-macos, backend: rust }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -165,12 +212,16 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: "**/package-lock.json"
-      - name: Generate a Clean Go app
+      - uses: dtolnay/rust-toolchain@1.99.0
+        if: matrix.backend == 'rust'
+        with:
+          components: rustfmt, clippy
+      - name: Generate the Studio app
         shell: bash
         run: |
           chmod +x "dist/${{ matrix.binary }}" || true
           "./dist/${{ matrix.binary }}" new demo \
-            --backend go --template studio-admin --profile admin --database sqlite \
+            --backend ${{ matrix.backend }} --template studio-admin --profile admin --database sqlite \
             --target app --yes --no-start
       - name: Run the real dev cycle
         shell: bash
@@ -179,6 +230,14 @@ jobs:
             --binary "dist/${{ matrix.binary }}" \
             --target app \
             --timeout-seconds 300
+      - name: Run the real dev cycle with an instrumented browser
+        shell: bash
+        run: |
+          node scripts/dev-loop-check.mjs \
+            --binary "dist/${{ matrix.binary }}" \
+            --target app \
+            --timeout-seconds 300 \
+            --browser-shim
       - name: Diagnostics on failure
         if: failure()
         shell: bash
@@ -261,7 +320,7 @@ jobs:
             set -e
             test "$status" -ne 0
             grep -q 's3 objects scopes/0/: 2' "conflict-$backend.json"
-            printf '{"disk":"s3","prefix":"scopes/0/","unowned":[]}\n' > empty.json
+            printf '{"disk":"s3","prefix":"scopes/0/","complete":true,"generated_at":"%s","unowned":[],"missing":[]}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > empty.json
             dist/lps-linux capabilities add tenancy --target "app-$backend" --dry-run --json --storage-inventory empty.json > "plan-$backend.json"
             test "$(jq -r '.status' "plan-$backend.json")" = "ok"
           done

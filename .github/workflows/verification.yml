@@ -47,6 +47,8 @@ jobs:
         include:
           - { backend: go, template: clean, profile: clean, database: sqlite }
           - { backend: go, template: studio-admin, profile: admin, database: sqlite }
+          - { backend: go, template: studio-admin, profile: saas, database: sqlite }
+          - { backend: go, template: studio-admin, profile: enterprise, database: sqlite }
           - { backend: rust, template: clean, profile: clean, database: sqlite }
           - { backend: rust, template: studio-admin, profile: admin, database: sqlite }
           - { backend: rust, template: studio-admin, profile: saas, database: sqlite }
@@ -101,10 +103,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { backend: go, profile: admin }
-          - { backend: go, profile: saas }
-          - { backend: rust, profile: admin }
-          - { backend: rust, profile: saas }
+          - { backend: go, template: clean, profile: clean }
+          - { backend: go, template: studio-admin, profile: admin }
+          - { backend: go, template: studio-admin, profile: saas }
+          - { backend: go, template: studio-admin, profile: enterprise }
+          - { backend: rust, template: clean, profile: clean }
+          - { backend: rust, template: studio-admin, profile: admin }
+          - { backend: rust, template: studio-admin, profile: saas }
+          - { backend: rust, template: studio-admin, profile: enterprise }
     env:
       STARTER_ADMIN_NAME: CI Admin
       STARTER_ADMIN_EMAIL: admin@example.test
@@ -131,7 +137,7 @@ jobs:
         run: |
           ./lps new demo \
             --backend ${{ matrix.backend }} \
-            --template studio-admin \
+            --template ${{ matrix.template }} \
             --profile ${{ matrix.profile }} \
             --database postgres \
             --target app \
@@ -148,6 +154,32 @@ jobs:
         run: |
           ./lps setup --target app
           ./lps verify --target app
+
+  postgres-security:
+    needs: creator
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          cache: true
+      - name: Runtime privilege, RLS and escalation probes
+        env:
+          LPS_TEST_POSTGRES_BOOTSTRAP_DSN: postgres://postgres:postgres@127.0.0.1:5432/postgres
+        run: go test ./internal/services -run 'TestPostgres.*Integration' -v
 
   mysql:
     needs: creator
@@ -232,3 +264,6 @@ jobs:
           ./lps versions --json > /dev/null
           ./lps templates list --json > /dev/null
           ./lps capabilities list --json > /dev/null
+      - name: Dev failure and shutdown probes
+        shell: bash
+        run: go test ./internal/cli -run 'TestDev(ReportsEarlyExit|RequiresFrontendDependencies|TimeoutStopsTheProcess|OpensBrowserOnlyAfterReadiness)$' -v
