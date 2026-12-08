@@ -69,6 +69,7 @@ var historicalPrefixes = []string{
 	"docs/verification/archive/",
 	"docs/verification/final-report-2026-12-04.md",
 	"docs/verification/final-report-2026-12-05.md",
+	"docs/verification/final-report-2026-12-07.md",
 	"02-DOCS/wiki/sdd/specs/",
 	"02-DOCS/wiki/sdd/plans/",
 	"02-DOCS/wiki/sdd/progress/",
