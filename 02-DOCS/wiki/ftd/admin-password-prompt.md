@@ -1,7 +1,7 @@
 ---
 author: Juan José
 branch: main
-status: in-progress
+status: done
 ---
 # Prompt de contraseña del administrador: reintentar y generar
 
@@ -31,7 +31,7 @@ No incluye:
 - [x] Enter genera una contraseña de 26 caracteres y la muestra una vez, sin escribirla a disco: `TestAskAdminPasswordGeneratesOnEmptyInput` verde.
 - [x] `go build ./...` y `go test ./internal/cli ./internal/install` verdes.
 - [x] `rsc risk` consultado; reviewer si el tier es ≥1: tier 1, `AdminPromptReview` → APPROVE WITH NITS.
-- [ ] Evidencia y commit en `main`.
+- [x] Evidencia y commit en `main`: `cd4dff6`.
 
 ## Evidence
 
@@ -42,7 +42,8 @@ No incluye:
   - Copy: "characters" → "bytes" en prompt, errores, README y asserts.
   - Tests: `TestAskAdminPasswordStopsOnReadError` cubre EOF en el primer prompt y en la repetición.
   - Generación: el test cuenta exactamente una aparición de la contraseña, no solo una.
+- Commit `cd4dff6` (2026-12-07) en `main`: código, tests, README y esta ficha.
 
 ## Next
 
-Commit en `main` de código, tests y documentación; después cerrar esta ficha.
+En `main`: `cd4dff6` (2026-12-07).
