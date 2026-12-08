@@ -1,4 +1,40 @@
-# v1 acceptance — corrective pass (2026-12-07)
+# v1 acceptance — stabilization candidate (2026-12-07)
+
+This section supersedes the corrective snapshot below for the current tree.
+
+- Initial HEAD: `047e9f32dac71011f1ba766807512192ba9d7a54`.
+- General verification run
+  [47936765551](https://github.com/JhonMA82/laravel-project-starter/actions/runs/47936765551)
+  on that HEAD failed **8 of 22 jobs**, all on
+  `clippy::needless_question_mark` in Rust Studio.
+- The 17/17 acceptance run `47934327059` was on `ebb0ac6`, not on the audited
+  HEAD; acceptance did not compile Rust Studio. Both suites must now run on the
+  same SHA.
+- This pass fixed the lint, hardened the PostgreSQL runtime gate and its real
+  negative tests, completed the S3 `unowned`+`missing` contract with
+  completeness/freshness/scope validation and a migrator-authoritative recount,
+  automated the 24 data combinations, added a `postgres-security` job, added a
+  `studio-verify` acceptance job, and expanded the dev loop to Go/Rust ×
+  Ubuntu/Windows/macOS with busy-port, graceful-stop and instrumented-browser
+  checks. It also fixed `lps dev` to export `SERVER_PORT`, the variable both
+  frameworks actually read.
+- Local evidence: pinned Rust 1.99.0 fmt/clippy/test/types/build and
+  `lps verify` PASS for a generated Rust Studio; Go Studio build/vet/test and
+  `lps verify` PASS; creator build/test/vet/gofmt/legacy PASS; Linux Go and
+  Rust dev cycles PASS with the port fallback, `/up`, `/login`, SIGINT exit 0,
+  free port and one instrumented browser call.
+- Candidate CI and acceptance run ids are **pending**; the 24/24 table, real
+  PostgreSQL negative matrix, S3Mock and the Windows/macOS jobs are not green
+  until those links exist.
+- **Verdict: v1.0 pending acceptance.** See
+  [final-report-2026-12-07.md](final-report-2026-12-07.md) for the full
+  G01–G20 table and the exact limits (G15 BLOCKED; G16 Windows browser
+  NOT RUN).
+
+---
+
+# Historical snapshot — corrective pass (2026-12-07, code `ebb0ac6`)
+
 
 Repository: `https://github.com/JhonMA82/laravel-project-starter`
 Initial HEAD: `0d8fb0b665a7f11a20637e2c19b60ced3882c8ae` (clean tree)

@@ -37,4 +37,5 @@ Start here. Every durable note, spec and report is linked from this page.
 
 - [README](../../README.md)
 - [Compatibility matrix](../../docs/research/compatibility-matrix.md)
-- [Verification report](../../docs/verification/final-report-2026-12-04.md)
+- [Verification report 2026-12-07](../../docs/verification/final-report-2026-12-07.md)
+- [Verification report 2026-12-04](../../docs/verification/final-report-2026-12-04.md)

@@ -28,6 +28,8 @@ Then the app-specific evidence:
 
 ## Records
 
+- `docs/verification/final-report-2026-12-07.md` — stabilization candidate (current; v1.0 pending acceptance).
+- `docs/verification/v1-acceptance.md` — gate table and executed evidence.
 - `docs/verification/final-report-2026-12-05.md` — corrective closure report.
 - `docs/verification/final-report-2026-12-04.md` — previous release report.
 - `docs/verification/capability-add-2026-12-04.md` — `lps capabilities add` and `lps profiles list` evidence.

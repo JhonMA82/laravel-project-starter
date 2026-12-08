@@ -1,5 +1,38 @@
 # Progress — v1 closure
 
+## Stabilization pass — 2026-12-07 (current candidate)
+
+- Initial HEAD: `047e9f3`. General verification run `47936765551` failed 8/22
+  jobs on Rust Studio `clippy::needless_question_mark`; acceptance run
+  `47934327059` was on `ebb0ac6` and never compiled Rust Studio.
+- Status: **v1.0 pending acceptance**. Local creator and generated-app checks
+  are green. The 24-combination matrix, `postgres-security`, `studio-verify`,
+  the S3Mock job and the six dev-loop jobs are automated but their candidate
+  run ids are pending. G15 remains **BLOCKED** (physical ENOSPC/network cut);
+  G16 Windows browser and a real graphical open remain **NOT RUN**.
+- Clippy: generated Rust Studio on the pinned 1.99.0 toolchain passed fmt,
+  clippy `-D warnings`, 14 tests, types, build and `lps verify`.
+- PostgreSQL: shared role rules now reject CREATEDB, database/schema ownership
+  and schema/database CREATE in both probes; table checks require FORCE RLS,
+  expected policies, no extra/PUBLIC grants and the expected tenant set; real
+  negative tests create a disposable database and cover cross-tenant DML,
+  connection reuse, SET ROLE, DISABLE RLS and ownership transfer. Unit tests
+  pass; real PostgreSQL execution is in `postgres-security`.
+- S3: the contract now carries `complete`, `generated_at`, `objects`, `unowned`
+  and `missing`; both discrepancies block activation; empty, stale, malformed,
+  overlapping, wrong-disk or out-of-scope files are rejected; PostgreSQL/MySQL
+  recount from the migrator connection so RLS cannot hide rows. Unit tests
+  pass; S3Mock candidate run pending.
+- Dev runner: `SERVER_PORT`/`SERVER_HOST` now pin the listener to the readiness
+  URL. Linux Go and Rust real cycles passed with a busy port, `/up`, `/login`,
+  SIGINT exit 0, free port and one instrumented browser call. Windows/macOS
+  jobs are in the six-job acceptance matrix.
+- Evidence detail: `docs/verification/final-report-2026-12-07.md` and
+  `02-DOCS/wiki/ftd/omp-estabilizacion-v1.md`.
+
+The ledger below is the historical corrective record; do not read its `done`
+entries as current-candidate CI evidence.
+
 - Spec: `02-DOCS/wiki/sdd/specs/v1-closure.md`
 - Status: v1 gates closed except the physical journal failure matrix (G15) and
   the G16 browser-visual/full per-OS failure matrix. The clean installer, real
