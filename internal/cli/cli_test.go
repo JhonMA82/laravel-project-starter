@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -432,5 +433,70 @@ func TestDevOpensBrowserOnlyAfterReadiness(t *testing.T) {
 		}
 	case <-time.After(20 * time.Second):
 		t.Fatal("dev did not stop after cancellation")
+	}
+}
+
+func TestDevStopsWhenTheControlFileAppears(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	_ = listener.Close()
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("APP_ENV=local\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "starter.json"), []byte(`{"backend":"laravel-go","template":"clean"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "node_modules", ".bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "node_modules", ".bin", "concurrently"), []byte(""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := `node -e "require('http').createServer((q,s)=>{s.end('ok')}).listen(process.env.SERVER_PORT, '127.0.0.1')"`
+	packageJSON := `{"scripts":{"dev":` + strconv.Quote(script) + `}}`
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(packageJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- runDev(ctx, dir, port, true, 20*time.Second) }()
+
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		response, err := http.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/up")
+		if err == nil {
+			response.Body.Close()
+			if response.StatusCode == 200 {
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the development server did not become ready")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	// `/up` answers inside the readiness loop; give runDev the moment it needs
+	// to leave that loop and enter the steady-state shutdown watcher.
+	time.Sleep(750 * time.Millisecond)
+	if err := os.MkdirAll(filepath.Join(dir, ".lps"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".lps", "dev.stop"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("dev shutdown: %v", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("dev did not stop when the control file appeared")
 	}
 }

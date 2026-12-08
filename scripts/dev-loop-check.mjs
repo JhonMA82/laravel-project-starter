@@ -121,8 +121,10 @@ async function stop(run) {
   if (run.child.exitCode !== null) return { code: run.child.exitCode, signal: null };
   let graceful = true;
   if (process.platform === "win32") {
+    // Windows has no portable SIGINT for a native process tree. The documented
+    // automation control file asks LPS itself to stop its process group.
     try {
-      execFileSync("taskkill", ["/PID", String(run.child.pid), "/T"], { stdio: "ignore" });
+      writeFileSync(join(target, ".lps", "dev.stop"), "");
     } catch {
       graceful = false;
     }
@@ -134,6 +136,9 @@ async function stop(run) {
     graceful = false;
     forceKill(run.child);
     result = await Promise.race([run.exited, sleep(5000).then(() => null)]);
+  }
+  if (process.platform === "win32") {
+    try { rmSync(join(target, ".lps", "dev.stop"), { force: true }); } catch {}
   }
   if (!result) throw new Error("lps dev did not exit after the stop request");
   if (!graceful) throw new Error("lps dev did not stop gracefully; a forced kill was needed");
@@ -165,8 +170,8 @@ async function runCycle({ noBrowser, port, env, expectBusy }) {
     if (new URL(url).port === String(expectBusy)) throw new Error(`lps dev kept the busy port ${expectBusy}`);
   }
   const result = await stop(run);
-  if (process.platform !== "win32" && result.code !== 0) {
-    throw new Error(`lps dev exited with ${result.code} after SIGINT`);
+  if (result.code !== 0) {
+    throw new Error(`lps dev exited with ${result.code} after the stop request`);
   }
   await assertPortReleased(url);
   current = null;

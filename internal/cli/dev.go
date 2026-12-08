@@ -66,6 +66,13 @@ func runDev(parent context.Context, target string, port int, noBrowser bool, tim
 	}
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
+	// Windows cannot deliver SIGINT to a native process tree. Automation can
+	// request the same graceful path by creating this file; LPS owns the
+	// shutdown of the process group it started.
+	stopFile := filepath.Join(dir, ".lps", "dev.stop")
+	_ = os.MkdirAll(filepath.Dir(stopFile), 0o755)
+	_ = os.Remove(stopFile)
+	defer os.Remove(stopFile)
 	command := exec.CommandContext(ctx, "npm", "run", "dev")
 	command.Dir = dir
 	// Both frameworks listen on SERVER_PORT; PORT only matters on Laravel
@@ -88,6 +95,8 @@ func runDev(parent context.Context, target string, port int, noBrowser bool, tim
 
 	ready := false
 	deadline := time.Now().Add(timeout)
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
 	for !ready {
 		select {
 		case err := <-exited:
@@ -96,6 +105,12 @@ func runDev(parent context.Context, target string, port int, noBrowser bool, tim
 			terminateProcessGroup(command)
 			_ = waitExit(exited, 10*time.Second)
 			return exit(exitFailure, errors.New("startup cancelled before the application became ready"))
+		case <-ticker.C:
+			if fileExists(stopFile) {
+				terminateProcessGroup(command)
+				_ = waitExit(exited, 10*time.Second)
+				return exit(exitFailure, errors.New("startup cancelled before the application became ready"))
+			}
 		default:
 		}
 		if time.Now().After(deadline) {
@@ -122,16 +137,26 @@ func runDev(parent context.Context, target string, port int, noBrowser bool, tim
 		}
 		return exit(exitFailure, fmt.Errorf("the application did not answer the health check within %s; the development server was stopped", timeout))
 	}
-	select {
-	case <-ctx.Done():
-		// An intentional stop after readiness is a successful shutdown.
-		terminateProcessGroup(command)
-		if !waitExit(exited, 10*time.Second) {
-			return exit(exitFailure, errors.New("the development server did not stop"))
+	for {
+		select {
+		case <-ctx.Done():
+			// An intentional stop after readiness is a successful shutdown.
+			terminateProcessGroup(command)
+			if !waitExit(exited, 10*time.Second) {
+				return exit(exitFailure, errors.New("the development server did not stop"))
+			}
+			return nil
+		case <-exited:
+			return exit(exitFailure, fmt.Errorf("the development server stopped unexpectedly"))
+		case <-ticker.C:
+			if fileExists(stopFile) {
+				terminateProcessGroup(command)
+				if !waitExit(exited, 10*time.Second) {
+					return exit(exitFailure, errors.New("the development server did not stop"))
+				}
+				return nil
+			}
 		}
-		return nil
-	case <-exited:
-		return exit(exitFailure, fmt.Errorf("the development server stopped unexpectedly"))
 	}
 }
 
