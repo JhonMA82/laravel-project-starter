@@ -6,9 +6,11 @@
 #   scripts/s3-inventory.sh BUCKET PREFIX OWNED_KEYS_FILE OUTPUT
 #
 # AWS_* credentials must be read-only and scoped to BUCKET/PREFIX. The AWS CLI
-# paginates list-objects-v2 automatically. OWNED_KEYS_FILE is a reviewed list
-# (one object key per line) of keys already mapped to a tenant; the script only
-# reports the remainder. It never moves, copies or deletes an object.
+# paginates list-objects-v2 automatically. OWNED_KEYS_FILE is the reviewed,
+# authoritative list (one object key per line) of keys already mapped to a
+# tenant; derive it from the migrator connection, not the RLS-filtered runtime.
+# The output certifies a complete inspection and reports both objects without a
+# row and rows without an object. It never moves, copies or deletes an object.
 set -eu
 
 bucket=${1:?BUCKET is required}
@@ -38,17 +40,28 @@ else
   owned='[]'
 fi
 
+# list-objects-v2 prints "null" when the paginator returns no objects.
+objects=${objects:-[]}
+if [ "$objects" = "null" ]; then
+  objects='[]'
+fi
+
 jq -n \
   --arg prefix "$prefix" \
-  --argjson objects "${objects:-[]}" \
+  --argjson objects "$objects" \
   --argjson owned "$owned" \
-  '{
+  '($objects | map(.[0])) as $keys
+   | {
     disk: "s3",
     prefix: $prefix,
+    complete: true,
+    generated_at: (now | gmtime | strftime("%Y-%m-%dT%H:%M:%SZ")),
+    objects: $keys,
     unowned: (
       $objects
       | map({key: .[0], bytes: .[1]})
       | map(select(.key as $k | ($owned | index($k)) | not))
-    )
+    ),
+    missing: (($owned - $keys) | sort)
   }' > "$output"
 chmod 600 "$output"

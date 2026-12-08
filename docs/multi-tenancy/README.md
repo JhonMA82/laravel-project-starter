@@ -116,9 +116,14 @@ rollback;
 Tenancy activation inventories an S3 disk by running the generated
 application's `starter:storage:inventory` command with the disk and credentials
 from `.env`. The Go app compares the listed keys with `starter_documents.path`;
-the Rust app uses `starter_documents.object_key`. If the app cannot list the
-bucket, the preflight fails closed. For an offline review, pass
-`--storage-inventory <file>` produced by `scripts/s3-inventory.sh`; see
-`docs/upgrades/tenancy-activation.md` for the inventory and assignment
-procedure. Local `scopes/0` files are counted by the preflight; an unreadable
-directory is an error, never an empty result.
+the Rust app uses `starter_documents.object_key`. The command reports both
+objects without a document row (`unowned`) and document rows whose object is
+absent (`missing`), plus `complete`, `generated_at` and the full object list.
+For PostgreSQL and MySQL the CLI recomputes both lists from the authoritative
+document keys in `.lps/migrate.env`, so RLS cannot hide rows; without that
+connection the preflight fails closed. For an offline review, pass
+`--storage-inventory <file>` produced by `scripts/s3-inventory.sh`; it must
+carry the same completeness and freshness evidence, and both discrepancies
+block activation. See `docs/upgrades/tenancy-activation.md` for the inventory
+and assignment procedure. Local `scopes/0` files are counted by the preflight;
+an unreadable directory is an error, never an empty result.

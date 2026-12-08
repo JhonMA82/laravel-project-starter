@@ -59,15 +59,29 @@ The preflight reads `FILESYSTEM_DISK` from `.env` and is fail-closed:
 - `local`: counts every file under `storage/app/private/scopes/0`. A missing
   directory means there are no files yet; a permission or I/O error is an
   error, never an empty result.
-- `s3`: activation is blocked unless a reviewed `--storage-inventory` file is
-  supplied. LPS does not assume permission to list a bucket, and an
-  access-denied response is not evidence that the bucket is empty.
+- `s3`: the CLI first runs the generated app's `starter:storage:inventory`
+  with the configured disk and credentials. The app reports `complete`,
+  `generated_at`, `objects`, `unowned` and `missing`. For PostgreSQL and MySQL
+  the CLI also reads the authoritative document keys through
+  `.lps/migrate.env` and recomputes both discrepancies, so RLS or an active
+  tenant filter cannot hide rows and shrink the `missing` set. If that
+  connection is absent, activation is blocked; the operator can still pass a
+  reviewed file.
 - Any other disk: blocked with the disk name; verify its objects through the
   provider or switch to a supported disk.
 
-To activate tenancy with S3-backed documents, an operator with a read-only,
-prefix-scoped credential must first produce a reviewed inventory. `scripts/s3-inventory.sh` lists with pagination and subtracts the keys already
-mapped to a tenant; the CLI only reads the resulting JSON:
+A reviewed `--storage-inventory` file is an offline alternative, never a way to
+skip the contract. It must declare `"disk": "s3"`, `"complete": true`, a
+`generated_at` (RFC3339) or `generated_at_unix` no older than 24 hours, a
+`prefix` that is empty or ends in `scopes/0/`, and both `unowned` and
+`missing` lists. Keys must be non-empty, inside the prefix and free of
+duplicates or overlaps. An empty `{}` is not evidence of an empty bucket and is
+rejected with a request to regenerate the file.
+
+`scripts/s3-inventory.sh` lists with pagination, subtracts the keys already
+mapped to a tenant and now also reports the owned keys whose object is absent.
+The `owned-keys.txt` input must be the authoritative list produced through the
+migrator connection, not the RLS-filtered runtime role.
 
 ```sh
 AWS_ENDPOINT_URL=http://127.0.0.1:9090 \
@@ -80,13 +94,14 @@ lps capabilities add tenancy --target app --dry-run \
    whole bucket. Record key, owner metadata, size and last modification.
 2. Compare the listing with `starter_documents.object_key` (Rust) or the stored
    path (Go). Flag objects without a row, rows without an object, and objects
-   whose prefix belongs to another organization.
+   whose prefix belongs to another organization. Both `unowned` and `missing`
+   block activation.
 3. Map every orphan to an organization with a written, reversible plan. Do not
    copy, move or delete an object until the mapping is approved.
 4. Apply the mapping in one reviewed transaction/migration, updating rows and
    object keys together. Verify a sample download with each affected
    organization; cross-tenant access must fail.
-5. After the inventory is empty and the mapping is verified, enable tenancy and
+5. After both lists are empty and the mapping is verified, enable tenancy and
    run `lps verify`.
 
 The preflight never chooses an organization and never rewrites rows, files or

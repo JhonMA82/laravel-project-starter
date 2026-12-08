@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"time"
 
 	"go.laravel.com/config"
 	"go.laravel.com/console"
@@ -23,10 +24,13 @@ type inventoryObject struct {
 }
 
 type inventoryOutput struct {
-	Disk    string            `json:"disk"`
-	Prefix  string            `json:"prefix"`
-	Unowned []inventoryObject `json:"unowned"`
-	Missing []string          `json:"missing,omitempty"`
+	Disk        string            `json:"disk"`
+	Prefix      string            `json:"prefix"`
+	Complete    bool              `json:"complete"`
+	GeneratedAt string            `json:"generated_at"`
+	Objects     []string          `json:"objects"`
+	Unowned     []inventoryObject `json:"unowned"`
+	Missing     []string          `json:"missing,omitempty"`
 }
 
 func (*StorageInventory) Name() string { return "starter:storage:inventory" }
@@ -51,6 +55,7 @@ func (*StorageInventory) Run(ctx context.Context, _ *console.Console) error {
 	if err != nil {
 		return fmt.Errorf("read starter_documents: %w", err)
 	}
+	sort.Strings(keys)
 	ownedSet := make(map[string]bool, len(owned))
 	for _, path := range owned {
 		ownedSet[path] = true
@@ -70,7 +75,15 @@ func (*StorageInventory) Run(ctx context.Context, _ *console.Console) error {
 		}
 	}
 	sort.Strings(missing)
-	output := inventoryOutput{Disk: diskName, Prefix: "", Unowned: unowned, Missing: missing}
+	output := inventoryOutput{
+		Disk:        diskName,
+		Prefix:      "",
+		Complete:    true,
+		GeneratedAt: time.Now().UTC().Format(time.RFC3339),
+		Objects:     keys,
+		Unowned:     unowned,
+		Missing:     missing,
+	}
 	encoder := json.NewEncoder(os.Stdout)
 	return encoder.Encode(output)
 }

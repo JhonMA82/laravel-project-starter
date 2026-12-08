@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -70,7 +71,7 @@ func inspectTenancyData(ctx context.Context, dir string, manifest compose.Manife
 		return nil, err
 	}
 	defer db.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
 		return nil, err
@@ -101,17 +102,27 @@ func inspectTenancyData(ctx context.Context, dir string, manifest compose.Manife
 }
 
 type storageInventoryFile struct {
-	Disk    string `json:"disk"`
-	Prefix  string `json:"prefix"`
-	Unowned []struct {
+	Disk          string    `json:"disk"`
+	Prefix        string    `json:"prefix"`
+	Complete      bool      `json:"complete"`
+	GeneratedAt   string    `json:"generated_at,omitempty"`
+	GeneratedUnix int64     `json:"generated_at_unix,omitempty"`
+	Objects       *[]string `json:"objects,omitempty"`
+	Unowned       []struct {
 		Key   string `json:"key"`
 		Bytes int64  `json:"bytes,omitempty"`
 	} `json:"unowned"`
+	Missing []string `json:"missing"`
 }
 
-// mergeStorageInventory adds the reviewed S3 objects that have no owner. It
-// never lists a bucket itself and never chooses an owner: an operator produces
-// the file with a read-only, prefix-scoped credential.
+// storageInventoryMaxAge bounds how old a reviewed inspection may be. A
+// listing produced before the last write cannot certify the current bucket.
+const storageInventoryMaxAge = 24 * time.Hour
+
+// mergeStorageInventory adds the reviewed S3 objects that have no owner and
+// the document rows whose object is missing. It never lists a bucket itself
+// and never chooses an owner: an operator produces the file with a read-only,
+// prefix-scoped credential.
 func mergeStorageInventory(inventory *DataInventory, path string) (*DataInventory, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -121,27 +132,227 @@ func mergeStorageInventory(inventory *DataInventory, path string) (*DataInventor
 	if err := json.Unmarshal(data, &listing); err != nil {
 		return nil, fmt.Errorf("the S3 inventory %s is not valid JSON: %w", path, err)
 	}
-	return mergeStorageInventoryData(inventory, listing)
+	return mergeStorageInventoryData(inventory, listing, nil, false)
 }
 
-func mergeStorageInventoryData(inventory *DataInventory, listing storageInventoryFile) (*DataInventory, error) {
-	if listing.Disk != "s3" {
-		return nil, fmt.Errorf("the S3 inventory declares disk %q; expected s3", listing.Disk)
+// mergeStorageInventoryData validates the shared contract. When certifiedOwned
+// is supplied, the object list is mandatory and both discrepancies are
+// recomputed from the authoritative document keys: rows hidden by RLS cannot
+// shrink the missing set.
+func mergeStorageInventoryData(inventory *DataInventory, listing storageInventoryFile, certifiedOwned []string, certified bool) (*DataInventory, error) {
+	prefix, listedUnowned, listedMissing, err := validateStorageInventory(listing, time.Now().UTC())
+	if err != nil {
+		return nil, err
 	}
-	for _, object := range listing.Unowned {
-		if strings.TrimSpace(object.Key) == "" {
-			return nil, fmt.Errorf("the S3 inventory has an unowned object with an empty key")
+	unowned := listedUnowned
+	missing := listedMissing
+	if certified {
+		if listing.Objects == nil {
+			return nil, errors.New("the application inventory did not include the complete object list; update the generated app or pass a reviewed --storage-inventory")
+		}
+		objects := *listing.Objects
+		if err := validateStorageKeys("objects", objects, prefix); err != nil {
+			return nil, err
+		}
+		present := make(map[string]bool, len(objects))
+		for _, key := range objects {
+			if present[key] {
+				return nil, fmt.Errorf("the S3 inventory lists object %q more than once", key)
+			}
+			present[key] = true
+		}
+		owned := make(map[string]bool, len(certifiedOwned))
+		for _, key := range certifiedOwned {
+			owned[key] = true
+		}
+		unowned = unowned[:0]
+		for _, key := range objects {
+			if !owned[key] {
+				unowned = append(unowned, key)
+			}
+		}
+		missing = missing[:0]
+		for key := range owned {
+			if !present[key] {
+				missing = append(missing, key)
+			}
+		}
+		sort.Strings(unowned)
+		sort.Strings(missing)
+		// The app's own lists are advisory under RLS; they must at least be
+		// subsets of the authoritative sets, never contradictory.
+		for _, key := range listedUnowned {
+			if !present[key] {
+				return nil, fmt.Errorf("the application inventory reports unowned object %q that it did not list as present", key)
+			}
+		}
+		for _, key := range listedMissing {
+			if present[key] {
+				return nil, fmt.Errorf("the application inventory reports missing object %q that it also listed as present", key)
+			}
 		}
 	}
-	if len(listing.Unowned) > 0 {
-		label := "s3 objects"
-		if listing.Prefix != "" {
-			label += " " + listing.Prefix
-		}
-		inventory.Tables = append(inventory.Tables, TableCount{Table: label, Count: int64(len(listing.Unowned))})
-		inventory.Total += int64(len(listing.Unowned))
+	label := "s3 objects"
+	missingLabel := "s3 document records missing"
+	if prefix != "" {
+		label += " " + prefix
+		missingLabel += " " + prefix
+	}
+	if len(unowned) > 0 {
+		inventory.Tables = append(inventory.Tables, TableCount{Table: label, Count: int64(len(unowned))})
+		inventory.Total += int64(len(unowned))
+	}
+	if len(missing) > 0 {
+		inventory.Tables = append(inventory.Tables, TableCount{Table: missingLabel, Count: int64(len(missing))})
+		inventory.Total += int64(len(missing))
 	}
 	return inventory, nil
+}
+
+// validateStorageInventory enforces the shared contract before either the app
+// or a reviewed file can prove an empty bucket. An absent complete flag or an
+// old timestamp asks for regeneration instead of guessing.
+func validateStorageInventory(listing storageInventoryFile, now time.Time) (string, []string, []string, error) {
+	if listing.Disk != "s3" {
+		return "", nil, nil, fmt.Errorf("the S3 inventory declares disk %q; expected s3", listing.Disk)
+	}
+	if !listing.Complete {
+		return "", nil, nil, errors.New(`the S3 inventory does not certify a complete inspection; regenerate it with "complete": true using the application command or scripts/s3-inventory.sh`)
+	}
+	generated, err := storageInventoryTime(listing)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	if generated.After(now.Add(5 * time.Minute)) {
+		return "", nil, nil, errors.New("the S3 inventory was generated in the future; regenerate it")
+	}
+	if now.Sub(generated) > storageInventoryMaxAge {
+		return "", nil, nil, fmt.Errorf("the S3 inventory is older than %s; regenerate it", storageInventoryMaxAge)
+	}
+	prefix, err := normalizeStoragePrefix(listing.Prefix)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	unowned := make([]string, 0, len(listing.Unowned))
+	for _, object := range listing.Unowned {
+		unowned = append(unowned, object.Key)
+	}
+	if err := validateStorageKeys("unowned", unowned, prefix); err != nil {
+		return "", nil, nil, err
+	}
+	if err := validateStorageKeys("missing", listing.Missing, prefix); err != nil {
+		return "", nil, nil, err
+	}
+	listed := make(map[string]string, len(unowned)+len(listing.Missing))
+	for _, key := range unowned {
+		if previous, ok := listed[key]; ok {
+			return "", nil, nil, fmt.Errorf("the S3 inventory lists %q as both %s and unowned", key, previous)
+		}
+		listed[key] = "unowned"
+	}
+	for _, key := range listing.Missing {
+		if previous, ok := listed[key]; ok {
+			return "", nil, nil, fmt.Errorf("the S3 inventory lists %q as both %s and missing", key, previous)
+		}
+		listed[key] = "missing"
+	}
+	return prefix, unowned, listing.Missing, nil
+}
+
+func storageInventoryTime(listing storageInventoryFile) (time.Time, error) {
+	if listing.GeneratedAt != "" {
+		parsed, err := time.Parse(time.RFC3339, listing.GeneratedAt)
+		if err != nil {
+			return time.Time{}, fmt.Errorf("the S3 inventory generated_at is not RFC3339: %w", err)
+		}
+		return parsed.UTC(), nil
+	}
+	if listing.GeneratedUnix > 0 {
+		return time.Unix(listing.GeneratedUnix, 0).UTC(), nil
+	}
+	return time.Time{}, errors.New("the S3 inventory has no generated_at or generated_at_unix; regenerate it")
+}
+
+func normalizeStoragePrefix(prefix string) (string, error) {
+	prefix = strings.TrimSpace(prefix)
+	if prefix == "" {
+		return "", nil
+	}
+	prefix = strings.TrimSuffix(prefix, "/") + "/"
+	if !strings.HasSuffix(prefix, "scopes/0/") {
+		return "", fmt.Errorf("the S3 inventory prefix %q does not cover the scopes/0 private storage this activation migrates; use a whole-disk inventory or a prefix ending in scopes/0/", prefix)
+	}
+	return prefix, nil
+}
+
+func validateStorageKeys(kind string, keys []string, prefix string) error {
+	seen := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		if strings.TrimSpace(key) == "" {
+			return fmt.Errorf("the S3 inventory has a %s object with an empty key", kind)
+		}
+		if strings.TrimSpace(key) != key || strings.HasPrefix(key, "/") {
+			return fmt.Errorf("the S3 inventory has an invalid %s key %q", kind, key)
+		}
+		if prefix != "" && !strings.HasPrefix(key, prefix) {
+			return fmt.Errorf("the S3 inventory has a %s key %q outside prefix %q", kind, key, prefix)
+		}
+		if seen[key] {
+			return fmt.Errorf("the S3 inventory lists %s key %q more than once", kind, key)
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
+// migratorDocumentKeys reads every document key through the migrator
+// connection kept outside .env. The runtime role is subject to RLS; using it
+// here would hide rows and undercount missing objects. SQLite has no RLS, so
+// the app's own query is authoritative there.
+func migratorDocumentKeys(ctx context.Context, dir string, manifest compose.Manifest) ([]string, bool, error) {
+	if manifest.Database == "sqlite" {
+		return nil, false, nil
+	}
+	values, err := readEnvFile(filepath.Join(dir, ".lps", "migrate.env"))
+	if err != nil {
+		return nil, false, fmt.Errorf("the S3 preflight needs the migrator connection to certify every document row: %w; run `lps setup` or pass a reviewed --storage-inventory", err)
+	}
+	dsn := values["DATABASE_URL"]
+	if dsn == "" {
+		return nil, false, errors.New("the migrator connection is empty; run `lps setup` or pass a reviewed --storage-inventory")
+	}
+	driver, source, _, err := databaseConnection(manifest.Database, dsn, dir)
+	if err != nil {
+		return nil, false, err
+	}
+	db, err := sql.Open(driver, source)
+	if err != nil {
+		return nil, false, err
+	}
+	defer db.Close()
+	queryCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	column := "object_key"
+	if manifest.Backend == "laravel-go" {
+		column = "path"
+	}
+	rows, err := db.QueryContext(queryCtx, "select "+column+" from starter_documents order by "+column)
+	if err != nil {
+		return nil, false, fmt.Errorf("read the document keys with the migrator connection: %w", err)
+	}
+	defer rows.Close()
+	keys := []string{}
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, false, err
+		}
+		if strings.TrimSpace(key) == "" {
+			return nil, false, errors.New("starter_documents contains an empty storage key; repair the row before enabling tenancy")
+		}
+		keys = append(keys, key)
+	}
+	return keys, true, rows.Err()
 }
 
 // appStorageInventory asks the generated application to list its own
@@ -385,7 +596,11 @@ func finishInventory(ctx context.Context, dir string, manifest compose.Manifest,
 		if err != nil {
 			return nil, fmt.Errorf("the application could not inventory its S3 disk; tenancy activation is blocked: %w. Install the app dependencies, keep the S3 credentials in .env reachable, or pass a reviewed --storage-inventory <file>", err)
 		}
-		return mergeStorageInventoryData(inventory, listing)
+		owned, certified, err := migratorDocumentKeys(ctx, dir, manifest)
+		if err != nil {
+			return nil, err
+		}
+		return mergeStorageInventoryData(inventory, listing, owned, certified)
 	default:
 		return nil, fmt.Errorf("private storage uses the %q disk, which this preflight cannot inspect; verify its objects or switch to a supported disk before enabling tenancy", disk)
 	}

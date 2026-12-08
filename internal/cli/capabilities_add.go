@@ -81,7 +81,7 @@ func newCapabilitiesAddCommand() *cobra.Command {
 	cmd.Flags().StringVar(&target, "target", ".", "generated application directory")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the plan and write nothing")
 	cmd.Flags().BoolVar(&yes, "yes", false, "apply the plan without an interactive confirmation")
-	cmd.Flags().StringVar(&storageInventory, "storage-inventory", "", "read-only JSON listing of unowned S3 objects (required when FILESYSTEM_DISK=s3)")
+	cmd.Flags().StringVar(&storageInventory, "storage-inventory", "", "reviewed read-only S3 inventory covering unowned objects and missing document records")
 	return cmd
 }
 

@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use futures_util::StreamExt;
 use laravel::console::{Console, command};
@@ -23,10 +24,11 @@ async fn storage_inventory(_console: &mut Console) -> laravel::Result<()> {
     while let Some(item) = stream.next().await {
         keys.push(item?);
     }
+    keys.sort();
     let owned = db::transaction(async |tx| {
-        Ok(db::query!(tx, "select object_key from starter_documents")
+        db::query!(tx, "select object_key from starter_documents")
             .select_as::<String>()
-            .await?)
+            .await
     })
     .await?;
     let owned_set: HashSet<&str> = owned.iter().map(String::as_str).collect();
@@ -41,9 +43,17 @@ async fn storage_inventory(_console: &mut Console) -> laravel::Result<()> {
         .filter(|path| !present.contains(path.as_str()))
         .cloned()
         .collect();
+    drop(present);
+    let generated_at_unix = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs() as i64)
+        .unwrap_or(0);
     let output = InventoryOutput {
         disk: disk_name,
         prefix: String::new(),
+        complete: true,
+        generated_at_unix,
+        objects: keys,
         unowned,
         missing,
     };
@@ -60,6 +70,9 @@ struct InventoryObject {
 struct InventoryOutput {
     disk: String,
     prefix: String,
+    complete: bool,
+    generated_at_unix: i64,
+    objects: Vec<String>,
     unowned: Vec<InventoryObject>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     missing: Vec<String>,
