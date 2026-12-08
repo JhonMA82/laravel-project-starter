@@ -1,0 +1,7 @@
+  services     Docker will provision an isolated postgres container
+  toolchains   checking
+  dependencies running
+  dependencies $ npm ci
+  dependencies $ go mod tidy
+  services     running
+  services     provisioning postgres

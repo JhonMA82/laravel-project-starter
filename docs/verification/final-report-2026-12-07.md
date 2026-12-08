@@ -3,11 +3,16 @@
 Repository: `https://github.com/JhonMA82/laravel-project-starter`
 Initial HEAD: `047e9f32dac71011f1ba766807512192ba9d7a54`
 Final code candidate: `1a9c2a1742d01333953a38ff3dc0da3cb07e10e5`
-Verdict: **v1.0 pending acceptance**. The candidate suites are green
-(29/29 verification, 26/26 acceptance); acceptance is withheld only for the
-documented residual limits in §5 (G15 physical failures, G16 Windows browser,
-G17 signed-bundle rerun, G04 clean Windows/macOS host, Rust outgoing webhooks).
-No release, tag, official key or remote secret was changed.
+Owner decision (2026-12-07): **Arch is the primary platform**; Windows/macOS
+deliverables may wait while Arch works correctly.
+Verdict: **v1.0 pending acceptance for the primary Arch platform**. The
+candidate suites are green (29/29 verification, 26/26 acceptance); the physical
+G15 ENOSPC/network/journal/service-crash cases are executed on Arch, and the
+candidate signed update (G17) passed with a test key. Acceptance is withheld
+only for the explicit owner decisions in §5: Rust outgoing webhooks and the
+crash injection on a real Docker daemon (the Arch run used the Docker CLI
+against rootless Podman). Windows/macOS work is deferred by the owner. No
+release, tag, official key or remote secret was changed.
 
 ## 1. Defects confirmed at the audited HEAD
 
@@ -111,6 +116,42 @@ go test ./tests/feature -run 'TestOutgoingWebhook|TestRegisteringAnOutgoing' # P
 node scripts/dev-loop-check.mjs ...           # Go/Rust PASS, browser shim ok
 ```
 
+### G15 physical failures on Arch (executed 2026-12-07)
+
+- **ENOSPC at toolchain extraction:** a 32 MiB tmpfs with a fresh `HOME` ran
+  `lps doctor --backend go --fix --yes`; Go and Node extraction both failed
+  with `no space left on device`, and no completed `go/bin/go` remained. A
+  768 MiB tmpfs retry installed Go 1.27.4 and Node 24.11.0.
+- **ENOSPC at the project journal:** a 256 MiB tmpfs held a generated app; after
+  filling it, `lps setup --force` reported
+  `services finished but the journal could not be saved: write .../install.json.tmp: no space left on device`.
+  The previous `install.json` hash was unchanged; after freeing space the same
+  command exited 0 and wrote the new state.
+- **Real network cut:** a CONNECT proxy tunnelled then destroyed
+  `dl.google.com:443` and `nodejs.org:443` after 262,144 bytes. The installer
+  failed with `unexpected EOF` and left no partial Go. With the proxy removed,
+  the retry installed Go 1.27.4 and Node 24.11.0.
+- **Docker service crash:** the normal managed PostgreSQL acceptance
+  (`scripts/acceptance-docker.sh /tmp/lps-g15 go postgres`) exited 0 with the
+  Docker CLI against rootless Podman. A `lps new` managed PostgreSQL run was
+  killed with `SIGKILL` after the container appeared and before the services
+  stage saved state; the journal held only `dependencies`. `lps setup` reran
+  with exit 0, kept the same container and volume and recorded
+  `services`/`migrate`/`secure`; no duplicate was created. The Arch run used
+  Podman's Docker-compatible socket because the Docker daemon is inactive; the
+  crash injection on a real Docker daemon remains a residual test-environment
+  limit. Logs: `docs/verification/evidence/g15-arch-2026-12-07/`.
+
+### G17 candidate signed update on Arch
+
+A real `lps 0.1.0` candidate built with a test trust anchor was updated to
+`0.2.0` from a local signed bundle (`checksums.txt` + Ed25519 signature) and
+the replaced binary reported commit `g17`. A tampered manifest, unsigned
+release, wrong signer, incorrect archive hash and downgrade were all refused
+without changing the executable. Test keys only; no official key, release or
+tag. Logs and the test public key/checksums/signature:
+`docs/verification/evidence/g17-arch-2026-12-07/`.
+
 ## 4. Gate status
 
 | Gate | Status | Evidence / limit |
@@ -129,18 +170,21 @@ node scripts/dev-loop-check.mjs ...           # Go/Rust PASS, browser shim ok
 | G12 Inertia / UI | **PASS (prior)** | No UI change; Studio builds and prior visual evidence remain. |
 | G13 Generators | **PASS (prior)** | No generator change; generated apps and tests pass. |
 | G14 Skills | **PASS (prior, model evaluation NOT RUN)** | No skill change. |
-| G15 Journal | **BLOCKED** | Physical ENOSPC and a real network cut were not executed on this host; executable runbook in `blocked-gates-runbook.md`. |
+| G15 Journal | **PASS (Arch)** | Physical ENOSPC at toolchain extraction and at the project journal, real proxy network cut, and the managed-service crash/reconcile case executed on Arch. The service crash used the Docker CLI against rootless Podman because the Docker daemon is inactive; real-Docker crash injection remains a test-environment limit. |
 | G16 Runner | **PARTIAL** | 6/6 dev-loop jobs green on three OS; Windows browser instrumented check not run and no real graphical open. |
-| G17 Distribution | **PARTIAL** | Self-update unit tests green; signed-bundle acceptance was not rerun on this candidate. No release/tag. |
+| G17 Distribution | **PASS (Arch)** | Candidate `0.1.0` updated to `0.2.0` from a locally signed test bundle; tampered, unsigned, wrong-key, bad-hash and downgrade rejects left the executable intact. Test keys only; no release/tag. |
 | G18 Platform | **PASS** | Platform installs Windows/macOS Go/Rust and clean-install Go/Rust. |
 | G19 Autonomy / Upstream | **PASS** | Generated apps live outside the checkout; local and CI installs run independently. |
 | G20 Coherence | **PASS** | README, catalog, tenancy docs, runbooks and this report match the executed evidence; the Rust outgoing gap is recorded as `partial`. |
 
 ## 5. Residual limits and owner decisions
 
-1. **G15 BLOCKED:** physical ENOSPC and a real network cut need the executable
-   procedure in `docs/verification/blocked-gates-runbook.md` on a disposable
-   runner. Unit/fault-injection tests are not accepted as substitutes.
+1. **G15 Arch evidence:** toolchain-extraction ENOSPC, project-journal ENOSPC
+   with the previous state intact, a real proxy network cut and the
+   managed-service crash/reconcile case all passed. The crash used the Docker
+   CLI against rootless Podman; the real Docker daemon crash injection remains
+   a test-environment limit (CI `docker-provisioner` covers real Docker normal
+   services/restart).
 2. **G16 Windows browser:** the six dev-loop jobs pass, including Windows
    Go/Rust, but the instrumented browser check is `not-run` on Windows and no
    real graphical opening was performed. G16 stays PARTIAL until the owner
@@ -149,9 +193,9 @@ node scripts/dev-loop-check.mjs ...           # Go/Rust PASS, browser shim ok
    verified; the outgoing endpoint/delivery tables are Go-only. The catalog
    marks `webhooks` as `partial`; this is an owner decision, not a silent scope
    reduction.
-4. **G17 signed-bundle rerun:** self-update unit tests pass; the previous local
-   signed-bundle evidence was not repeated on this candidate. No release, tag
-   or official key was created.
+4. **G17 candidate bundle:** the candidate signed update and all five negative
+   rejects passed on Arch with test keys; no release, tag or official key was
+   created. A public-channel update is still not claimed.
 5. **G04 clean Windows/macOS host:** the clean Ubuntu container and platform
    installs pass; Windows/macOS runners still carry preinstalled toolchains, so
    a fully clean Windows/macOS host is NOT RUN.
@@ -163,7 +207,9 @@ node scripts/dev-loop-check.mjs ...           # Go/Rust PASS, browser shim ok
   published.
 - Candidate suites: verification **29/29**, acceptance **26/26**, both on
   `1a9c2a1`.
-- **Verdict: v1.0 pending acceptance.** The code and its suites are green; the
-  owner must decide whether the documented G15, G16 Windows-browser, G17
-  signed-bundle, G04 clean-host and Rust-outgoing limitations are acceptable
-  for v1.0. No PASS was claimed for an unexecuted test.
+- **Verdict: v1.0 pending acceptance for the primary Arch platform.** The code
+  and suites are green; G15 physical/journal/network and the service
+  crash/reconcile ran on Arch; G17 candidate signed update ran on Arch.
+  Windows/macOS work is deferred by the owner's 2026-12-07 priority. The
+  remaining owner decisions are Rust outgoing webhooks and the crash injection
+  on a real Docker daemon. No PASS is claimed for an unexecuted test.

@@ -1,0 +1,11 @@
+  services     running
+  services     provisioning sqlite
+  migrate      running
+  migrate      $ go run . migrate
+
+  services     done
+  migrate      done
+
+State: /tmp/g15-mnt/app/.lps/install.json
+
+Setup complete. Start it with: lps dev --target /tmp/g15-mnt/app

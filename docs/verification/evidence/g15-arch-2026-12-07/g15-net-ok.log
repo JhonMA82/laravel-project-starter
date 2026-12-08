@@ -1,0 +1,16 @@
+Platform: linux/amd64
+Backend:  laravel-go
+
+go                   ok           go version go1.27.4 linux/amd64 (required)
+node                 ok           v24.11.0 (required)
+npm                  ok           11.6.1 (required)
+git                  missing      
+  not found on PATH (optional)
+laravel              missing      
+  not found on PATH (optional)
+psql                 missing      
+  not found on PATH (optional)
+sqlite3              missing      
+  not found on PATH (optional)
+fix: go             installed
+fix: node           installed

@@ -68,12 +68,34 @@ three portable OS jobs in `.github/workflows/verification.yml`; the Windows
 browser test skips by design. Windows Go/Rust use `.lps/dev.stop`; Windows
 `--browser-shim` honestly reports `not-run`.
 
-## Physical journal failures (G15) — BLOCKED on the development host
+## Physical journal failures (G15) — executed on Arch; Docker subcase blocked
 
-The development host has no Docker daemon and no disposable volume/network
-namespace, so physical ENOSPC and a real network cut were not executed. The
-following runbook is the executable procedure; do not call G15 PASS until these
-logs exist.
+On 2026-12-07 the physical cases ran on Arch/Omarchy without root:
+
+- A 32 MiB user-namespace tmpfs forced real ENOSPC during Go and Node
+  extraction; no completed `go/bin/go` remained. A 768 MiB retry installed Go
+  1.27.4 and Node 24.11.0.
+- A full 256 MiB project volume produced
+  `services finished but the journal could not be saved: write .../install.json.tmp: no space left on device`.
+  The previous journal hash was unchanged; after freeing space the retry
+  exited 0.
+- A CONNECT proxy tunnelled and destroyed `dl.google.com:443` and
+  `nodejs.org:443` after 262,144 bytes. The installer failed with
+  `unexpected EOF`; with the proxy removed, the retry installed both.
+
+The managed-service case ran on Arch with the Docker CLI against the rootless
+Podman Docker-compatible socket (the Docker daemon is inactive). The normal
+`scripts/acceptance-docker.sh /tmp/lps-g15 go postgres` exited 0. A managed
+`lps new` was killed with `SIGKILL` after its PostgreSQL container appeared and
+before the services stage saved state; the journal held only `dependencies`.
+The rerun `lps setup --skip-install --skip-build --skip-verify --skip-admin`
+exited 0, kept the same container and volume, and recorded
+`services`/`migrate`/`secure`; no duplicate was created.
+
+Limit: the crash injection used Podman's Docker-compatible socket, not a Docker
+daemon. CI `docker-provisioner` covers real Docker normal services and restart
+reconciliation; the crash injection on real Docker was not run. The procedure
+below remains for that re-run.
 
 ### ENOSPC during extraction and project state
 
@@ -187,15 +209,17 @@ Assignment stays a reviewed operation.
 
 - The candidate suites are green on `1a9c2a1`: verification `47962372977`
   (29/29) and acceptance `47962381921` (26/26).
-- G15: physical ENOSPC and a real network cut still need the executable
-  procedure above on a disposable runner; a unit test is not equivalent. This
-  is the only gate still BLOCKED.
+- G15: the physical ENOSPC, journal, real network-cut and managed-service
+  crash/reconcile cases are executed on Arch; the latter used the Docker CLI
+  with rootless Podman. The crash injection on a real Docker daemon remains a
+  test-environment limit; use the procedure above for that re-run.
 - G16: all six dev-loop jobs pass; the instrumented browser launcher runs on
   Linux/macOS, Windows reports it not run, and a real graphical desktop opening
   still needs a graphical session. G16 remains PARTIAL until the owner accepts
   that or a graphical check runs.
-- G17: the signed-bundle acceptance was not repeated on this candidate; the
-  self-update unit tests pass. No release/tag/key was created.
+- G17: the candidate signed update and the five negative rejects were executed
+  on Arch with test keys; no release/tag/official key was created. A
+  public-channel update is still not claimed.
 - G04: the clean Ubuntu container and platform installs pass; a Windows/macOS
   clean host without preinstalled Go/Rust/Node was not re-executed.
 - Rust outgoing webhooks: signed inbound webhooks are implemented; outgoing

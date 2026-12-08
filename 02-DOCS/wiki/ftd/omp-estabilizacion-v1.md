@@ -127,19 +127,38 @@ No incluye:
   parada por `.lps/dev.stop` y puerto liberado. El navegador instrumentado es
   `not-run` en Windows y `ok` en Linux/macOS; no se presenta como apertura
   gráfica.
-- G15 sigue **BLOCKED** en este host (sin Docker ni volumen/red desechable);
-  el runbook ejecutable está en `docs/verification/blocked-gates-runbook.md`.
+- G15 físico ejecutado en Arch (2026-12-07): ENOSPC real de extracción de
+  Go/Node con tmpfs de 32 MiB; recuperación con 768 MiB (Go 1.27.4, Node
+  24.11.0); ENOSPC real de journal con tmpfs de 256 MiB, hash del estado
+  anterior intacto y recuperación a exit 0; corte de red real por proxy CONNECT
+  a `dl.google.com`/`nodejs.org` tras 262.144 bytes (`unexpected EOF`) y
+  recuperación. El subcaso de caída de servicio se ejecutó con el CLI Docker
+  contra el socket rootless de Podman: `lps new` gestionado PostgreSQL fue
+  matado con SIGKILL tras crear el contenedor y antes de guardar el estado; el
+  reintento `lps setup` conservó el mismo contenedor y volumen y registró
+  services/migrate/secure, sin duplicados. El crash injection sobre un daemon
+  Docker real sigue como límite de entorno; el CI real Docker cubre servicios
+  normales y reconciliación de parada.
+- Decisión del propietario (2026-12-07): **Arch es la plataforma primaria**;
+  Windows/macOS pueden esperar mientras Arch funcione. El veredicto se centra
+  en Arch; las limitaciones no-Arch quedan diferidas, no declaradas PASS.
+- G17: `go test ./internal/selfupdate -v` PASS y el binario candidato real
+  `0.1.0` se actualizó a `0.2.0` desde un bundle firmado local; manifiesto
+  alterado, release sin firma, clave ajena, hash incorrecto y downgrade fueron
+  rechazados sin dañar el ejecutable. Solo claves de prueba; sin release/tag.
 - Rust outgoing webhooks: el catálogo queda `partial`; solo hay webhooks
   entrantes firmados en Rust. Decisión del propietario pendiente, no reducción
   silenciosa.
-- Veredicto: **v1.0 pendiente de aceptación** por G15, el browser Windows, el
-  rerun del bundle firmado (G17), el host limpio Windows/macOS (G04) y la
-  capacidad Rust outgoing. Las suites del candidato están verdes.
+- Veredicto: **v1.0 pendiente de aceptación para la plataforma primaria Arch**.
+  Las suites están verdes; G15 físico/journal/red y el crash de servicio están
+  ejecutados; G17 candidato firmado está ejecutado. Quedan como decisiones del
+  propietario Rust outgoing y el crash injection sobre un daemon Docker real;
+  las limitaciones no-Arch están diferidas por el propietario.
 
 ## Next
 
-El propietario decide si acepta las limitaciones documentadas (G15 BLOCKED,
-G16 browser Windows NOT RUN, G17 bundle firmado no repetido, G04 host limpio
-Windows/macOS no ejecutado y Rust outgoing pendiente). Sin esa decisión, el
-veredicto sigue siendo v1.0 pendiente de aceptación; no se publica release ni
-tag.
+El propietario ya fijó Arch como plataforma primaria. Queda decidir Rust
+outgoing y si el crash injection sobre un daemon Docker real es necesario
+(la evidencia Arch usó el CLI Docker con Podman; el CI real Docker cubre los
+servicios normales). Sin esas decisiones, el veredicto sigue siendo v1.0
+pendiente de aceptación para Arch; no se publica release ni tag.

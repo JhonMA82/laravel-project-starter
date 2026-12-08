@@ -29,6 +29,8 @@ Then the app-specific evidence:
 ## Records
 
 - `docs/verification/final-report-2026-12-07.md` — stabilization candidate (current; v1.0 pending acceptance).
+- `docs/verification/evidence/g15-arch-2026-12-07/` — physical ENOSPC, network cut and managed-service crash logs.
+- `docs/verification/evidence/g17-arch-2026-12-07/` — candidate signed-update logs, test public key, checksums and signature.
 - `docs/verification/v1-acceptance.md` — gate table and executed evidence.
 - `docs/verification/final-report-2026-12-05.md` — corrective closure report.
 - `docs/verification/final-report-2026-12-04.md` — previous release report.

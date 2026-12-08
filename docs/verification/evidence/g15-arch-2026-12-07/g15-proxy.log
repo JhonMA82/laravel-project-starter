@@ -1,0 +1,5 @@
+proxy listening on 18080
+tunnel go.dev:443 cut after 262144 bytes
+tunnel dl.google.com:443 cut after 262144 bytes
+tunnel nodejs.org:443 cut after 262144 bytes
+tunnel nodejs.org:443 cut after 262144 bytes

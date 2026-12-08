@@ -11,6 +11,8 @@ This section supersedes the corrective snapshot below for the current tree.
   HEAD; acceptance did not compile Rust Studio. The final suites now run on the
   same SHA.
 - Final code candidate: `1a9c2a1742d01333953a38ff3dc0da3cb07e10e5`.
+- Owner decision (2026-12-07): **Arch is the primary platform**; Windows/macOS
+  deliverables may wait while Arch works correctly.
 - Verification
   [47962372977](https://github.com/JhonMA82/laravel-project-starter/actions/runs/47962372977):
   **29/29 green**. Includes the 24 data combinations (8 backend/profile ×
@@ -25,16 +27,35 @@ This section supersedes the corrective snapshot below for the current tree.
   `/up`, non-empty `/login`, `.lps/dev.stop` graceful shutdown, port released.
   The instrumented browser is `not-run` on Windows and `ok` on Linux/macOS; no
   graphical opening is claimed.
+- G15 evidence on Arch (executed 2026-12-07): a 32 MiB tmpfs forced real
+  ENOSPC during Go/Node extraction; a 768 MiB retry installed Go 1.27.4 and
+  Node 24.11.0. A full 256 MiB project volume produced
+  `the journal could not be saved: ... install.json.tmp: no space left on device`;
+  the previous journal hash was unchanged and the retry succeeded. A CONNECT
+  proxy cut `dl.google.com:443`/`nodejs.org:443` after 262,144 bytes
+  (`unexpected EOF`); the retry installed both. The managed PostgreSQL
+  acceptance exited 0 with the Docker CLI against rootless Podman; a managed
+  `lps new` killed after container creation left only `dependencies` in the
+  journal, and `lps setup` reconciled the same container/volume with no
+  duplicate. The crash injection on a real Docker daemon remains a
+  test-environment limit (CI real Docker covers normal services/restart).
+- G17 evidence on Arch: a real `lps 0.1.0` candidate built with a test trust
+  anchor updated to `0.2.0` from a locally signed bundle; tampered, unsigned,
+  wrong-signer, bad-hash and downgrade rejects left the executable intact.
+  Test keys only; no release/tag. Logs in
+  `docs/verification/evidence/g15-arch-2026-12-07/` and
+  `docs/verification/evidence/g17-arch-2026-12-07/`.
 - Local evidence: pinned Rust 1.99.0 fmt/clippy/test/types/build and
   `lps verify` PASS for a generated Rust Studio; Go Studio build/vet/test and
   `lps verify` PASS; creator build/test/vet/gofmt/legacy PASS; Linux Go and
-  Rust dev cycles PASS.
-- **Verdict: v1.0 pending acceptance.** See
+  Rust dev cycles PASS; `go test ./internal/selfupdate -v` PASS.
+- **Verdict: v1.0 pending acceptance for the primary Arch platform.** See
   [final-report-2026-12-07.md](final-report-2026-12-07.md) for the full
-  G01–G20 table and the exact residual limits: G15 BLOCKED, G16 Windows
-  browser NOT RUN, G17 signed-bundle rerun not repeated, G04 clean
-  Windows/macOS host NOT RUN, and Rust outgoing webhooks pending an owner
-  decision.
+  G01–G20 table and the exact residual limits: G15/G17 Arch evidence is
+  executed; G16 Windows browser and G04 clean Windows/macOS host are deferred
+  by the owner; the remaining decisions are Rust outgoing webhooks and the
+  crash injection on a real Docker daemon (the Arch run used Podman's
+  Docker-compatible socket). No release/tag was published.
 
 ---
 

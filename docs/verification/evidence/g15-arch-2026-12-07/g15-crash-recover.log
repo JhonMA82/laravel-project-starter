@@ -1,0 +1,15 @@
+  services     Docker will provision an isolated postgres container
+  services     running
+  services     provisioning postgres
+  migrate      running
+  migrate      $ go run . migrate
+  secure       running
+  secure       runtime role app_demo_c38af5f1 is restricted; 0 protected tables verified
+
+  services     done
+  migrate      done
+  secure       done
+
+State: /tmp/g15-crash/.lps/install.json
+
+Setup complete. Start it with: lps dev --target /tmp/g15-crash

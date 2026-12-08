@@ -1,0 +1,24 @@
+Platform: linux/amd64
+Backend:  laravel-go
+
+go                   missing       (required)
+  not found on PATH
+  fix: run lps doctor --fix --yes (installs the official Go toolchain)
+node                 missing       (required)
+  not found on PATH
+  fix: install Node 22.18+, 24.11+ or 26+ from https://nodejs.org
+npm                  missing       (required)
+  not found on PATH
+  fix: install Node 22.18+, 24.11+ or 26+ from https://nodejs.org
+git                  missing      
+  not found on PATH (optional)
+laravel              missing      
+  not found on PATH (optional)
+psql                 missing      
+  not found on PATH (optional)
+sqlite3              missing      
+  not found on PATH (optional)
+fix: go             unexpected EOF
+fix: node           unexpected EOF
+fix: npm            unexpected EOF
+error: doctor found missing requirements

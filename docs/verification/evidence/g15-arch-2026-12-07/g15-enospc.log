@@ -1,0 +1,24 @@
+Platform: linux/amd64
+Backend:  laravel-go
+
+go                   missing       (required)
+  not found on PATH
+  fix: run lps doctor --fix --yes (installs the official Go toolchain)
+node                 missing       (required)
+  not found on PATH
+  fix: install Node 22.18+, 24.11+ or 26+ from https://nodejs.org
+npm                  missing       (required)
+  not found on PATH
+  fix: install Node 22.18+, 24.11+ or 26+ from https://nodejs.org
+git                  missing      
+  not found on PATH (optional)
+laravel              missing      
+  not found on PATH (optional)
+psql                 missing      
+  not found on PATH (optional)
+sqlite3              missing      
+  not found on PATH (optional)
+fix: go             extract go/pkg/tool/linux_amd64/asm: write /tmp/g15-mnt/home/.local/share/lps/toolchains/go/.lps-stage-4019475285/go/pkg/tool/linux_amd64/asm: no space left on device
+fix: node           extract node-v24.11.0-linux-x64/bin/node: write /tmp/g15-mnt/home/.local/share/lps/toolchains/node/.lps-stage-1087148854/node-v24.11.0-linux-x64/bin/node: no space left on device
+fix: npm            extract node-v24.11.0-linux-x64/bin/node: write /tmp/g15-mnt/home/.local/share/lps/toolchains/node/.lps-stage-2884628036/node-v24.11.0-linux-x64/bin/node: no space left on device
+error: doctor found missing requirements

@@ -1,0 +1,3 @@
+  services     running
+  services     provisioning sqlite
+error: services finished but the journal could not be saved: write /tmp/g15-mnt/app/.lps/install.json.tmp: no space left on device
